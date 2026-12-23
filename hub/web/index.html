@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<title>tama</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+<body>
+<header>
+  <a id="back" href="#/" hidden>‹ Sessões</a>
+  <h1 id="title">tama</h1>
+  <button id="stop" hidden>Parar</button>
+</header>
+<p id="connection" role="status">Conectando…</p>
+
+<nav id="views" hidden>
+  <button id="show-chat" aria-pressed="true">Chat</button>
+  <button id="show-terminal" aria-pressed="false">Terminal</button>
+</nav>
+
+<div id="chat" role="log" aria-label="Conversa" tabindex="0" hidden></div>
+<button id="to-end" hidden>↓ Ir para o fim</button>
+<pre id="screen" role="region" aria-label="Terminal" tabindex="0" hidden></pre>
+
+<div id="requests" aria-live="polite"></div>
+
+<form id="composer" hidden>
+  <p id="composer-status" role="status"></p>
+  <div class="row">
+    <textarea id="message" rows="1" aria-label="Mensagem" placeholder="Mensagem para o Claude"></textarea>
+    <button>Enviar</button>
+  </div>
+</form>
+
+<div id="keyboard" hidden>
+  <p id="keyboard-status" role="alert"></p>
+  <div id="keys"></div>
+  <input id="direct" aria-label="Digitar no terminal" placeholder="Digite direto no terminal"
+    autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="enter">
+</div>
+
+<main id="sessions"></main>
+</body>
+</html>

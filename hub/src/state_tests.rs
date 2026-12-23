@@ -1,0 +1,169 @@
+use serde_json::json;
+
+use super::*;
+use crate::decision::PlanMode;
+
+fn event(name: &str, extra: Value) -> Event {
+    let mut body = json!({ "session_id": "s1", "cwd": "/work/tama", "transcript_path": "/t.jsonl", "hook_event_name": name });
+    body.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+    serde_json::from_value(body).unwrap()
+}
+
+fn bash(command: &str) -> Value {
+    json!({ "tool_name": "Bash", "tool_input": { "command": command } })
+}
+
+fn question() -> Value {
+    json!({ "tool_name": "AskUserQuestion", "tool_input": { "questions": [{ "question": "Which DB?" }] } })
+}
+
+fn by_agent(mut extra: Value) -> Value {
+    extra["agent_id"] = json!("sub");
+    extra
+}
+
+fn waiting_on(call: Value) -> (State, oneshot::Receiver<Value>) {
+    let mut state = State::default();
+    let decision = state.apply(event("PermissionRequest", call), None, "r1".into(), 10).unwrap();
+    (state, decision)
+}
+
+fn send(state: &mut State, name: &str, extra: Value) {
+    assert!(state.apply(event(name, extra), None, "unused".into(), 20).is_none());
+}
+
+fn status(state: &State) -> Status {
+    state.snapshot().sessions[0].status
+}
+
+fn answers(pairs: Value) -> Decision {
+    Decision::Answer { answers: pairs.as_object().unwrap().clone() }
+}
+
+#[test]
+fn follows_a_turn_from_prompt_to_final_message() {
+    let mut state = State::default();
+    send(&mut state, "UserPromptSubmit", json!({ "prompt": "fix it" }));
+    assert_eq!(status(&state), Status::Working);
+    send(&mut state, "Stop", json!({ "last_assistant_message": "fixed" }));
+    assert_eq!(status(&state), Status::Done);
+    assert_eq!(state.snapshot().sessions[0].last_message, Some("fixed"));
+    send(&mut state, "StopFailure", json!({ "last_assistant_message": "rate limit" }));
+    assert_eq!(status(&state), Status::Failed);
+    send(&mut state, "SessionEnd", json!({}));
+    assert!(state.snapshot().sessions.is_empty());
+}
+
+#[test]
+fn delivers_allow_and_deny_in_the_shape_claude_code_expects() {
+    let (mut state, mut decision) = waiting_on(bash("ls"));
+    assert_eq!(status(&state), Status::Waiting);
+    state.answer("r1", Decision::Allow { mode: None }).unwrap();
+    let output = decision.try_recv().unwrap();
+    assert_eq!(output["hookSpecificOutput"]["hookEventName"], "PermissionRequest");
+    assert_eq!(output["hookSpecificOutput"]["decision"], json!({ "behavior": "allow" }));
+    assert_eq!(status(&state), Status::Working);
+    assert_eq!(state.answer("r1", Decision::Allow { mode: None }), Err(AnswerError::Gone));
+
+    let (mut state, mut decision) = waiting_on(bash("rm x"));
+    state.answer("r1", Decision::Deny { message: Some("no".into()) }).unwrap();
+    assert_eq!(
+        decision.try_recv().unwrap()["hookSpecificOutput"]["decision"],
+        json!({ "behavior": "deny", "message": "no" })
+    );
+}
+
+#[test]
+fn answers_a_question_only_when_complete() {
+    let (mut state, mut decision) = waiting_on(question());
+    for incomplete in [Decision::Allow { mode: None }, answers(json!({})), answers(json!({ "Which DB?": " " }))] {
+        assert!(matches!(state.answer("r1", incomplete), Err(AnswerError::Invalid(_))));
+    }
+    state.answer("r1", answers(json!({ "Which DB?": "the usual" }))).unwrap();
+    assert_eq!(
+        decision.try_recv().unwrap()["hookSpecificOutput"]["decision"]["updatedInput"],
+        json!({ "questions": [{ "question": "Which DB?" }], "answers": { "Which DB?": "the usual" } })
+    );
+}
+
+#[test]
+fn rejects_answers_for_a_plain_permission() {
+    let (mut state, _decision) = waiting_on(bash("ls"));
+    assert!(matches!(state.answer("r1", answers(json!({}))), Err(AnswerError::Invalid(_))));
+    assert_eq!(status(&state), Status::Waiting);
+}
+
+#[test]
+fn withdraws_a_request_answered_in_the_terminal() {
+    let answered = json!({ "tool_name": "AskUserQuestion",
+        "tool_input": { "questions": [{ "question": "Which DB?" }], "answers": { "Which DB?": "pg" } } });
+    for (call, name, extra) in [
+        (bash("ls"), "PostToolUse", bash("ls")),
+        (bash("ls"), "PostToolUseFailure", bash("ls")),
+        (question(), "PostToolUse", answered),
+        (bash("ls"), "Interrupt", json!({})),
+        (bash("ls"), "Stop", json!({})),
+        (bash("ls"), "SessionEnd", json!({})),
+    ] {
+        let (mut state, mut decision) = waiting_on(call);
+        send(&mut state, name, extra);
+        assert!(state.snapshot().requests.is_empty(), "{name}");
+        assert_eq!(decision.try_recv(), Err(oneshot::error::TryRecvError::Closed), "{name}");
+    }
+}
+
+#[test]
+fn keeps_a_request_when_something_else_moves() {
+    let (mut state, _decision) = waiting_on(bash("ls"));
+    send(&mut state, "PostToolUse", bash("pwd"));
+    send(&mut state, "SubagentStop", by_agent(json!({})));
+    assert_eq!(status(&state), Status::Waiting);
+
+    let (mut state, _decision) = waiting_on(by_agent(bash("ls")));
+    send(&mut state, "Stop", json!({}));
+    assert_eq!(state.snapshot().requests.len(), 1);
+    send(&mut state, "SubagentStop", by_agent(json!({})));
+    assert_eq!(status(&state), Status::Done);
+}
+
+#[test]
+fn background_subagent_does_not_reopen_a_finished_session() {
+    let mut state = State::default();
+    send(&mut state, "Stop", json!({}));
+    send(&mut state, "PostToolUse", by_agent(bash("ls")));
+    assert_eq!(status(&state), Status::Done);
+}
+
+#[test]
+fn drops_sessions_that_vanished_without_ending() {
+    let (mut state, _decision) = waiting_on(bash("ls"));
+    let other = Event { session_id: "s2".into(), ..event("Stop", json!({})) };
+    state.apply(other, None, "unused".into(), 10 + SESSION_TTL_SECS);
+    let snapshot = state.snapshot();
+    assert_eq!(snapshot.sessions.len(), 1);
+    assert_eq!(snapshot.sessions[0].id, "s2");
+    assert!(snapshot.requests.is_empty());
+}
+
+#[test]
+fn ignores_events_it_does_not_know() {
+    let mut state = State::default();
+    send(&mut state, "SomethingNew", json!({ "x": 1 }));
+    assert_eq!(status(&state), Status::Working);
+}
+
+#[test]
+fn approves_a_plan_with_the_chosen_mode() {
+    let plan = json!({ "tool_name": "ExitPlanMode", "tool_input": { "plan": "1. Do it" } });
+    for (mode, expected) in [(None, "default"), (Some(PlanMode::AcceptEdits), "acceptEdits")] {
+        let (mut state, mut decision) = waiting_on(plan.clone());
+        state.answer("r1", Decision::Allow { mode }).unwrap();
+        let output = decision.try_recv().unwrap();
+        let decision = &output["hookSpecificOutput"]["decision"];
+        assert_eq!(decision["updatedInput"], plan["tool_input"]);
+        assert_eq!(decision["updatedPermissions"][0]["mode"], expected);
+    }
+    let (mut state, _decision) = waiting_on(bash("ls"));
+    let refused = state.answer("r1", Decision::Allow { mode: Some(PlanMode::AcceptEdits) });
+    assert!(matches!(refused, Err(AnswerError::Invalid(_))), "a mode is not for a command");
+}

@@ -1,0 +1,13 @@
+[package]
+name = "tama-hub"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+axum = "0.8.9"
+qrcode = { version = "0.15.0", default-features = false }
+serde = { version = "1", features = ["derive"] }
+# preserve_order: `setup` rewrites the user's settings.json without shuffling it
+serde_json = { version = "1", features = ["preserve_order"] }
+tokio = { version = "1.55", features = ["macros", "net", "process", "rt-multi-thread", "sync", "time"] }
+tokio-stream = { version = "0.1.19", features = ["sync"] }

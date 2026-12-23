@@ -1,0 +1,27 @@
+//! The page the phone opens, built into the binary.
+
+use axum::extract::Path;
+use axum::http::{StatusCode, header};
+use axum::response::{IntoResponse, Response};
+
+// Framing is refused so another site cannot trick a tap on "Permitir".
+pub async fn page_file(Path(file): Path<String>) -> Response {
+    let (kind, content) = match file.as_str() {
+        "index.html" => ("text/html", include_str!("../web/index.html")),
+        "style.css" => ("text/css", include_str!("../web/style.css")),
+        "app.js" => ("text/javascript", include_str!("../web/app.js")),
+        "hub.js" => ("text/javascript", include_str!("../web/hub.js")),
+        "requests.js" => ("text/javascript", include_str!("../web/requests.js")),
+        "chat.js" => ("text/javascript", include_str!("../web/chat.js")),
+        "terminal.js" => ("text/javascript", include_str!("../web/terminal.js")),
+        "markdown.js" => ("text/javascript", include_str!("../web/markdown.js")),
+        _ => return StatusCode::NOT_FOUND.into_response(),
+    };
+    let policy = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+    let headers = [
+        (header::CONTENT_TYPE, format!("{kind}; charset=utf-8")),
+        (header::CONTENT_SECURITY_POLICY, policy.into()),
+        (header::CACHE_CONTROL, "no-cache".into()),
+    ];
+    (headers, content).into_response()
+}

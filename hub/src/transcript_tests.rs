@@ -1,0 +1,65 @@
+use std::io::Write;
+
+use serde_json::json;
+
+use super::*;
+
+fn user(content: Value) -> Value {
+    json!({ "type": "user", "message": { "content": content } })
+}
+
+fn assistant(block: Value) -> Value {
+    json!({ "type": "assistant", "message": { "content": [block] } })
+}
+
+fn said(text: &str) -> Vec<Entry> {
+    vec![Entry::User { text: text.into() }]
+}
+
+#[test]
+fn shows_what_the_user_wrote_and_hides_notices() {
+    assert_eq!(entries_of(&user(json!("fix it"))), said("fix it"));
+    assert_eq!(entries_of(&user(json!("why <command-name>x</command-name>?"))), said("why <command-name>x</command-name>?"));
+    assert_eq!(entries_of(&user(json!("<bash-input>ls -a</bash-input>"))), said("!ls -a"));
+    let command = "<command-message>m</command-message>\n<command-name>/model</command-name>\n<command-args>opus</command-args>";
+    assert_eq!(entries_of(&user(json!(command))), said("/model opus"));
+    assert_eq!(entries_of(&user(json!("[Request interrupted by user for tool use]"))), [Entry::Interrupted]);
+    assert_eq!(entries_of(&user(json!("<task-notification>done</task-notification>"))), []);
+    for flag in ["isMeta", "isSidechain", "isCompactSummary"] {
+        let mut hidden = user(json!("hidden"));
+        hidden[flag] = json!(true);
+        assert_eq!(entries_of(&hidden), [], "{flag}");
+    }
+    let queued = json!({ "type": "attachment", "attachment": { "type": "queued_command", "prompt": "also this" } });
+    assert_eq!(entries_of(&queued), said("also this"));
+}
+
+#[test]
+fn shows_tools_with_their_results() {
+    let call = assistant(json!({ "type": "tool_use", "id": "t1", "name": "Bash", "input": { "description": "List", "command": "ls" } }));
+    assert_eq!(entries_of(&call), [Entry::Tool { id: "t1".into(), name: "Bash".into(), input: "ls".into() }]);
+    let output = "é".repeat(TOOL_TEXT_CHARS + 1);
+    let result = user(json!([{ "type": "tool_result", "tool_use_id": "t1", "is_error": true, "content": [{ "type": "text", "text": output }] }]));
+    let [Entry::Result { id, text, is_error: true }] = &entries_of(&result)[..] else { panic!("not a failed result") };
+    assert_eq!((id.as_str(), text.chars().count()), ("t1", TOOL_TEXT_CHARS + 1));
+}
+
+#[test]
+fn continues_where_it_stopped_and_waits_for_whole_lines() {
+    let path = std::env::temp_dir().join(format!("tama-transcript-{}.jsonl", std::process::id()));
+    let mut file = File::create(&path).unwrap();
+    for index in 0..OPENING_ENTRIES + 5 {
+        writeln!(file, "{}", user(json!(format!("m{index}")))).unwrap();
+    }
+    let opening = read_chat(&path, None).unwrap();
+    assert!(opening.is_partial);
+    assert_eq!(opening.entries.len(), OPENING_ENTRIES);
+
+    let (start, end) = (r#"{"type":"user","mess"#, r#"age":{"content":"late"}}"#);
+    write!(file, "{start}").unwrap();
+    let waiting = read_chat(&path, Some(opening.next)).unwrap();
+    assert_eq!((waiting.entries.len(), waiting.next), (0, opening.next));
+    writeln!(file, "{end}").unwrap();
+    assert_eq!(read_chat(&path, Some(waiting.next)).unwrap().entries, said("late"));
+    std::fs::remove_file(&path).unwrap();
+}

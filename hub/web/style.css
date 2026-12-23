@@ -1,0 +1,50 @@
+:root { color-scheme: light dark; font: 16px/1.45 system-ui, sans-serif; --line: #8886; --soft: #8882; --alert: #c70; }
+[hidden] { display: none !important; }
+body { box-sizing: border-box; max-width: 48rem; margin: 0 auto; padding: 1rem; }
+body.in-session { display: flex; flex-direction: column; gap: .5rem; height: 100dvh; padding: .5rem .75rem; }
+header { display: flex; align-items: center; gap: .75rem; }
+h1 { flex: 1; font-size: 1.15rem; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+h2 { font-size: 1rem; margin: 1.5rem 0 .5rem; }
+#back { padding: .75rem .25rem .75rem 0; }
+p { margin: .25rem 0; overflow-wrap: anywhere; }
+button { min-height: 3rem; padding: 0 1rem; font: inherit; font-weight: 600; }
+pre { overflow: auto; background: var(--soft); padding: .5rem; border-radius: .25rem; font-size: .85rem; }
+input, textarea { box-sizing: border-box; width: 100%; font: inherit; padding: .6rem; }
+input[type=radio], input[type=checkbox] { width: auto; }
+.wrap { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 45vh; }
+.buttons, .row { display: flex; gap: .75rem; }
+.buttons { margin-top: .75rem; }
+.buttons button { flex: 1; }
+
+#sessions ul { list-style: none; margin: 0; padding: 0; }
+#sessions a { display: block; color: inherit; text-decoration: none; border: 1px solid var(--line); border-radius: .5rem; padding: .75rem; margin: 0 0 .75rem; }
+
+#requests article { border: 2px solid var(--alert); border-radius: .5rem; padding: .75rem; margin: 0 0 .75rem; }
+.in-session #requests { overflow: auto; max-height: 60dvh; flex-shrink: 0; }
+fieldset { border: 0; padding: 0; margin: 0 0 1rem; }
+legend { font-weight: 600; padding: 0; }
+label { display: block; padding: .6rem 0; }
+.plan { max-height: 45vh; overflow: auto; }
+
+nav { display: flex; gap: .5rem; }
+nav button { flex: 1; min-height: 2.75rem; }
+[aria-pressed=true] { outline: 2px solid; outline-offset: -4px; }
+
+#chat, #screen { flex: 1; min-height: 0; margin: 0; overflow: auto; }
+#chat .user { margin: 1rem 0 1rem 2rem; padding: .6rem .75rem; background: var(--soft); border-radius: .5rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+#chat .assistant { margin: 1rem 0; overflow-wrap: anywhere; }
+#chat .marker { text-align: center; font-size: .85rem; opacity: .75; }
+#chat details { border-left: 3px solid var(--line); padding-left: .6rem; margin: .4rem 0; }
+#chat summary { padding: .5rem 0; overflow-wrap: anywhere; }
+.failed > summary { color: light-dark(#b00020, #ff8a80); }
+.table { overflow-x: auto; }
+table { border-collapse: collapse; }
+th, td { border: 1px solid var(--line); padding: .3rem .5rem; text-align: left; overflow-wrap: normal; }
+blockquote { margin: .5rem 0; padding-left: .75rem; border-left: 3px solid var(--line); }
+code { background: var(--soft); border-radius: .2rem; padding: 0 .2rem; }
+pre code { background: none; padding: 0; }
+
+#screen { white-space: pre; line-height: 1.25; font-size: .75rem; }
+#composer textarea { flex: 1; max-height: 30dvh; resize: none; field-sizing: content; }
+#keys { display: flex; gap: .4rem; overflow-x: auto; margin-bottom: .5rem; }
+#keys button { flex: none; min-width: 3rem; padding: 0 .6rem; }
