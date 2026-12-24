@@ -84,7 +84,7 @@ for (const button of menu.querySelectorAll('[data-source]')) {
 
 byId('to-servers').onclick = () => {
   menu.close()
-  location.hash = '#/'
+  location.hash = '#/pc'
   const servers = byId('servers')
   servers.open = true
   // After the list is on screen, which other listeners do.

@@ -44,7 +44,10 @@ export function forgetPrefs(box) {
 }
 
 onPrefs(() => {
-  const { style } = document.documentElement
+  const { style, dataset } = document.documentElement
+  // Without a choice the styles follow the system.
+  if (pref('theme')) dataset.theme = pref('theme')
+  else delete dataset.theme
   style.colorScheme = pref('theme')
   style.fontSize = pref('textSize')
   style.setProperty('--chat-font', pref('chatFont') || 'inherit')

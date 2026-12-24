@@ -3,43 +3,103 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <title>tama</title>
+<link rel="preload" href="hanken-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="graticule.css">
 <link rel="stylesheet" href="style.css">
 <script type="module" src="app.js"></script>
 <body>
-<header>
-  <a id="back" href="#/" hidden>‹ Sessões</a>
-  <h1 id="title">tama</h1>
-  <button id="switch" aria-label="Terminais e sessões abertos aqui">Abertos</button>
-  <button id="stop" hidden>Parar</button>
-</header>
-<p id="connection" role="status">Conectando…</p>
+<svg hidden>
+  <symbol id="i-back" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M10.4 2.6 11.8 4 7.8 8l4 4-1.4 1.4L5 8z"/></symbol>
+  <symbol id="i-next" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M5.6 13.4 4.2 12l4-4-4-4 1.4-1.4L11 8z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M7 1.5a5.5 5.5 0 0 1 4.4 8.8l3.2 3.2-1.4 1.4-3.2-3.2A5.5 5.5 0 1 1 7 1.5zm0 2a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/></symbol>
+  <symbol id="i-options" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M1.5 4h7.1a2.2 2.2 0 0 1 4.2 0h1.7v1.6h-1.7a2.2 2.2 0 0 1-4.2 0H1.5zM1.5 10.4h1.7a2.2 2.2 0 0 1 4.2 0h7.1V12H7.4a2.2 2.2 0 0 1-4.2 0H1.5z"/></symbol>
+  <symbol id="i-terminal" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M2.4 3 7.4 8l-5 5L1 11.6 4.6 8 1 4.4zM8 11.2h7V13H8z"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M2 2h12v9H8l-4 3.5V11H2zm1.8 1.8v5.4h8.4V3.8z"/></symbol>
+  <symbol id="i-code" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M3 1.5h2v3h3v2H5v3H3v-3H0v-2h3zM8 11.5h8v2H8zM10 4.5h6v2h-6z"/></symbol>
+  <symbol id="i-pc" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M1.5 2.5h13v9h-13zm1.7 1.7v5.6h9.6V4.2zM5 12.8h6v1.5H5z"/></symbol>
+  <symbol id="i-down" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M2.6 5.6 4 4.2l4 4 4-4 1.4 1.4L8 11z"/></symbol>
+  <symbol id="i-close" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M3.4 2 8 6.6 12.6 2 14 3.4 9.4 8l4.6 4.6-1.4 1.4L8 9.4 3.4 14 2 12.6 6.6 8 2 3.4z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M6.2 12.8 1.8 8.4l1.4-1.4 3 3 6.6-6.6 1.4 1.4z"/></symbol>
+  <symbol id="i-more" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M7 2.5h2v2H7zM7 7h2v2H7zM7 11.5h2v2H7z"/></symbol>
+  <symbol id="i-up" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M2.6 10.4 4 11.8l4-4 4 4 1.4-1.4L8 5z"/></symbol>
+  <symbol id="i-enter" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M12 3h2v7H6v2.8L1.8 9 6 5.2V8h6z"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M7 2h2v5h5v2H9v5H7V9H2V7h5z"/></symbol>
+  <symbol id="i-send" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M8 1.8 13.5 7.3l-1.4 1.4L9 5.6V14H7V5.6L3.9 8.7 2.5 7.3z"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M8 1a2.5 2.5 0 0 1 2.5 2.5v4a2.5 2.5 0 0 1-5 0v-4A2.5 2.5 0 0 1 8 1zM3 7.5h1.6a3.4 3.4 0 0 0 6.8 0H13a5 5 0 0 1-4.2 4.9V15H7.2v-2.6A5 5 0 0 1 3 7.5z"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M3.5 3.5h9v9h-9z"/></symbol>
+</svg>
+<p id="connection" class="status danger" role="status">Conectando…</p>
 
-<nav id="views" hidden>
-  <button id="show-chat" aria-pressed="true">Chat</button>
-  <button id="show-terminal" aria-pressed="false">Terminal</button>
-  <button id="show-code" aria-pressed="false">Código</button>
-  <button id="mute">Silenciar</button>
-  <button id="close-pane">Fechar</button>
-</nav>
+<main id="home" class="pane">
+  <header class="app-bar">
+    <h1 class="app-bar-text"><span class="wordmark">tama</span></h1>
+    <button type="button" id="open-search" class="icon-btn touch" aria-label="Buscar" title="Buscar" aria-expanded="false" aria-controls="search-row"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-search"/></svg></button>
+    <a href="#/pc" class="icon-btn touch" aria-label="Computador" title="Computador"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-pc"/></svg></a>
+    <a href="#/settings" class="icon-btn touch" aria-label="Ajustes" title="Ajustes"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-options"/></svg></a>
+  </header>
+  <div class="pane-body">
+    <div id="search-row" hidden>
+      <input type="search" id="search" class="input" aria-label="Buscar conversas e terminais" placeholder="Projeto, conversa ou terminal" autocapitalize="off">
+      <select id="grouping" class="input" aria-label="Agrupar conversas">
+        <option value="status">Por estado</option>
+        <option value="project">Por projeto</option>
+      </select>
+    </div>
+    <div id="pulse" hidden>
+      <canvas id="owl" aria-hidden="true"></canvas>
+      <span id="live-number" aria-hidden="true"></span>
+      <div role="status"><strong id="live-title"></strong><span id="live-note"></span></div>
+    </div>
+    <section id="waiting" class="group" aria-labelledby="waiting-title" hidden>
+      <h2 id="waiting-title" class="nav-section">Espera você</h2>
+      <div id="requests" aria-live="polite"></div>
+    </section>
+    <section id="pinned" class="group" aria-labelledby="pinned-title" hidden><h2 id="pinned-title" class="nav-section">Fixadas</h2><div class="list"></div></section>
+    <div id="sessions"></div>
+    <section id="scripts" class="group" aria-labelledby="scripts-title" hidden>
+      <h2 id="scripts-title" class="nav-section">Avisos e tarefas</h2>
+      <ul></ul>
+      <button id="dismiss-all">Dispensar todos os avisos</button>
+    </section>
+    <p id="scripts-status" role="status"></p>
+    <section id="terminals" class="group" aria-labelledby="terminals-title">
+    <h2 id="terminals-title" class="nav-section">Terminais do tmux</h2>
+    <div id="saved-tmux" hidden>
+      <p></p>
+      <div class="row">
+        <button id="saved-restore">Reabrir</button>
+        <button id="saved-forget">Dispensar</button>
+      </div>
+      <p id="saved-status" role="status"></p>
+    </div>
+    <div id="panes"></div>
+  </section>
+    <details id="archived" class="group" hidden><summary></summary><div class="list"></div></details>
+    <section class="group" aria-labelledby="more-title">
+      <h2 id="more-title" class="nav-section">Mais</h2>
+      <div class="list">
+        <button type="button" id="open-board" class="list-row plain"><span class="list-row-title">Quadro</span><span class="list-row-meta">uma coluna por estado</span><span class="list-row-end"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-next"/></svg></span></button>
+        <button type="button" id="open-places" class="list-row plain"><span class="list-row-title">Abertos aqui</span><span class="list-row-meta">conversas e terminais deste aparelho</span><span class="list-row-end"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-next"/></svg></span></button>
+      </div>
+    </section>
+    <p id="open-app" hidden><button>Usar no app tama, com notificações</button></p>
+  </div>
+  <footer class="list-foot"><button type="button" id="open-new" class="btn btn-secondary block">Nova conversa</button></footer>
+</main>
 
-<div id="about" hidden>
-  <span id="model"></span>
-  <label>Mostrar
-    <select id="detail">
-      <option value="open">tudo aberto</option>
-      <option value="summary" selected>resumido</option>
-      <option value="failures">só ações com erro</option>
-      <option value="messages">só mensagens</option>
-      <option value="final">só respostas finais</option>
-    </select>
-  </label>
-</div>
-<details id="agents" hidden><summary></summary><ul></ul></details>
-<details id="shells" hidden><summary></summary><ul></ul></details>
-<div id="chat" role="log" aria-label="Conversa" tabindex="0" hidden></div>
-<button id="to-end" hidden>↓ Ir para o fim</button>
-<div id="screen" role="region" aria-label="Terminal" tabindex="0" hidden><div id="past"></div><div id="live"></div></div>
-
+<section id="place" class="pane" aria-labelledby="title" hidden>
+  <header class="app-bar">
+    <a id="back" href="#/" class="icon-btn touch" aria-label="Voltar para a lista" title="Voltar para a lista"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-back"/></svg></a>
+    <h1><button type="button" id="open-menu" class="app-bar-text"><span class="app-bar-title"><span id="title"></span><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-down"/></svg></span><span id="place-meta" class="app-bar-meta"></span></button></h1>
+    <nav id="views" aria-label="O que mostrar">
+      <button type="button" id="show-chat" class="icon-btn touch" aria-label="Ver como conversa" title="Ver como conversa" aria-pressed="true"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-chat"/></svg></button>
+      <button type="button" id="show-terminal" class="icon-btn touch" aria-label="Ver o terminal" title="Ver o terminal" aria-pressed="false"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-terminal"/></svg></button>
+      <button type="button" id="show-code" class="icon-btn touch" aria-label="Mudanças no código" title="Mudanças no código" aria-pressed="false"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-code"/></svg></button>
+    </nav>
+  </header>
+  <button type="button" id="waiting-note" class="status warn" hidden>Espera você. Ver o pedido</button>
+  <div id="chat" role="log" aria-label="Conversa" tabindex="0" hidden></div>
+  <div id="screen" role="region" aria-label="Terminal" tabindex="0" hidden><div id="past"></div><div id="live"></div></div>
 <section id="code" aria-label="Código" hidden>
   <p id="branch"></p>
   <div class="row">
@@ -69,20 +129,22 @@
   <button value="">Escrever…</button>
 </div>
 
-<div id="requests" aria-live="polite"></div>
-
-<form id="composer" hidden>
-  <p id="composer-status" role="status"></p>
-  <button type="button" id="suggestion" hidden></button>
-  <ul id="attachments"></ul>
-  <div class="row">
-    <button type="button" id="attach" aria-label="Anexar e atalhos">＋</button>
-    <textarea id="message" rows="1" aria-label="Mensagem" placeholder="Mensagem para o Claude"></textarea>
-    <button type="button" id="dictate" aria-pressed="false" hidden>Ditar</button>
-    <button>Enviar</button>
+  <div id="dock" class="dock" hidden>
+    <button type="button" id="to-end" class="icon-btn touch" aria-label="Ir para o fim" title="Ir para o fim" hidden><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-down"/></svg></button>
+    <div id="dock-requests" aria-live="polite"></div>
+    <div id="working" hidden><canvas id="working-owl" aria-hidden="true"></canvas><span id="doing"></span><button type="button" id="stop" class="btn btn-secondary">Parar</button></div>
+    <form id="composer">
+      <p id="composer-status" role="status"></p>
+      <button type="button" id="suggestion" class="btn btn-secondary block" hidden></button>
+      <ul id="attachments"></ul>
+      <div class="composer">
+        <button type="button" id="attach" class="icon-btn touch" aria-label="Anexar e atalhos" title="Anexar e atalhos"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-plus"/></svg></button>
+        <textarea id="message" rows="1" aria-label="Mensagem para o Claude" placeholder="Mensagem para o Claude"></textarea>
+        <button type="button" id="dictate" class="icon-btn touch" aria-label="Ditar" title="Ditar" aria-pressed="false" hidden><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-mic"/></svg></button>
+        <button id="send" class="icon-btn touch send" aria-label="Enviar" title="Enviar"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-send"/></svg></button>
+      </div>
+    </form>
   </div>
-</form>
-
 <div id="keyboard" hidden>
   <p id="keyboard-status" role="alert"></p>
   <div id="tools">
@@ -96,331 +158,13 @@
   <input id="direct" aria-label="Digitar no terminal" placeholder="Digite direto no terminal"
     autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="enter">
 </div>
+</section>
 
-<button id="zen-exit" hidden>Sair da tela cheia</button>
-<div id="pad" role="group" aria-label="Setas" hidden>
-  <div class="row">
-    <button id="pad-handle" aria-expanded="true" aria-label="Setas: tocar recolhe, arrastar move">⠿</button>
-    <button id="pad-lock" aria-pressed="false" aria-label="Travar no lugar">🔒</button>
-    <button id="pad-close" aria-label="Fechar as setas">✕</button>
-  </div>
-  <div id="pad-keys">
-    <button data-corner="padTopLeft"></button>
-    <button data-key="Up" aria-label="Seta para cima">↑</button>
-    <button data-corner="padTopRight"></button>
-    <button data-key="Left" aria-label="Seta para a esquerda">←</button>
-    <button data-corner="padCenter"></button>
-    <button data-key="Right" aria-label="Seta para a direita">→</button>
-    <button data-corner="padBottomLeft"></button>
-    <button data-key="Down" aria-label="Seta para baixo">↓</button>
-    <button data-corner="padBottomRight"></button>
-  </div>
-</div>
+<section id="nothing" class="pane" hidden><div class="empty-state"><p>A conversa que você abrir aparece aqui.</p></div></section>
 
-<dialog id="places" class="sheet" aria-labelledby="places-title">
-  <header>
-    <h2 id="places-title">Abertos aqui</h2>
-    <button id="places-close">Fechar</button>
-  </header>
-  <p id="places-empty">Nada ainda. As conversas e os terminais que você abrir aparecem aqui.</p>
-  <ul></ul>
-  <button id="places-clear">Limpar a lista (nada fecha no PC)</button>
-</dialog>
-
-<dialog id="panel" class="sheet" aria-labelledby="panel-title">
-  <header>
-    <h2 id="panel-title">Atalhos</h2>
-    <button id="panel-close">Fechar</button>
-  </header>
-  <div class="row">
-    <label><input type="radio" name="panel-tab" value="claude" checked> Claude</label>
-    <label><input type="radio" name="panel-tab" value="tmux"> tmux</label>
-  </div>
-  <p id="panel-status" role="status"></p>
-  <div class="choices"></div>
-</dialog>
-
-<dialog id="attach-menu" aria-labelledby="attach-title">
-  <header>
-    <h2 id="attach-title">Anexar e atalhos</h2>
-    <button id="attach-close">Fechar</button>
-  </header>
-  <label class="button"><input type="file" accept="image/*" capture="environment">Tirar foto</label>
-  <label class="button"><input type="file" multiple>Arquivos e imagens</label>
-  <button id="attach-copied" hidden>Imagem copiada</button>
-  <details id="voice-settings">
-    <summary>Ditado e voz</summary>
-    <label>Idioma da voz
-      <select id="voice-language">
-        <option value="pt-BR">Português</option>
-        <option value="en-US">Inglês</option>
-        <option value="es-ES">Espanhol</option>
-      </select>
-    </label>
-    <label><input type="checkbox" id="voice-online"> Ditado pode usar o serviço online</label>
-    <label><input type="checkbox" id="voice-send"> Enviar sozinho quando eu terminar de falar</label>
-    <label>Trocar palavras, uma por linha: ouvida = certa
-      <textarea id="voice-words" rows="3" placeholder="clode = Claude" autocapitalize="off" spellcheck="false"></textarea>
-    </label>
-    <button id="pick-dictation">Ditados anteriores</button>
-  </details>
-  <h3>Na mensagem</h3>
-  <button id="pick-skill">Skills e comandos</button>
-  <button id="pick-prompt">Mensagens anteriores</button>
-  <h3>Ir para</h3>
-  <button id="prompt-map">Uma mensagem sua nesta conversa</button>
-  <button data-source="changes">Alterações</button>
-  <button data-source="files">Arquivos</button>
-  <button id="to-servers">Servidores locais</button>
-</dialog>
-
-<dialog id="picker" class="sheet" aria-labelledby="picker-title">
-  <header>
-    <h2 id="picker-title"></h2>
-    <button id="picker-close">Fechar</button>
-  </header>
-  <input id="picker-search" type="search" aria-label="Buscar" placeholder="Buscar">
-  <p id="picker-status" role="status"></p>
-  <ul></ul>
-</dialog>
-
-<dialog id="rewind" aria-labelledby="rewind-title">
-  <form method="dialog">
-    <h2 id="rewind-title">Voltar para antes desta mensagem?</h2>
-    <p id="rewind-prompt"></p>
-    <p>Esta mensagem e o que veio depois saem da conversa. No código, só voltam as edições que o Claude fez pelas ferramentas dele, não o que comandos mudaram.</p>
-    <button value="conversation">Só a conversa</button>
-    <button value="code">A conversa e o código</button>
-    <button value="">Cancelar</button>
-  </form>
-</dialog>
-
-<dialog id="shell" class="sheet" aria-labelledby="shell-title">
-  <header>
-    <h2 id="shell-title"></h2>
-    <button id="shell-close">Fechar</button>
-  </header>
-  <pre id="shell-command" class="wrap" tabindex="0"></pre>
-  <div class="row">
-    <p id="shell-status" role="status"></p>
-    <button id="shell-stop" hidden>Parar</button>
-  </div>
-  <pre id="shell-output" class="wrap" tabindex="0"></pre>
-</dialog>
-
-<dialog id="annotate" class="sheet" aria-label="Marcar a imagem">
-  <form method="dialog">
-    <div class="row">
-      <button value="">Cancelar</button>
-      <button type="button" id="annotate-undo">Desfazer</button>
-      <button value="yes">Usar</button>
-    </div>
-    <div class="row">
-      <label><input type="radio" name="tool" value="draw" checked> Desenhar</label>
-      <label><input type="radio" name="tool" value="crop"> Recortar</label>
-    </div>
-  </form>
-  <div id="annotate-area"><canvas id="annotate-canvas"></canvas></div>
-</dialog>
-
-<dialog id="viewer" aria-labelledby="viewer-title">
-  <header>
-    <h2 id="viewer-title"></h2>
-    <button id="viewer-close">Fechar</button>
-  </header>
-  <div id="viewer-content" tabindex="0"></div>
-</dialog>
-
-<dialog id="preview" class="sheet" aria-labelledby="preview-title">
-  <header>
-    <h2 id="preview-title"></h2>
-    <button id="preview-close">Fechar</button>
-  </header>
-  <div class="row">
-    <button id="preview-pick" aria-pressed="false">Comentar</button>
-    <button id="preview-reload">Recarregar</button>
-    <button id="preview-outside">No navegador</button>
-  </div>
-  <p id="preview-status" role="status"></p>
-  <form id="preview-comment" hidden>
-    <p id="preview-element"></p>
-    <textarea name="comment" rows="2" required aria-label="Comentário"></textarea>
-    <div class="row">
-      <select name="session" aria-label="Sessão que recebe"></select>
-      <button>Pôr na mensagem</button>
-    </div>
-  </form>
-  <div id="preview-page"></div>
-</dialog>
-
-<dialog id="file-actions" aria-labelledby="file-actions-title">
-  <header>
-    <h2 id="file-actions-title"></h2>
-    <button id="file-actions-close">Fechar</button>
-  </header>
-  <p id="file-path"></p>
-  <p id="file-actions-status" role="status"></p>
-  <button id="file-download"></button>
-  <button id="file-copy">Copiar caminho</button>
-  <button id="file-mention">Pôr na mensagem</button>
-  <form id="file-rename">
-    <label>Nome <input id="file-name" required maxlength="255" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
-    <button>Renomear</button>
-  </form>
-  <button id="file-trash">Excluir…</button>
-</dialog>
-
-<dialog id="board" class="sheet" aria-labelledby="board-title">
-  <header>
-    <h2 id="board-title">Quadro</h2>
-    <button id="board-close">Fechar</button>
-  </header>
-  <div id="board-columns"></div>
-</dialog>
-
-<dialog id="organize" class="sheet" aria-labelledby="organize-title">
-  <header>
-    <h2 id="organize-title">Organizar o tmux</h2>
-    <button id="organize-close">Pronto</button>
-  </header>
-  <p id="organize-status" role="alert"></p>
-  <div id="organize-content"></div>
-</dialog>
-
-<dialog id="edit-keys" class="sheet" aria-labelledby="edit-keys-title">
-  <header>
-    <h2 id="edit-keys-title">Botões do terminal</h2>
-    <button id="edit-keys-close">Pronto</button>
-  </header>
-  <form id="new-key">
-    <label>Nome do botão <input name="label" required maxlength="12"></label>
-    <label>O que faz
-      <select name="kind">
-        <option value="keys">Aperta teclas, uma depois da outra</option>
-        <option value="text">Escreve um texto</option>
-      </select>
-    </label>
-    <label>Teclas ou texto <input name="value" required maxlength="500" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Ctrl+X, Esc, g"></label>
-    <label id="key-enter" hidden><input type="checkbox" name="enter"> Apertar Enter depois</label>
-    <button>Adicionar</button>
-    <p id="edit-keys-status" role="status"></p>
-  </form>
-  <ul id="key-list"></ul>
-  <section>
-    <h3>Gestos</h3>
-    <label>Deslizar com um dedo
-      <select data-pref="swipeOne">
-        <option value="window">Troca de janela</option>
-        <option value="pane">Troca de painel</option>
-        <option value="page">Página acima e abaixo</option>
-        <option value="none">Nada</option>
-      </select>
-    </label>
-    <label>Deslizar com dois dedos
-      <select data-pref="swipeTwo">
-        <option value="window">Troca de janela</option>
-        <option value="pane">Troca de painel</option>
-        <option value="page">Página acima e abaixo</option>
-        <option value="none">Nada</option>
-      </select>
-    </label>
-    <label>Tocar duas vezes
-      <select data-pref="doubleTap">
-        <option value="paste">Cola</option>
-        <option value="panel">Abre os atalhos</option>
-        <option value="places">Mostra o que está aberto</option>
-        <option value="zen">Tela cheia</option>
-        <option value="none">Nada</option>
-      </select>
-    </label>
-    <h3>Setas flutuantes</h3>
-    <label>Canto de cima, à esquerda <input data-pref="padTopLeft" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
-    <label>Canto de cima, à direita <input data-pref="padTopRight" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
-    <label>Centro <input data-pref="padCenter" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
-    <label>Canto de baixo, à esquerda <input data-pref="padBottomLeft" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
-    <label>Canto de baixo, à direita <input data-pref="padBottomRight" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
-  </section>
-  <button id="keys-default">Voltar tudo ao original</button>
-</dialog>
-
-<dialog id="paste" aria-labelledby="paste-title">
-  <form method="dialog">
-    <p id="paste-title">Colar no terminal</p>
-    <textarea id="paste-text" rows="6" aria-label="Texto a colar" placeholder="Toque e segure para colar aqui"></textarea>
-    <p>Num shell, cada linha pode rodar como um comando.</p>
-    <div class="buttons">
-      <button value="">Cancelar</button>
-      <button value="yes">Colar</button>
-    </div>
-  </form>
-</dialog>
-
-<dialog id="confirm" aria-labelledby="confirm-question">
-  <form method="dialog">
-    <p id="confirm-question"></p>
-    <div class="buttons">
-      <button value="">Cancelar</button>
-      <button value="yes" id="confirm-action"></button>
-    </div>
-  </form>
-</dialog>
-
-<main id="home">
-  <div class="row">
-    <input type="search" id="search" aria-label="Buscar sessões e terminais" placeholder="Buscar" autocapitalize="off">
-    <select id="grouping" aria-label="Agrupar sessões">
-      <option value="status">Por estado</option>
-      <option value="project">Por projeto</option>
-    </select>
-    <button id="open-board">Quadro</button>
-  </div>
-  <ul id="pinned"></ul>
-  <div id="sessions"></div>
-  <details id="archived" hidden><summary></summary><ul></ul></details>
-  <section id="scripts" aria-labelledby="scripts-title" hidden>
-    <h2 id="scripts-title">Avisos e tarefas</h2>
-    <ul></ul>
-    <button id="dismiss-all">Dispensar todos os avisos</button>
-  </section>
-  <p id="quiet-note">Este PC está silenciado: só os pedidos chegam como notificação.</p>
-  <button id="quiet">Silenciar este PC</button>
-  <p id="scripts-status" role="status"></p>
-  <details id="open-new">
-    <summary>Abrir no PC</summary>
-    <form id="new-pane">
-      <label>Pasta
-        <select id="projects"><option value="">Outra pasta…</option></select>
-      </label>
-      <label id="other-folder">Caminho da pasta
-        <input name="cwd" required autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="~/projeto">
-      </label>
-      <label>O quê
-        <select name="program">
-          <option value="claude">Claude, conversa nova</option>
-          <option value="continue">Claude, continuar a última conversa</option>
-          <option value="shell">Só o terminal</option>
-        </select>
-      </label>
-      <label>Sessão do tmux
-        <input name="session" list="tmux-sessions" maxlength="60" autocapitalize="off" placeholder="a última usada">
-      </label>
-      <datalist id="tmux-sessions"></datalist>
-      <button>Abrir</button>
-      <p id="new-pane-status" role="status"></p>
-    </form>
-  </details>
-  <section id="terminals" aria-labelledby="terminals-title">
-    <h2 id="terminals-title">Terminais do tmux</h2>
-    <div id="saved-tmux" hidden>
-      <p></p>
-      <div class="row">
-        <button id="saved-restore">Reabrir</button>
-        <button id="saved-forget">Dispensar</button>
-      </div>
-      <p id="saved-status" role="status"></p>
-    </div>
-    <div id="panes"></div>
-  </section>
+<section id="computer" class="pane page" aria-labelledby="computer-title" hidden>
+  <header class="app-bar"><a href="#/" class="icon-btn touch" aria-label="Voltar para a lista" title="Voltar para a lista"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-back"/></svg></a><h1 id="computer-title" class="app-bar-text"><span class="app-bar-title">Computador</span></h1></header>
+  <div class="pane-body">
   <details id="usage">
     <summary>Uso e custo</summary>
     <h3>Limites do plano</h3>
@@ -467,6 +211,16 @@
       <button>Abrir</button>
     </form>
   </details>
+    <h2 class="nav-section">Avisos deste PC</h2>
+    <p id="quiet-note">Este PC está silenciado: só os pedidos chegam como notificação.</p>
+    <button id="quiet">Silenciar este PC</button>
+    <p id="quiet-status" role="status"></p>
+  </div>
+</section>
+
+<section id="settings" class="pane page" aria-labelledby="settings-title" hidden>
+  <header class="app-bar"><a href="#/" class="icon-btn touch" aria-label="Voltar para a lista" title="Voltar para a lista"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-back"/></svg></a><h1 id="settings-title" class="app-bar-text"><span class="app-bar-title">Ajustes</span></h1></header>
+  <div class="pane-body">
   <details id="look">
     <summary>Aparência e lista</summary>
     <label>Tema
@@ -486,7 +240,7 @@
     </label>
     <label>Fonte do chat
       <select data-pref="chatFont">
-        <option value="">Do sistema</option>
+        <option value="">Hanken Grotesk</option>
         <option value="serif">Com serifa</option>
         <option value="monospace">Monoespaçada</option>
         <option value="Importada">Importada</option>
@@ -564,7 +318,328 @@
     </div>
     <p id="app-lock" hidden><a href="tama-app:lock">Pedir digital ou PIN ao abrir o app (ligar ou desligar)</a></p>
   </details>
-</main>
-<p id="open-app" hidden><button>Usar no app tama, com notificações</button></p>
+  </div>
+</section>
+
+<button id="zen-exit" hidden>Sair da tela cheia</button>
+<div id="pad" role="group" aria-label="Setas" hidden>
+  <div class="row">
+    <button id="pad-handle" aria-expanded="true" aria-label="Setas: tocar recolhe, arrastar move">⠿</button>
+    <button id="pad-lock" aria-pressed="false" aria-label="Travar no lugar">🔒</button>
+    <button id="pad-close" aria-label="Fechar as setas">✕</button>
+  </div>
+  <div id="pad-keys">
+    <button data-corner="padTopLeft"></button>
+    <button data-key="Up" aria-label="Seta para cima">↑</button>
+    <button data-corner="padTopRight"></button>
+    <button data-key="Left" aria-label="Seta para a esquerda">←</button>
+    <button data-corner="padCenter"></button>
+    <button data-key="Right" aria-label="Seta para a direita">→</button>
+    <button data-corner="padBottomLeft"></button>
+    <button data-key="Down" aria-label="Seta para baixo">↓</button>
+    <button data-corner="padBottomRight"></button>
+  </div>
+</div>
+
+<dialog id="menu" class="sheet with-content" aria-labelledby="menu-title">
+  <div class="sheet-head"><h2 id="menu-title"></h2><button type="button" id="menu-close" class="icon-btn touch" aria-label="Fechar" title="Fechar"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+  <div class="sheet-content">
+    <p id="model"></p>
+    <label id="detail-field" class="field"><span class="field-label">O que mostrar</span>
+      <select id="detail" class="input">
+        <option value="open">Tudo aberto</option>
+        <option value="summary" selected>Resumido</option>
+        <option value="failures">Só ações com erro</option>
+        <option value="messages">Só mensagens</option>
+        <option value="final">Só respostas finais</option>
+      </select>
+    </label>
+    <details id="agents" open hidden><summary></summary><ul></ul></details>
+    <details id="shells" open hidden><summary></summary><ul></ul></details>
+    <div class="list">
+      <button type="button" id="switch" class="list-row plain"><span class="list-row-title">Abertos aqui</span><span class="list-row-meta">conversas e terminais deste aparelho</span><span class="list-row-end"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-next"/></svg></span></button>
+      <button type="button" id="mute" class="list-row plain"><span class="list-row-title">Silenciar</span><span class="list-row-meta">os pedidos continuam avisando</span><span class="list-row-end"></span></button>
+      <button type="button" id="archive" class="list-row plain"><span class="list-row-title">Arquivar</span><span class="list-row-meta">volta sozinha quando tiver novidade</span><span class="list-row-end"></span></button>
+    </div>
+    <p id="menu-status" role="status"></p>
+    <button type="button" id="close-pane" class="btn btn-quiet danger block">Fechar no computador</button>
+  </div>
+</dialog>
+
+<dialog id="new" class="sheet with-content" aria-labelledby="new-title">
+  <div class="sheet-head"><h2 id="new-title">Nova conversa</h2><button type="button" id="new-close" class="icon-btn touch" aria-label="Fechar" title="Fechar"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+  <div class="sheet-content">
+    <form id="new-pane">
+      <label>Pasta
+        <select id="projects"><option value="">Outra pasta…</option></select>
+      </label>
+      <label id="other-folder">Caminho da pasta
+        <input name="cwd" required autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="~/projeto">
+      </label>
+      <label>O quê
+        <select name="program">
+          <option value="claude">Claude, conversa nova</option>
+          <option value="continue">Claude, continuar a última conversa</option>
+          <option value="shell">Só o terminal</option>
+        </select>
+      </label>
+      <label>Sessão do tmux
+        <input name="session" list="tmux-sessions" maxlength="60" autocapitalize="off" placeholder="a última usada">
+      </label>
+      <datalist id="tmux-sessions"></datalist>
+      <button class="btn btn-primary block">Abrir no computador</button>
+      <p id="new-pane-status" role="status"></p>
+    </form>
+  </div>
+</dialog>
+
+<dialog id="places" class="full" aria-labelledby="places-title">
+  <header>
+    <h2 id="places-title">Abertos aqui</h2>
+    <button id="places-close">Fechar</button>
+  </header>
+  <p id="places-empty">Nada ainda. As conversas e os terminais que você abrir aparecem aqui.</p>
+  <ul></ul>
+  <button id="places-clear">Limpar a lista (nada fecha no PC)</button>
+</dialog>
+
+<dialog id="panel" class="full" aria-labelledby="panel-title">
+  <header>
+    <h2 id="panel-title">Atalhos</h2>
+    <button id="panel-close">Fechar</button>
+  </header>
+  <div class="row">
+    <label><input type="radio" name="panel-tab" value="claude" checked> Claude</label>
+    <label><input type="radio" name="panel-tab" value="tmux"> tmux</label>
+  </div>
+  <p id="panel-status" role="status"></p>
+  <div class="choices"></div>
+</dialog>
+
+<dialog id="attach-menu" aria-labelledby="attach-title">
+  <header>
+    <h2 id="attach-title">Anexar e atalhos</h2>
+    <button id="attach-close">Fechar</button>
+  </header>
+  <label class="button"><input type="file" accept="image/*" capture="environment">Tirar foto</label>
+  <label class="button"><input type="file" multiple>Arquivos e imagens</label>
+  <button id="attach-copied" hidden>Imagem copiada</button>
+  <details id="voice-settings">
+    <summary>Ditado e voz</summary>
+    <label>Idioma da voz
+      <select id="voice-language">
+        <option value="pt-BR">Português</option>
+        <option value="en-US">Inglês</option>
+        <option value="es-ES">Espanhol</option>
+      </select>
+    </label>
+    <label><input type="checkbox" id="voice-online"> Ditado pode usar o serviço online</label>
+    <label><input type="checkbox" id="voice-send"> Enviar sozinho quando eu terminar de falar</label>
+    <label>Trocar palavras, uma por linha: ouvida = certa
+      <textarea id="voice-words" rows="3" placeholder="clode = Claude" autocapitalize="off" spellcheck="false"></textarea>
+    </label>
+    <button id="pick-dictation">Ditados anteriores</button>
+  </details>
+  <h3>Na mensagem</h3>
+  <button id="pick-skill">Skills e comandos</button>
+  <button id="pick-prompt">Mensagens anteriores</button>
+  <h3>Ir para</h3>
+  <button id="prompt-map">Uma mensagem sua nesta conversa</button>
+  <button data-source="changes">Alterações</button>
+  <button data-source="files">Arquivos</button>
+  <button id="to-servers">Servidores locais</button>
+</dialog>
+
+<dialog id="picker" class="full" aria-labelledby="picker-title">
+  <header>
+    <h2 id="picker-title"></h2>
+    <button id="picker-close">Fechar</button>
+  </header>
+  <input id="picker-search" type="search" aria-label="Buscar" placeholder="Buscar">
+  <p id="picker-status" role="status"></p>
+  <ul></ul>
+</dialog>
+
+<dialog id="rewind" aria-labelledby="rewind-title">
+  <form method="dialog">
+    <h2 id="rewind-title">Voltar para antes desta mensagem?</h2>
+    <p id="rewind-prompt"></p>
+    <p>Esta mensagem e o que veio depois saem da conversa. No código, só voltam as edições que o Claude fez pelas ferramentas dele, não o que comandos mudaram.</p>
+    <button value="conversation">Só a conversa</button>
+    <button value="code">A conversa e o código</button>
+    <button value="">Cancelar</button>
+  </form>
+</dialog>
+
+<dialog id="shell" class="full" aria-labelledby="shell-title">
+  <header>
+    <h2 id="shell-title"></h2>
+    <button id="shell-close">Fechar</button>
+  </header>
+  <pre id="shell-command" class="wrap" tabindex="0"></pre>
+  <div class="row">
+    <p id="shell-status" role="status"></p>
+    <button id="shell-stop" hidden>Parar</button>
+  </div>
+  <pre id="shell-output" class="wrap" tabindex="0"></pre>
+</dialog>
+
+<dialog id="annotate" class="full" aria-label="Marcar a imagem">
+  <form method="dialog">
+    <div class="row">
+      <button value="">Cancelar</button>
+      <button type="button" id="annotate-undo">Desfazer</button>
+      <button value="yes">Usar</button>
+    </div>
+    <div class="row">
+      <label><input type="radio" name="tool" value="draw" checked> Desenhar</label>
+      <label><input type="radio" name="tool" value="crop"> Recortar</label>
+    </div>
+  </form>
+  <div id="annotate-area"><canvas id="annotate-canvas"></canvas></div>
+</dialog>
+
+<dialog id="viewer" aria-labelledby="viewer-title">
+  <header>
+    <h2 id="viewer-title"></h2>
+    <button id="viewer-close">Fechar</button>
+  </header>
+  <div id="viewer-content" tabindex="0"></div>
+</dialog>
+
+<dialog id="preview" class="full" aria-labelledby="preview-title">
+  <header>
+    <h2 id="preview-title"></h2>
+    <button id="preview-close">Fechar</button>
+  </header>
+  <div class="row">
+    <button id="preview-pick" aria-pressed="false">Comentar</button>
+    <button id="preview-reload">Recarregar</button>
+    <button id="preview-outside">No navegador</button>
+  </div>
+  <p id="preview-status" role="status"></p>
+  <form id="preview-comment" hidden>
+    <p id="preview-element"></p>
+    <textarea name="comment" rows="2" required aria-label="Comentário"></textarea>
+    <div class="row">
+      <select name="session" aria-label="Sessão que recebe"></select>
+      <button>Pôr na mensagem</button>
+    </div>
+  </form>
+  <div id="preview-page"></div>
+</dialog>
+
+<dialog id="file-actions" aria-labelledby="file-actions-title">
+  <header>
+    <h2 id="file-actions-title"></h2>
+    <button id="file-actions-close">Fechar</button>
+  </header>
+  <p id="file-path"></p>
+  <p id="file-actions-status" role="status"></p>
+  <button id="file-download"></button>
+  <button id="file-copy">Copiar caminho</button>
+  <button id="file-mention">Pôr na mensagem</button>
+  <form id="file-rename">
+    <label>Nome <input id="file-name" required maxlength="255" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+    <button>Renomear</button>
+  </form>
+  <button id="file-trash">Excluir…</button>
+</dialog>
+
+<dialog id="board" class="full" aria-labelledby="board-title">
+  <header>
+    <h2 id="board-title">Quadro</h2>
+    <button id="board-close">Fechar</button>
+  </header>
+  <div id="board-columns"></div>
+</dialog>
+
+<dialog id="organize" class="full" aria-labelledby="organize-title">
+  <header>
+    <h2 id="organize-title">Organizar o tmux</h2>
+    <button id="organize-close">Pronto</button>
+  </header>
+  <p id="organize-status" role="alert"></p>
+  <div id="organize-content"></div>
+</dialog>
+
+<dialog id="edit-keys" class="full" aria-labelledby="edit-keys-title">
+  <header>
+    <h2 id="edit-keys-title">Botões do terminal</h2>
+    <button id="edit-keys-close">Pronto</button>
+  </header>
+  <form id="new-key">
+    <label>Nome do botão <input name="label" required maxlength="12"></label>
+    <label>O que faz
+      <select name="kind">
+        <option value="keys">Aperta teclas, uma depois da outra</option>
+        <option value="text">Escreve um texto</option>
+      </select>
+    </label>
+    <label>Teclas ou texto <input name="value" required maxlength="500" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Ctrl+X, Esc, g"></label>
+    <label id="key-enter" hidden><input type="checkbox" name="enter"> Apertar Enter depois</label>
+    <button>Adicionar</button>
+    <p id="edit-keys-status" role="status"></p>
+  </form>
+  <ul id="key-list"></ul>
+  <section>
+    <h3>Gestos</h3>
+    <label>Deslizar com um dedo
+      <select data-pref="swipeOne">
+        <option value="window">Troca de janela</option>
+        <option value="pane">Troca de painel</option>
+        <option value="page">Página acima e abaixo</option>
+        <option value="none">Nada</option>
+      </select>
+    </label>
+    <label>Deslizar com dois dedos
+      <select data-pref="swipeTwo">
+        <option value="window">Troca de janela</option>
+        <option value="pane">Troca de painel</option>
+        <option value="page">Página acima e abaixo</option>
+        <option value="none">Nada</option>
+      </select>
+    </label>
+    <label>Tocar duas vezes
+      <select data-pref="doubleTap">
+        <option value="paste">Cola</option>
+        <option value="panel">Abre os atalhos</option>
+        <option value="places">Mostra o que está aberto</option>
+        <option value="zen">Tela cheia</option>
+        <option value="none">Nada</option>
+      </select>
+    </label>
+    <h3>Setas flutuantes</h3>
+    <label>Canto de cima, à esquerda <input data-pref="padTopLeft" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+    <label>Canto de cima, à direita <input data-pref="padTopRight" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+    <label>Centro <input data-pref="padCenter" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+    <label>Canto de baixo, à esquerda <input data-pref="padBottomLeft" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+    <label>Canto de baixo, à direita <input data-pref="padBottomRight" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+  </section>
+  <button id="keys-default">Voltar tudo ao original</button>
+</dialog>
+
+<dialog id="paste" aria-labelledby="paste-title">
+  <form method="dialog">
+    <p id="paste-title">Colar no terminal</p>
+    <textarea id="paste-text" rows="6" aria-label="Texto a colar" placeholder="Toque e segure para colar aqui"></textarea>
+    <p>Num shell, cada linha pode rodar como um comando.</p>
+    <div class="buttons">
+      <button value="">Cancelar</button>
+      <button value="yes">Colar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="confirm" aria-labelledby="confirm-question">
+  <form method="dialog">
+    <p id="confirm-question"></p>
+    <div class="buttons">
+      <button value="">Cancelar</button>
+      <button value="yes" id="confirm-action"></button>
+    </div>
+  </form>
+</dialog>
+
 </body>
 </html>

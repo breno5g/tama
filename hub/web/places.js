@@ -4,7 +4,7 @@ const PREVIEW_MS = 2_000
 const MOST = 12
 const dialog = byId('places')
 const list = dialog.querySelector('ul')
-const pinnedList = byId('pinned')
+const pinnedList = byId('pinned').lastElementChild
 
 const read = name => {
   try {
@@ -52,10 +52,13 @@ export function showPinned() {
   pinnedList.replaceChildren(...pinned.map(place => {
     const now = lookUp(place.hash)
     const label = now?.label ?? place.label
+    const title = element('span', { className: 'list-row-title' }, label)
     return now
-      ? element('li', {}, element('a', { href: place.hash }, element('strong', {}, `📌 ${label}`)))
-      : element('li', { className: 'gone' }, element('span', {}, `📌 ${label}: não está mais aberto.`), button('Desafixar', `Desafixar ${label}`, () => togglePin(place)))
+      ? element('a', { className: 'list-row plain single', href: place.hash }, title)
+      : element('div', { className: 'list-row plain' }, title, element('span', { className: 'list-row-meta' }, 'Não está mais aberto'),
+        element('span', { className: 'list-row-end' }, button('Desafixar', `Desafixar ${label}`, () => togglePin(place))))
   }))
+  byId('pinned').hidden = !pinned.length
 }
 
 function item(place, index) {
@@ -110,7 +113,7 @@ export async function openPlaces() {
   }
 }
 
-byId('switch').onclick = openPlaces
+for (const id of ['switch', 'open-places']) byId(id).onclick = openPlaces
 byId('places-close').onclick = () => dialog.close()
 byId('places-clear').onclick = () => {
   opened = []

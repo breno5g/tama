@@ -109,6 +109,13 @@ fn measures_the_context_by_the_last_answer() {
 }
 
 #[test]
+fn finds_the_last_title_of_the_conversation() {
+    let title = |text: &str| json!({ "type": "ai-title", "aiTitle": text, "sessionId": "s1" }).to_string();
+    let tail = ["cut off\"}".into(), title("Old"), title("Fix the cart"), title(" "), json!({ "type": "mode" }).to_string()].join("\n");
+    assert_eq!(latest_in(tail.as_bytes()), Latest { context_used: None, title: Some("Fix the cart".into()) });
+}
+
+#[test]
 fn finds_images_again() {
     let image = |data: &str| json!({ "type": "image", "source": { "type": "base64", "media_type": "image/png", "data": data } });
     let path = std::env::temp_dir().join(format!("tama-images-{}.jsonl", std::process::id()));

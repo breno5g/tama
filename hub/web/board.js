@@ -12,8 +12,8 @@ export function showBoard(groups) {
   // On a phone, empty columns would push the others off the screen.
   const busy = groups().filter(([, items]) => items.length)
   columns.replaceChildren(...busy.map(([title, items]) =>
-    element('section', { ariaLabel: title }, element('h3', {}, `${title} (${items.length})`), element('ul', {}, ...items))))
-  if (!busy.length) columns.append(element('p', {}, 'Nenhuma sessão agora.'))
+    element('section', { ariaLabel: title }, element('h3', { className: 'nav-section' }, `${title} (${items.length})`), element('div', { className: 'list' }, ...items))))
+  if (!busy.length) columns.append(element('p', {}, 'Nenhuma conversa agora.'))
 }
 
 export function followBoard(groups) {

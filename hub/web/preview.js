@@ -104,7 +104,7 @@ function render() {
 addEventListener('hashchange', render)
 render()
 
-const close = () => { location.hash = '#/' }
+const close = () => { location.hash = '#/pc' }
 byId('preview-close').onclick = close
 dialog.oncancel = event => {
   event.preventDefault()

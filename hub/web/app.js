@@ -10,30 +10,40 @@ import { showShells } from './shells.js'
 import './shortcuts.js'
 import { followPlaces, openPlaces, showPinned, visit } from './places.js'
 import { onPrefs, pref } from './prefs.js'
+import { dots, owl, symbol } from './graphics.js'
 import { followPrompts } from './usage.js'
-import { showRequests } from './requests.js'
+import { deniesByMessage, showRequests } from './requests.js'
 import { matches, onSearch } from './search.js'
 import { showScripts } from './scripts.js'
 import { openTerminal, showMap } from './terminal.js'
 
 const GROUPS = [
-  ['waiting', 'Esperando você'],
-  ['failed', 'Falhou'],
-  ['done', 'Terminou'],
-  ['working', 'Trabalhando'],
-  ['idle', 'Parado'],
+  ['waiting', 'Espera você'],
+  ['working', 'Ao vivo'],
+  ['failed', 'Falharam'],
+  ['done', 'Prontas'],
+  ['idle', 'Paradas'],
 ]
+/** How one session is called in each state, and the colour of its symbol. */
+const STATES = { waiting: ['espera você', 'you'], working: ['ao vivo', 'running'], failed: ['falhou', 'failed'], done: ['pronta', 'done'], idle: ['parada', 'pending'] }
 const STATUS = Object.fromEntries(GROUPS)
 const RETRY_MS = 1_000
 const AUTO_ARCHIVE_SECS = 3 * 60 * 60
 
+// Wide enough for the list to stay beside what is open.
+const wide = matchMedia('(min-width: 700px)')
+wide.onchange = () => render()
+
 let state = { sessions: [], requests: [] }
 /** 'chat', 'terminal' or 'code'. */
 let view = 'chat'
+/** Where turning the code off goes back to. */
+let viewBeforeCode = 'chat'
 let isStopping = false
 let isItemShown = false
 let isStateKnown = false
 
+const openPage = () => location.hash.match(/^#\/(pc|settings)$/)?.[1]
 const openPaneId = () => location.hash.match(/^#\/p\/(\d+)$/)?.[1]
 const openSession = () => location.hash.match(/^#\/s\/([\w-]+)(?:\/a\/[\w-]+)?$/)?.[1]
 const openAgent = () => location.hash.match(/^#\/s\/[\w-]+\/a\/([\w-]+)$/)?.[1]
@@ -46,6 +56,8 @@ function modelName(model) {
   return name ? `${name[0].toUpperCase()}${name.slice(1)} ${[major, minor].filter(Boolean).join('.')}` : model
 }
 
+const nameOf = ({ title, cwd }) => title ?? projectName(cwd)
+
 function about({ model, context_percent: percent }) {
   const isKnown = Number.isInteger(percent)
   return element('span', { className: percent >= ALMOST_FULL_PERCENT ? 'almost-full' : '' },
@@ -56,21 +68,57 @@ const isBusy = ({ status }) => status === 'waiting' || status === 'working'
 const isOld = session => Date.now() / 1000 - session.updated_at > AUTO_ARCHIVE_SECS
 
 async function archive(session, isArchived) {
-  byId('scripts-status').textContent = await send(`/api/sessions/${session.id}/archive`, { is_archived: isArchived }) ?? ''
+  byId('menu-status').textContent = await send(`/api/sessions/${session.id}/archive`, { is_archived: isArchived }) ?? (isArchived ? 'Arquivada.' : 'De volta à lista.')
+}
+
+const DOTS = 9
+/** The dots of a session are how much of its context is taken; all of them while that is not known. */
+const dotsOf = ({ context_percent: percent }) => Number.isInteger(percent) ? Math.min(DOTS, Math.max(1, Math.ceil(percent * DOTS / 100))) : DOTS
+
+function ago(seconds) {
+  const minutes = Math.floor((Date.now() / 1000 - seconds) / 60)
+  if (minutes < 1) return 'agora'
+  if (minutes < 60) return `${minutes} min`
+  return minutes < 24 * 60 ? `${Math.floor(minutes / 60)} h` : `${Math.floor(minutes / 60 / 24)} d`
 }
 
 function sessionLink(session) {
-  const name = projectName(session.cwd)
-  // One that is only old goes back by itself, with its next prompt.
-  const canChange = session.is_archived || !(isBusy(session) || isOld(session))
-  const button = element('button', { type: 'button', onclick: () => archive(session, !session.is_archived) }, session.is_archived ? 'Desarquivar' : 'Arquivar')
-  button.setAttribute('aria-label', `${button.textContent} ${name}`)
-  const item = element('li', {}, element('a', { href: `#/s/${session.id}` },
-    element('strong', {}, name),
-    element('p', {}, (session.last_message ?? session.last_prompt ?? '').slice(0, 200)),
-    ...(pref('details') === 'true' ? [element('small', {}, about(session))] : [])), ...(canChange ? [button] : []))
-  item.dataset.id = session.id
-  return item
+  const [label, kind] = STATES[session.status]
+  const said = (session.last_message ?? session.last_prompt ?? '').trim().split('\n')[0].slice(0, 200)
+  const row = element('a', { className: 'list-row', href: `#/s/${session.id}` },
+    symbol(dotsOf(session), kind, label),
+    element('span', { className: 'list-row-title' }, nameOf(session)),
+    element('span', { className: 'list-row-meta' }, [session.title && projectName(session.cwd), said].filter(Boolean).join(' · ')),
+    ...(pref('details') === 'true' ? [element('span', { className: 'list-row-meta' }, about(session))] : []),
+    element('span', { className: 'list-row-end' }, session.status === 'working' ? '' : ago(session.updated_at)))
+  if (session.id === openSession()) {
+    row.classList.add('is-selected')
+    row.setAttribute('aria-current', 'page')
+  }
+  row.dataset.id = session.id
+  return row
+}
+
+function group(title, ...items) {
+  return element('section', { className: 'group', ariaLabel: title }, element('h2', { className: 'nav-section' }, title), element('div', { className: 'list' }, ...items))
+}
+
+const setOwl = owl(byId('owl'), 3)
+const setWorkingOwl = owl(byId('working-owl'), 2)
+setWorkingOwl('busy')
+
+/** How many are working now, and how many wait. */
+function showPulse() {
+  const count = status => state.sessions.filter(session => session.status === status).length
+  const [live, waiting] = [count('working'), state.requests.length]
+  byId('pulse').hidden = !isStateKnown
+  byId('pulse').classList.toggle('quiet', !live)
+  byId('live-number').replaceChildren(...(live ? [dots(live)] : []))
+  const read = element('span', { className: 'read' }, live ? `${live} ` : '')
+  byId('live-title').replaceChildren(read, live ? 'ao vivo' : waiting ? 'Tudo parado' : 'Nada ao vivo')
+  const calm = live ? 'nenhum espera você' : 'Você pode sossegar também.'
+  byId('live-note').textContent = waiting ? `${waiting} ${waiting === 1 ? 'pedido espera' : 'pedidos esperam'} você` : calm
+  setOwl(live ? 'busy' : waiting ? 'idle' : 'nap')
 }
 
 const byStatus = sessions => GROUPS.map(([status, title]) => [title, sessions.filter(session => session.status === status)])
@@ -81,23 +129,25 @@ function byProject(sessions) {
   return [...Map.groupBy(sorted, session => projectName(session.cwd))]
 }
 
+/** Its request is right above, and leads to it. */
+const hasCard = session => !wide.matches && byId('grouping').value === 'status' && session.status === 'waiting'
+
 function showSessions() {
   const order = pref('sort') === 'name' ? (a, b) => projectName(a.cwd).localeCompare(projectName(b.cwd)) : (a, b) => b.updated_at - a.updated_at
-  const found = state.sessions.toSorted(order).filter(session => matches(session.cwd, session.last_prompt, session.last_message, session.model, STATUS[session.status]))
+  const found = state.sessions.toSorted(order).filter(session => matches(session.title, session.cwd, session.last_prompt, session.last_message, session.model, STATUS[session.status]))
   const isAway = session => !isBusy(session) && (session.is_archived || isOld(session))
   const current = found.filter(session => !isAway(session))
   const archived = found.filter(isAway)
   const groups = (byId('grouping').value === 'project' ? byProject : byStatus)(current)
+    .map(([title, sessions]) => [title, sessions.filter(session => !hasCard(session))])
     .filter(([, sessions]) => sessions.length)
-    .flatMap(([title, sessions]) => [
-      element('h2', {}, `${title} (${sessions.length})`),
-      element('ul', {}, ...sessions.map(sessionLink)),
-    ])
-  const nothing = state.sessions.length ? 'Nenhuma sessão aqui.' : 'Nenhuma sessão ainda. Ela aparece aqui no primeiro prompt.'
-  byId('sessions').replaceChildren(...(groups.length ? groups : [element('p', {}, nothing)]))
+    .map(([title, sessions]) => group(title, ...sessions.map(sessionLink)))
+  const nothing = state.sessions.length ? 'Nenhuma conversa aqui.' : 'Nenhuma conversa ainda. Ela aparece aqui na primeira mensagem ao Claude.'
+  const isEmpty = !groups.length && !state.requests.length
+  byId('sessions').replaceChildren(...(isEmpty ? [element('p', { className: 'empty' }, nothing)] : groups))
   byId('archived').hidden = !archived.length
   byId('archived').querySelector('summary').textContent = `Arquivadas (${archived.length})`
-  byId('archived').querySelector('ul').replaceChildren(...archived.map(sessionLink))
+  byId('archived').querySelector('.list').replaceChildren(...archived.map(sessionLink))
 }
 
 const boardGroups = () => byStatus(state.sessions.filter(session => isBusy(session) || !(session.is_archived || isOld(session))))
@@ -117,7 +167,7 @@ onSearch(() => {
 function whyHeld(session) {
   if (!session) return 'Esta sessão terminou.'
   if (!session.has_terminal) return 'Só leitura: esta sessão não está no tmux. Se o setup é novo, reinicie-a.'
-  if (session.status === 'waiting') return 'O Claude espera uma resposta acima.'
+  if (session.status === 'waiting' && !deniesByMessage(session.id)) return 'O Claude espera uma resposta acima.'
   return ''
 }
 
@@ -127,6 +177,8 @@ function showItem() {
   for (const marked of document.querySelectorAll('.marked')) marked.classList.remove('marked')
   const item = id && document.querySelector(`:is(#requests, #home) [data-id="${id}"]`)
   if (!item) return
+  // Beside the list a request is only in its conversation.
+  if (item.hidden) return location.replace(`#/s/${item.dataset.session}`)
   item.classList.add('marked')
   if (isItemShown) return
   isItemShown = true
@@ -137,17 +189,13 @@ function showItem() {
   item.scrollIntoView({ block: 'center' })
 }
 
-// Wide enough for the list to stay beside what is open.
-const wide = matchMedia('(min-width: 60rem)')
-wide.onchange = () => render()
-
 /** The label and the pane of a place in the page, or nothing when it is gone. */
 function lookUp(hash) {
   const [, kind, id] = hash.match(/^#\/([sp])\/([\w-]+)$/) ?? []
   const session = kind === 's' ? state.sessions.find(each => each.id === id) : undefined
   const pane = kind === 's' ? paneOf(id) : paneById(Number(id))
   if (!session && !pane) return undefined
-  return { label: session ? `${projectName(session.cwd)} · Claude` : `${projectName(pane.cwd)} · ${pane.command}`, paneId: pane?.id }
+  return { label: session ? nameOf(session) : `${projectName(pane.cwd)} · ${pane.command}`, paneId: pane?.id }
 }
 followPlaces(lookUp)
 
@@ -205,20 +253,24 @@ function render() {
     location.replace(`#/s/${pane.claude}`)
     return
   }
-  document.body.classList.toggle('in-session', Boolean(openSession() || paneId))
   const isInside = Boolean(openSession() || paneId)
-  document.body.classList.toggle('wide', wide.matches)
-  byId('home').hidden = isInside && !wide.matches
+  const page = openPage()
+  byId('home').hidden = (isInside || Boolean(page)) && !wide.matches
+  byId('place').hidden = !isInside
+  byId('computer').hidden = page !== 'pc'
+  byId('settings').hidden = page !== 'settings'
+  byId('nothing').hidden = !wide.matches || isInside || Boolean(page)
   localStorage.lastPlace = isInside && !openAgent() ? location.hash : ''
   localStorage.lastView = view
   const here = isInside && !openAgent() && lookUp(location.hash)
   if (here) visit(location.hash, here.label)
   if (!byId('home').hidden) {
+    showPulse()
     showPinned()
     showSessions()
     showScripts(state)
   }
-  for (const part of ['show-chat', 'mute']) byId(part).hidden = Boolean(paneId)
+  for (const part of ['mute', 'archive', 'detail-field', 'model']) byId(part).hidden = Boolean(paneId)
   byId('close-pane').hidden = !(paneId ? pane : paneOf(openSession()))
   if (paneId) renderPane(paneId, pane)
   else renderSession(openSession())
@@ -232,13 +284,15 @@ function render() {
 }
 
 function renderPane(id, pane) {
-  showRequests(state, id)
+  showCards(undefined)
+  byId('waiting-note').hidden = true
   // Without Claude there is no chat.
   const shown = view === 'code' ? 'code' : 'terminal'
-  for (const part of ['back', 'views']) byId(part).hidden = false
-  byId('stop').hidden = true
+  byId('views').hidden = false
+  setBack()
   showParts(shown)
-  byId('title').textContent = pane ? `${projectName(pane.cwd)} · ${pane.command}` : 'Terminal'
+  byId('show-chat').hidden = true
+  setTitle(pane?.command ?? 'Terminal', pane && `${projectName(pane.cwd)} · tmux ${pane.session}, janela ${pane.window}`)
   openChat(undefined)
   showShells(undefined)
   openTerminal(shown === 'terminal' ? `/api/panes/${id}` : undefined)
@@ -247,18 +301,22 @@ function renderPane(id, pane) {
 
 function renderSession(id) {
   const session = state.sessions.find(each => each.id === id)
-  showRequests(state, id)
-  for (const part of ['back', 'views']) byId(part).hidden = !id
   const agent = id && openAgent()
+  showCards(id)
+  byId('waiting-note').hidden = Boolean(agent) || session?.status !== 'waiting' || view === 'chat'
+  byId('views').hidden = Boolean(agent)
   showParts(id && (agent ? 'chat' : view))
-  if (agent) byId('views').hidden = byId('composer').hidden = true
-  byId('back').href = agent ? `#/s/${id}` : '#/'
-  byId('back').textContent = agent ? '‹ Conversa' : '‹ Sessões'
-  byId('stop').hidden = session?.status !== 'working' || !session.has_terminal
+  if (agent) byId('dock').hidden = true
+  setBack(agent && `#/s/${id}`)
+  byId('working').hidden = session?.status !== 'working'
+  byId('stop').hidden = !session?.has_terminal
   byId('stop').disabled = isStopping
   byId('mute').disabled = !session
-  byId('mute').textContent = session?.is_muted ? 'Voltar a avisar' : 'Silenciar'
-  byId('title').textContent = !id ? 'tama' : session ? `${projectName(session.cwd)} · ${STATUS[session.status]}` : 'Sessão encerrada'
+  setRow('mute', session?.is_muted ? 'Voltar a avisar' : 'Silenciar')
+  // One that is only old goes back by itself, with its next prompt.
+  byId('archive').hidden = !session || !(session.is_archived || !(isBusy(session) || isOld(session)))
+  setRow('archive', session?.is_archived ? 'Desarquivar' : 'Arquivar')
+  if (id) setTitle(session ? nameOf(session) : 'Conversa encerrada', session && [session.title && projectName(session.cwd), STATES[session.status][0], contextOf(session)].filter(Boolean).join(' · '))
   document.title = state.requests.length ? `(${state.requests.length}) tama` : 'tama'
   const isChat = agent || view === 'chat'
   openChat(isChat ? id : undefined, agent || undefined, session?.cwd)
@@ -270,34 +328,75 @@ function renderSession(id) {
     // What is known is about the session, not about its subagents.
     byId('model').replaceChildren(...(session && !agent ? [about(session)] : []))
   }
-  if (agent) byId('title').textContent = 'Subagente'
+  if (agent) setTitle('Subagente', session && nameOf(session))
   openTerminal(id && !agent && view === 'terminal' ? `/api/sessions/${id}` : undefined)
   openCode(id && !agent && view === 'code' ? session?.cwd : undefined, id, session?.updated_at)
 }
 
-const PARTS = { chat: ['about', 'chat', 'composer'], terminal: ['screen', 'keyboard'], code: ['code'] }
+const contextOf = ({ context_percent: percent }) => Number.isInteger(percent) && `contexto ${percent}% usado`
+const showCards = id => showRequests(state, id, wide.matches, sessionId => state.sessions.find(({ id: each }) => each === sessionId)?.title)
+const setRow = (id, text) => { byId(id).firstElementChild.textContent = text }
+
+function setTitle(title, meta) {
+  byId('title').textContent = byId('menu-title').textContent = title
+  byId('place-meta').textContent = meta || ''
+}
+
+/** Back leads to the list, which on a wide screen is already there, or to the conversation of a subagent. */
+function setBack(conversation) {
+  const back = byId('back')
+  back.hidden = wide.matches && !conversation
+  back.href = conversation || '#/'
+  back.ariaLabel = back.title = conversation ? 'Voltar para a conversa' : 'Voltar para a lista'
+}
+
+const PARTS = { chat: ['chat', 'dock'], terminal: ['screen', 'keyboard'], code: ['code'] }
 
 function showParts(shown) {
   for (const [name, parts] of Object.entries(PARTS)) {
     for (const part of parts) byId(part).hidden = name !== shown
     byId(`show-${name}`).setAttribute('aria-pressed', name === shown)
+    // The one on screen has nothing to offer; code shows that it is on, and turns off.
+    byId(`show-${name}`).hidden = name === shown && name !== 'code'
   }
   if (shown !== 'chat') byId('to-end').hidden = true
 }
 
 for (const name of Object.keys(PARTS)) {
-  byId(`show-${name}`).onclick = () => {
-    view = name
+  byId(`show-${name}`).onclick = event => {
+    const isOff = name === 'code' && view === 'code' && event.isTrusted
+    view = isOff ? viewBeforeCode : name
+    if (view !== 'code') viewBeforeCode = view
     render()
   }
 }
+byId('waiting-note').onclick = () => byId('show-chat').click()
 const STATUS_LINE = { chat: 'composer-status', terminal: 'keyboard-status', code: 'code-status' }
 function showFailure(failure) {
   if (failure) byId(STATUS_LINE[openPaneId() && view === 'chat' ? 'terminal' : view]).textContent = failure
 }
+const menu = byId('menu')
+byId('open-menu').onclick = () => {
+  byId('menu-status').textContent = ''
+  menu.showModal()
+}
+byId('menu-close').onclick = () => menu.close()
+// The sheets have no padding of their own: a tap on the dialog itself is a tap outside.
+for (const sheet of document.querySelectorAll('dialog.sheet')) sheet.addEventListener('click', event => { if (event.target === sheet) sheet.close() })
+menu.addEventListener('click', event => { if (event.target.closest('a, #switch, #close-pane')) menu.close() }, true)
+const sessionOnScreen = () => state.sessions.find(each => each.id === openSession())
 byId('mute').onclick = async () => {
-  const session = state.sessions.find(each => each.id === openSession())
-  showFailure(await send(`/api/sessions/${session.id}/mute`, { is_muted: !session.is_muted }))
+  const session = sessionOnScreen()
+  byId('menu-status').textContent = await send(`/api/sessions/${session.id}/mute`, { is_muted: !session.is_muted }) ?? (session.is_muted ? 'Os avisos voltaram.' : 'Silenciada. Os pedidos continuam avisando.')
+}
+byId('archive').onclick = () => archive(sessionOnScreen(), !sessionOnScreen().is_archived)
+byId('open-search').onclick = () => {
+  const row = byId('search-row')
+  row.hidden = !row.hidden
+  byId('open-search').setAttribute('aria-expanded', !row.hidden)
+  if (!row.hidden) return byId('search').focus()
+  byId('search').value = ''
+  byId('search').dispatchEvent(new Event('input'))
 }
 byId('close-pane').onclick = async () => {
   const pane = openPaneId() ? paneById(Number(openPaneId())) : paneOf(openSession())
@@ -321,6 +420,7 @@ addEventListener('hashchange', () => {
 function setConnection(problem) {
   byId('connection').textContent = problem
   byId('connection').hidden = !problem
+  document.body.classList.toggle('is-offline', Boolean(problem))
 }
 
 function update(latest) {
@@ -333,7 +433,7 @@ function update(latest) {
 }
 
 onPrefs(() => {
-  byId(pref('first') === 'terminals' ? 'pinned' : 'scripts').after(byId('terminals'))
+  byId(pref('first') === 'terminals' ? 'pinned' : 'scripts-status').after(byId('terminals'))
   showPanes()
   render()
 })

@@ -48,6 +48,8 @@ pub struct FinishedView<'a> {
 pub struct SessionView<'a> {
     pub id: &'a str,
     pub cwd: &'a str,
+    /// What Claude Code calls the conversation, once it does.
+    pub title: Option<&'a str>,
     pub status: Status,
     pub last_prompt: Option<&'a str>,
     pub last_message: Option<&'a str>,

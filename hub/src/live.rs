@@ -176,16 +176,16 @@ where
     })
 }
 
-/// The hooks tell the size of the context, and the transcript how much is taken.
-pub async fn measure_context(hub: Arc<Hub>, id: String) {
+/// The hooks tell the size of the context; how much is taken, and the title, are only in the transcript.
+pub async fn read_transcript(hub: Arc<Hub>, id: String) {
     // The transcript is written a moment after the hook runs.
     sleep(TRANSCRIPT_DELAY).await;
     let Some(path) = hub.read(|state| state.transcript_path(&id).cloned()) else { return };
     let reading = tokio::task::spawn_blocking(move || {
-        transcript::read_context_used(&path).inspect_err(|e| eprintln!("context: {}: {e}", path.display()))
+        transcript::read_latest(&path).inspect_err(|e| eprintln!("transcript: {}: {e}", path.display()))
     });
-    if let Ok(Ok(Some(tokens))) = reading.await {
-        hub.update(|state| state.use_context(&id, tokens));
+    if let Ok(Ok(latest)) = reading.await {
+        hub.update(|state| state.use_latest(&id, latest));
     }
 }
 

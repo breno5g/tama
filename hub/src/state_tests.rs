@@ -259,8 +259,10 @@ fn tells_the_model_and_how_much_context_is_taken() {
     let measured = |model: &str| json!({ "model": model, "context_window": { "context_window_size": 200_000 } });
     send(&mut state, "PostToolBatch", measured("claude-opus-5-6"));
     send(&mut state, "PostToolBatch", by_agent(measured("claude-haiku-5-5")));
-    state.use_context("s1", 50_000);
+    state.use_latest("s1", Latest { context_used: Some(50_000), title: Some("Fix the cart".into()) });
+    state.use_latest("s1", Latest::default());
     let snapshot = state.snapshot();
+    assert_eq!(snapshot.sessions[0].title, Some("Fix the cart"));
     assert_eq!((snapshot.sessions[0].model, snapshot.sessions[0].context_percent), (Some("claude-opus-5-6"), Some(25)));
 }
 

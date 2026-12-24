@@ -1,0 +1,629 @@
+/* Made by hub/graticule.mjs from the design system. Change it there. */
+@font-face { font-family: 'Hanken Grotesk'; font-style: normal; font-weight: 400 700; font-display: swap; src: url(hanken-grotesk.woff2) format('woff2'); }
+@font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 400 700; font-display: swap; src: url(jetbrains-mono.woff2) format('woff2'); }
+@font-face { font-family: 'Newsreader'; font-style: normal; font-weight: 500; font-display: swap; src: url(newsreader.woff2) format('woff2'); }
+@font-face { font-family: 'Newsreader'; font-style: italic; font-weight: 500; font-display: swap; src: url(newsreader-italic.woff2) format('woff2'); }
+/*
+ * Family tokens: one place for every value. Pieces ask for roles (--color-text-muted), never for raw values.
+ * Dark is the default; light applies under [data-theme="light"], which each app sets from the system's preference.
+ * Direction "Objeto" with square dots (picked 2026-12-08, see DESIGN.md).
+ */
+
+:root {
+  /* Ground and objects */
+  --color-bg: #101113;
+  --color-surface: #18191c;
+  --color-surface-raised: #222327;
+  --color-fill-1: rgba(255, 255, 255, .06);
+  --color-fill-2: rgba(255, 255, 255, .10);
+  --color-inner-edge: rgba(255, 255, 255, .08);   /* the soft top edge that makes a tile read as an object */
+
+  /* Lines */
+  --color-border: rgba(255, 255, 255, .08);
+  --color-border-hover: rgba(255, 255, 255, .18);
+  --color-divider: rgba(255, 255, 255, .06);
+
+  /* Text */
+  --color-text: #f2f1ee;
+  --color-text-muted: #a3a19c;
+  --color-text-placeholder: #8e8c87;   /* AA on surface and raised, still lighter than muted */
+  --color-text-disabled: #5e5c58;
+
+  /* The one accent (gem jade): live things, the app's wordmark, focus */
+  --color-accent: #1fae78;
+  --color-accent-text: #1fae78;
+  --color-on-accent: #021a10;
+  --color-dot-unlit: rgba(255, 255, 255, .07);
+
+  /* The primary action (one per screen): ink, near-white on dark and near-black on paper, so jade only means "live" */
+  --color-primary: #f2f1ee;
+  --color-primary-hover: #ffffff;
+  --color-primary-pressed: #d9d7d1;
+  --color-on-primary: #101113;
+  --color-focus: #1fae78;
+
+  /* A text field's fill: the inset fill on dark */
+  --color-field: var(--color-fill-2);
+  /* A document's page: paper in both themes, as the PDF is */
+  --color-paper: #ffffff;
+
+  /* Overlays for borderless pieces; they work on any ground */
+  --color-tint-hover-soft: rgba(255, 255, 255, .04);
+  --color-tint-hover: rgba(255, 255, 255, .07);
+  --color-tint-pressed: rgba(255, 255, 255, .11);
+  --color-tint-selected: rgba(31, 174, 120, .16);
+  --color-overlay: rgba(0, 0, 0, .55);
+
+  /* Status. Success is the accent: "live" and "connected" are the same good news. */
+  --color-success: var(--color-accent);
+  --color-success-bg: rgba(31, 174, 120, .12);
+  --color-success-text: #3dc48e;
+  --color-warn: #f2b84b;
+  --color-warn-bg: rgba(242, 184, 75, .12);
+  --color-warn-text: #f6c973;
+  --color-danger: #f0605a;
+  --color-danger-bg: rgba(240, 96, 90, .12);
+  --color-danger-text: #f58a85;
+  /* The destructive button: the danger fill with dark text (white on this red fails contrast) */
+  --color-danger-hover: #f37772;
+  --color-danger-pressed: #d9534d;
+  --color-on-danger: #1a0706;
+
+  /* Shadows: only for floating things, two strengths */
+  --shadow: 0 8px 24px rgba(0, 0, 0, .35);
+  --shadow-strong: 0 16px 48px rgba(0, 0, 0, .5);
+  --shadow-inner-edge: inset 0 1px 0 var(--color-inner-edge);
+
+  /* Type: Hanken Grotesk for text, Newsreader for titles (roman; the italic in the accent is only an app's wordmark) */
+  --font-text: 'Hanken Grotesk', system-ui, sans-serif;
+  --font-display: 'Newsreader', Georgia, serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;   /* code, commands, paths and terminals only; ligatures off where code is approved */
+  --text-display: 500 2.875rem/3rem var(--font-display);
+  --text-title: 500 1.75rem/2rem var(--font-display);
+  --text-heading: 600 1.0625rem/1.5rem var(--font-text);
+  --text-body: 400 0.9375rem/1.375rem var(--font-text);
+  --text-small: 400 0.8125rem/1.125rem var(--font-text);
+  --text-label: 600 0.6875rem/0.875rem var(--font-text);
+  --text-chat: 400 1rem/1.5625rem var(--font-text);   /* a conversation, read at length on a phone */
+  --text-code: 400 0.78125rem/1.1875rem var(--font-mono);
+  --label-tracking: .08em;
+
+  /* Dot-matrix numerals (drawn, 5x7): heights in px */
+  --dots-bar: 14px;
+  --dots-card: 22px;
+  --dots-app: 26px;
+  --dots-hero: 34px;
+
+  /* Spacing (4 px base; the values in use) */
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-6: 24px; --space-8: 32px; --space-12: 48px;
+
+  /* Corners */
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-capsule: 11px;
+  --radius-full: 999px;
+
+  /* Layout widths */
+  --width-menu: 340px;
+  --width-app: 560px;
+  --width-settings: 600px;
+  --width-reading: 640px;   /* about 75 characters of conversation */
+
+  /* Motion: opening slower than closing; the pet moves in frames, not tweens */
+  --dur-quick: 150ms;
+  --dur-fast: 250ms;
+  --dur-medium: 350ms;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --pet-fps: 6;
+}
+
+[data-theme="light"] {
+  --color-bg: #f6f4ef;
+  --color-surface: #ffffff;
+  --color-surface-raised: #ffffff;
+  --color-fill-1: rgba(0, 0, 0, .04);
+  --color-fill-2: rgba(0, 0, 0, .07);
+  --color-inner-edge: rgba(255, 255, 255, 0);
+  --color-field: var(--color-surface);   /* white on paper: the inset grey read as disabled */
+
+  --color-border: rgba(0, 0, 0, .09);
+  --color-border-hover: rgba(0, 0, 0, .2);
+  --color-divider: rgba(0, 0, 0, .06);
+
+  --color-text: #161616;
+  --color-text-muted: #66635d;
+  --color-text-placeholder: #736f68;
+  --color-text-disabled: #b5b1aa;
+
+  --color-accent: #118a5c;
+  --color-accent-text: #0b6e49;          /* the accent as text needs to be darker on paper */
+  --color-on-accent: #ffffff;
+  --color-dot-unlit: rgba(0, 0, 0, .05);
+
+  /* On paper the primary is near-black: jade fills under white text fail contrast at small sizes */
+  --color-primary: #161616;
+  --color-primary-hover: #2a2a2a;
+  --color-primary-pressed: #000000;
+  --color-on-primary: #f6f4ef;
+  --color-focus: #0b6e49;
+
+  --color-tint-hover-soft: rgba(0, 0, 0, .03);
+  --color-tint-hover: rgba(0, 0, 0, .05);
+  --color-tint-pressed: rgba(0, 0, 0, .09);
+  --color-tint-selected: rgba(17, 138, 92, .14);
+  --color-overlay: rgba(0, 0, 0, .35);
+
+  --color-success-bg: rgba(17, 138, 92, .12);
+  --color-success-text: #0b6e49;
+  --color-warn: #b7791f;
+  --color-warn-bg: rgba(183, 121, 31, .12);
+  --color-warn-text: #8a5a12;
+  --color-danger: #c8403a;
+  --color-danger-bg: rgba(200, 64, 58, .10);
+  --color-danger-text: #a3302b;
+  --color-danger-hover: #b23731;
+  --color-danger-pressed: #9c2f2a;
+  --color-on-danger: #ffffff;
+
+  --shadow: 0 8px 24px rgba(30, 25, 15, .12);
+  --shadow-strong: 0 16px 48px rgba(30, 25, 15, .2);
+}
+
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) {
+  --color-bg: #f6f4ef;
+  --color-surface: #ffffff;
+  --color-surface-raised: #ffffff;
+  --color-fill-1: rgba(0, 0, 0, .04);
+  --color-fill-2: rgba(0, 0, 0, .07);
+  --color-inner-edge: rgba(255, 255, 255, 0);
+  --color-field: var(--color-surface);   /* white on paper: the inset grey read as disabled */
+
+  --color-border: rgba(0, 0, 0, .09);
+  --color-border-hover: rgba(0, 0, 0, .2);
+  --color-divider: rgba(0, 0, 0, .06);
+
+  --color-text: #161616;
+  --color-text-muted: #66635d;
+  --color-text-placeholder: #736f68;
+  --color-text-disabled: #b5b1aa;
+
+  --color-accent: #118a5c;
+  --color-accent-text: #0b6e49;          /* the accent as text needs to be darker on paper */
+  --color-on-accent: #ffffff;
+  --color-dot-unlit: rgba(0, 0, 0, .05);
+
+  /* On paper the primary is near-black: jade fills under white text fail contrast at small sizes */
+  --color-primary: #161616;
+  --color-primary-hover: #2a2a2a;
+  --color-primary-pressed: #000000;
+  --color-on-primary: #f6f4ef;
+  --color-focus: #0b6e49;
+
+  --color-tint-hover-soft: rgba(0, 0, 0, .03);
+  --color-tint-hover: rgba(0, 0, 0, .05);
+  --color-tint-pressed: rgba(0, 0, 0, .09);
+  --color-tint-selected: rgba(17, 138, 92, .14);
+  --color-overlay: rgba(0, 0, 0, .35);
+
+  --color-success-bg: rgba(17, 138, 92, .12);
+  --color-success-text: #0b6e49;
+  --color-warn: #b7791f;
+  --color-warn-bg: rgba(183, 121, 31, .12);
+  --color-warn-text: #8a5a12;
+  --color-danger: #c8403a;
+  --color-danger-bg: rgba(200, 64, 58, .10);
+  --color-danger-text: #a3302b;
+  --color-danger-hover: #b23731;
+  --color-danger-pressed: #9c2f2a;
+  --color-on-danger: #ffffff;
+
+  --shadow: 0 8px 24px rgba(30, 25, 15, .12);
+  --shadow-strong: 0 16px 48px rgba(30, 25, 15, .2);
+} }
+/*
+ * Family components, built only from tokens.css. One section per component; the guide pages render them.
+ */
+
+/* ---------- Live capsule ("Faixa", picked 2026-12-08) ----------
+ * One object in the host's top bar for everything live: segments (app icon + value) split by hairlines.
+ * The host's bar and its hover/open states stay the host's; the capsule only sets its own fill and inner edge.
+ * Put .on-light on it when the host bar is light: macOS, and GNOME 51 in its light style (found applying it to Nixie).
+ */
+.live-capsule {
+  display: inline-flex; align-items: center; height: 22px; padding: 0 var(--space-2) 0 var(--space-1);
+  border-radius: var(--radius-capsule); white-space: nowrap; color: #fff;
+  background: rgba(255, 255, 255, .10); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08);
+  --color-accent-text: #1fae78; --color-dot-unlit: rgba(255, 255, 255, .18);
+}
+.live-capsule.on-light {
+  height: 18px; padding: 0 7px 0 2px; color: #111;
+  background: rgba(0, 0, 0, .06); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .06);
+  --color-accent-text: #0b6e49; --color-dot-unlit: rgba(0, 0, 0, .12);
+}
+.live-seg { display: inline-flex; align-items: center; gap: 6px; }
+.live-seg + .live-seg::before, .live-more::before {
+  content: ''; display: inline-block; width: 1px; height: 12px; background: currentColor; opacity: .22; margin: 0 var(--space-2);
+}
+.live-icon { width: 16px; height: 16px; border-radius: 4px; flex: none; display: grid; place-items: center; }
+.live-icon svg { display: block; }
+/* The app's icon in the bar is the notification's small icon, one colour: the bar's text colour. Colour icons stay in cards. */
+.live-icon.mono svg { fill: currentColor; }
+/* Text values use the host's font; about twelve characters, then "…". */
+.live-text { font: 600 0.78125rem/1 'Adwaita Sans', 'Cantarell', -apple-system, system-ui; max-width: 7.5em; padding-top: 2px; overflow: hidden; text-overflow: ellipsis; }
+.live-text.paused { opacity: .55; }
+.live-unit { font: 600 0.75rem/1 var(--font-text); opacity: .62; margin-left: 2px; }
+.live-more { display: inline-flex; align-items: center; font: 700 0.75rem/1 var(--font-text); opacity: .8; }
+
+/* ---------- Live card ("Cartão", picked 2026-12-08) ----------
+ * One raised object per live activity, in menus and in own apps: small label, the value in big dots on its own
+ * line, title, text in up to two lines, progress as a row of square dots. The capsule, opened up.
+ * Inside a host menu (GNOME), the card is a translucent fill on the host's grey; in own apps, a bordered surface.
+ */
+.live-card {
+  display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 0 var(--space-3);
+  padding: var(--space-3) 14px 14px; border-radius: var(--radius-md);
+  background: var(--color-surface); border: 1px solid var(--color-border); box-shadow: var(--shadow-inner-edge);
+  color: var(--color-text); font-family: var(--font-text);
+}
+.in-host .live-card { background: rgba(255, 255, 255, .06); border-color: transparent; font-family: inherit; }
+.live-card + .live-card { margin-top: 6px; }
+.live-card-icon { grid-row: span 4; width: 32px; height: 32px; border-radius: var(--radius-sm); display: grid; place-items: center; color: #fff; font: 700 0.875rem/1 system-ui; }
+.live-card-icon.none { color: var(--color-text-muted); }
+.live-card-label { font: var(--text-label); letter-spacing: var(--label-tracking); text-transform: uppercase; color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.live-card-value { display: flex; align-items: center; margin: 6px 0 4px; }
+.live-card-value:empty { margin: 0; }
+.live-card-paused { font: var(--text-label); letter-spacing: var(--label-tracking); text-transform: uppercase; color: var(--color-text-muted); }
+.live-card-title { font-weight: 700; font-size: 0.875rem; line-height: 1.1875rem; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.live-card-text { font-size: 0.8125rem; line-height: 1.125rem; color: var(--color-text-muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.live-card-progress { display: flex; gap: 2px; margin-top: 10px; }
+.live-card-progress i { width: 4px; height: 4px; background: var(--color-dot-unlit); }
+.live-card-progress i.on { background: var(--color-accent-text); }
+
+/* ---------- Wordmark and titles ----------
+ * The app's name is the only italic in the accent. Titles are Newsreader roman, in the text colour.
+ */
+.wordmark { font: italic 500 1.75rem/2rem var(--font-display); color: var(--color-accent-text); }
+.title { font: var(--text-title); color: var(--color-text); margin: 0; text-wrap: balance; }
+
+/* ---------- Buttons ----------
+ * primary: the one action on a screen (ink on dark, near-black on paper). secondary: bordered. quiet: borderless text.
+ * destructive: the danger fill, only for the confirming button of something that can't be undone.
+ * quiet.danger: a borderless way into a destructive flow ("Forget …"), never the confirming step.
+ * Loading keeps the size: the label stays in place, hidden, under the spinner.
+ */
+.btn {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;
+  min-height: 44px; padding: 8px 16px; border-radius: var(--radius-sm); border: 1px solid transparent;
+  font: 600 0.875rem/1.125rem var(--font-text); text-align: center; color: var(--color-text); background: transparent;
+}
+.btn.block { display: flex; width: 100%; }
+.btn-primary { background: var(--color-primary); color: var(--color-on-primary); }
+.btn-primary.is-hover { background: var(--color-primary-hover); }
+.btn-primary.is-pressed { background: var(--color-primary-pressed); }
+.btn-secondary { border-color: var(--color-border); }
+.btn-secondary.is-hover { border-color: var(--color-border-hover); }
+.btn-secondary.is-pressed { border-color: var(--color-border-hover); background: var(--color-tint-pressed); }
+.btn-secondary.is-selected { border-color: var(--color-accent); background: var(--color-tint-selected); }
+.btn-quiet { color: var(--color-text-muted); }
+.btn-quiet.is-hover { background: var(--color-tint-hover-soft); }
+.btn-quiet.is-pressed { background: var(--color-tint-pressed); }
+.btn-quiet.is-selected { background: var(--color-tint-selected); color: var(--color-text); }
+.btn-quiet.danger { color: var(--color-danger-text); }
+.btn-destructive { background: var(--color-danger); color: var(--color-on-danger); }
+.btn-destructive.is-hover { background: var(--color-danger-hover); }
+.btn-destructive.is-pressed { background: var(--color-danger-pressed); }
+.btn.is-focus { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.btn.is-disabled { color: var(--color-text-disabled); }
+.btn-primary.is-disabled, .btn-destructive.is-disabled { background: var(--color-fill-2); }
+.btn.is-loading > span { visibility: hidden; }
+.btn.is-loading::after {
+  content: ''; position: absolute; width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%;
+}
+
+/* ---------- Notice ----------
+ * A problem with the whole app, at the top of the screen: what happened, what it means, the fix.
+ * The title stays in the text colour; a square in the status colour says how bad. The action is bordered, never a primary:
+ * a screen can hold two notices, and the primary belongs to the screen's own job.
+ */
+.notice { border-radius: var(--radius-md); padding: 14px var(--space-4) var(--space-4); }
+.notice.warn { background: var(--color-warn-bg); --notice-color: var(--color-warn); }
+.notice.danger { background: var(--color-danger-bg); --notice-color: var(--color-danger); }
+.notice-title { display: flex; align-items: baseline; gap: 10px; font: 600 0.9375rem/1.375rem var(--font-text); color: var(--color-text); }
+.notice-title::before { content: ''; flex: none; width: 8px; height: 8px; background: var(--notice-color); transform: translateY(-1px); }
+.notice-body { margin: 2px 0 0 18px; font: var(--text-small); color: var(--color-text-muted); text-wrap: pretty; }
+.notice .btn { margin: 12px 0 0 18px; border-color: var(--color-border-hover); }
+.notice + .notice { margin-top: 10px; }
+
+/* ---------- Status line ----------
+ * Where something stands, never clickable, so never boxed: a square in the status colour and the words.
+ */
+.status { display: flex; align-items: center; gap: 10px; font: var(--text-small); color: var(--color-text-muted); }
+.status::before { content: ''; flex: none; width: 8px; height: 8px; background: var(--status-color, var(--color-text-placeholder)); }
+.status.ok { --status-color: var(--color-accent-text); }
+.status.warn { --status-color: var(--color-warn); }
+.status.danger { --status-color: var(--color-danger); }
+
+/* ---------- Empty state ----------
+ * One piece for "nothing here" and "waiting": the owl in its mood, then one line that says what happens next.
+ */
+.empty-state { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 28px 12px; text-align: center; color: var(--color-text-muted); }
+.empty-state p { margin: 0; max-width: 30ch; text-wrap: pretty; }
+.empty-state canvas { color: var(--color-text-muted); }
+
+/* ---------- Segmented control ----------
+ * One choice of two to four, all visible: a bordered track; the chosen one takes the family's selected state (the
+ * selected tint and an accent border). Screen readers hear radio buttons. Inner radius = the track's 8 minus 3 of padding.
+ */
+.segmented { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; padding: 3px; border: 1px solid var(--color-border-hover); border-radius: var(--radius-sm); }
+.segmented > * { min-height: 38px; display: grid; place-items: center; border: 1px solid transparent; border-radius: 5px; font: 600 0.8125rem/1 var(--font-text); color: var(--color-text-muted); }
+.segmented > .is-selected { color: var(--color-text); background: var(--color-tint-selected); border-color: var(--color-accent); }
+.segmented > .is-pressed { background: var(--color-tint-pressed); }
+.segmented > .is-focus { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+
+/* ---------- Icon button ----------
+ * A bordered 40 px square, a 16 to 20 px glyph (fills only) in muted text; always named for screen readers. The border
+ * shows at rest so the button lines up with the content's edge pressed or not (borderless, its pressed fill stuck out
+ * past the edge the glyph was aligned to).
+ */
+.icon-btn { width: 40px; height: 40px; box-sizing: border-box; display: inline-grid; place-items: center; border: 1px solid var(--color-border); border-radius: var(--radius-sm); color: var(--color-text-muted); }
+.icon-btn.is-hover { border-color: var(--color-border-hover); }
+.icon-btn svg { fill: currentColor; }
+.icon-btn.is-pressed { background: var(--color-tint-pressed); }
+.icon-btn.is-focus { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+/* ---------- Sheet ----------
+ * Confirmations and errors, from the bottom edge. Title, body, then actions stacked: the confirming one first.
+ * Error sheets have one action (Close) and no fill. No label above the title.
+ */
+.scrim { background: var(--color-overlay); }
+.sheet { background: var(--color-surface); color: var(--color-text); border-radius: var(--radius-lg) var(--radius-lg) 0 0; padding: 20px 18px 18px; box-shadow: var(--shadow-inner-edge); }
+.sheet-body { margin: 8px 0 0; text-wrap: pretty; }
+.sheet-note { margin: 8px 0 0; font: var(--text-small); color: var(--color-text-muted); text-wrap: pretty; }
+.sheet-actions { display: grid; gap: 10px; margin-top: 20px; }
+
+/* ---------- Compact size (picked 2026-12-10, first use: Candidaturas) ----------
+ * 36 px instead of 44 for buttons and fields in desktop apps used with a mouse. Touch keeps 44.
+ */
+.btn.compact { min-height: 36px; padding: 6px 12px; font-size: 0.8125rem; }
+
+/* ---------- State symbol (picked 2026-12-10: the dot gauge) ----------
+ * 16 px, a 3 × 3 gauge of square dots: lit dots count the steps walked; ended draws a diagonal. Drawn by state-symbol.js.
+ * The colour says what the state asks of the person: amber waits on them, jade is live (and done: success is the
+ * accent), muted runs later, red failed, faint ended. Always named for screen readers.
+ */
+.sym { width: 16px; height: 16px; flex: none; display: inline-block; vertical-align: middle; color: var(--sym-color); }
+.sym .off { fill: var(--color-dot-unlit); }
+.sym.pending { --sym-color: var(--color-text-muted); }
+.sym.running { --sym-color: var(--color-accent-text); }
+.sym.you     { --sym-color: var(--color-warn); }
+.sym.failed  { --sym-color: var(--color-danger); }
+.sym.done    { --sym-color: var(--color-accent-text); }
+.sym.ended   { --sym-color: var(--color-text-disabled); }
+.status.off  { --status-color: var(--color-text-disabled); }
+
+/* ---------- Navigation (picked 2026-12-10) ----------
+ * The app's views in one column: borderless items, 2 px apart, a count on the right; a section label only where groups
+ * need one. Selected takes the family's tint, never a weight change. Focus is drawn inside: outside it would touch the
+ * next item.
+ */
+.nav { display: grid; gap: 2px; width: 232px; align-content: start; }
+.nav-section { font: var(--text-label); letter-spacing: var(--label-tracking); text-transform: uppercase; color: var(--color-text-muted); padding: var(--space-4) 10px 6px; }
+.nav-item { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 10px; border-radius: var(--radius-sm); font: 500 0.875rem/1.25rem var(--font-text); color: var(--color-text-muted); }
+.nav-item .count { margin-left: auto; font: 500 0.8125rem/1 var(--font-text); font-variant-numeric: tabular-nums; }
+.nav-item.is-hover { background: var(--color-tint-hover-soft); }
+.nav-item.is-pressed { background: var(--color-tint-pressed); }
+.nav-item.is-selected { background: var(--color-tint-selected); color: var(--color-text); }
+.nav-item.is-focus, .list-row.is-focus { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+
+/* ---------- List row (picked 2026-12-10) ----------
+ * One item of a list: a leading symbol, a one-line title, one line of meta, a number in a fixed slot at the end.
+ * Borderless, 2 px apart so highlights never merge. Ended rows dim their title.
+ */
+.list { display: grid; gap: 2px; }
+.list-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: var(--space-3); padding: 10px var(--space-3); border-radius: var(--radius-sm); color: var(--color-text); }
+.list-row > .sym, .list-row > .lead { grid-row: 1; align-self: center; }
+.list-row-title { grid-column: 2; font: 600 0.875rem/1.25rem var(--font-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.list-row-meta { grid-column: 2; font: var(--text-small); color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.list-row-end { grid-column: 3; grid-row: 1 / span 2; align-self: center; min-width: 2.5em; text-align: right; font: 500 0.8125rem/1.125rem var(--font-text); font-variant-numeric: tabular-nums; color: var(--color-text-muted); }
+.list-row.ended .list-row-title { color: var(--color-text-muted); }
+.list-row.is-hover { background: var(--color-tint-hover-soft); }
+.list-row.is-pressed { background: var(--color-tint-pressed); }
+.list-row.is-selected { background: var(--color-tint-selected); }
+
+/* ---------- Text field and text area (picked 2026-12-10) ----------
+ * Bordered, on --color-field. Label above in the text colour, "(opcional)" written out; help below in muted; an error
+ * replaces the help with a danger status line that says what to do. Text fields show the focus ring on click too.
+ */
+.field { display: grid; gap: 6px; }
+.field-label { font: 600 0.8125rem/1.125rem var(--font-text); color: var(--color-text); }
+.field-label .optional { font-weight: 400; color: var(--color-text-muted); }
+.field-help { margin: 0; font: var(--text-small); color: var(--color-text-muted); }
+.input { box-sizing: border-box; width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-field); color: var(--color-text); font: var(--text-body); }
+.input.compact { min-height: 36px; padding: 6px 10px; font: var(--text-small); }
+textarea.input { display: block; min-height: calc(22px * 7 + 22px); resize: vertical; }
+.input::placeholder { color: var(--color-text-placeholder); }
+.input.is-hover { border-color: var(--color-border-hover); }
+.input.is-focus { border-color: var(--color-border-hover); outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.input.is-disabled { background: transparent; border-color: var(--color-divider); color: var(--color-text-disabled); }
+.input.is-disabled::placeholder { color: var(--color-text-disabled); }
+.input.is-error { border-color: var(--color-danger); }
+
+/* ---------- Document view (picked 2026-12-10) ----------
+ * A generated file page by page, as images of paper (rendered by pdftoppm): same in both themes, nothing of the
+ * browser's viewer. Problems with this file are status lines above the pages, not notices. Building keeps the page size.
+ */
+.doc { border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); box-shadow: var(--shadow-inner-edge); overflow: hidden; }
+.doc-head { display: flex; align-items: center; gap: var(--space-3); padding: 8px 8px 8px var(--space-4); border-bottom: 1px solid var(--color-divider); }
+.doc-name { font: 600 0.875rem/1.25rem var(--font-text); }
+.doc-meta { font: var(--text-small); color: var(--color-text-muted); }
+.doc-head .btn { margin-left: auto; }
+.doc-body { display: grid; justify-items: center; gap: var(--space-4); padding: var(--space-6); background: var(--color-fill-1); }
+.doc-body > .status, .doc-body > .notice { justify-self: stretch; }
+.doc-page { width: 100%; max-width: 520px; aspect-ratio: 210 / 297; background: var(--color-paper); border: 1px solid var(--color-border); overflow: hidden; }
+.doc-page.is-loading { background: var(--color-fill-2); border-color: transparent; }
+/* Reading size (picked 2026-12-10): the page fills its column up to 760 px, so a CV's text lands near 12 px. */
+.doc.reading .doc-body { padding: var(--space-4); }
+.doc.reading .doc-page { max-width: 760px; }
+
+/* ==================== Mobile pieces (picked 2026-12-24, first use: tama; drawn in guide-mobile.html) ==================== */
+
+/* ---------- Icon button, touch size ----------
+ * 44 px where a finger presses it; 40 stays the default. Disabled joins the piece here.
+ */
+.icon-btn.touch { width: 44px; height: 44px; flex: none; padding: 0; background: transparent; }
+.icon-btn.touch.is-pressed { background: var(--color-tint-pressed); }
+.icon-btn.touch.is-selected { border-color: var(--color-accent); background: var(--color-tint-selected); color: var(--color-text); }
+.icon-btn.is-disabled { color: var(--color-text-disabled); }
+
+/* ---------- App bar ----------
+ * Back, a title with one line under it, then at most three actions. The title may be a button (the caret says so).
+ */
+.app-bar { display: flex; align-items: center; gap: var(--space-2); min-height: 60px; padding: 8px var(--space-4); box-sizing: border-box; border-bottom: 1px solid var(--color-divider); }
+.app-bar-text { flex: 1; min-width: 0; min-height: 44px; display: grid; align-content: center; margin: 0 -4px; padding: 0 4px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--color-text); text-align: left; }
+.app-bar-title { display: flex; align-items: center; gap: 6px; min-width: 0; margin: 0; font: var(--text-heading); }
+.app-bar-title > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-bar-title > svg { flex: none; width: 12px; height: 12px; fill: var(--color-text-muted); }
+.app-bar-meta { font: var(--text-small); color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.app-bar-text.is-pressed { background: var(--color-tint-pressed); }
+.app-bar-text.is-hover { background: var(--color-tint-hover-soft); }
+.app-bar-text.is-focus { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+
+/* ---------- List row, three variants ----------
+ * plain: no symbol. single: no meta line. wrap: the whole text matters (a message), so it wraps instead of ending in "…".
+ */
+.list-row.plain { grid-template-columns: 0 minmax(0, 1fr) auto; column-gap: 0; }
+.list-row.plain .list-row-end { padding-left: var(--space-3); }
+.list-row.single { min-height: 48px; box-sizing: border-box; grid-template-rows: auto; align-content: center; align-items: center; }
+.list-row.single > .list-row-end { grid-row: 1; }
+.list-row.wrap :is(.list-row-title, .list-row-meta) { white-space: normal; overflow-wrap: anywhere; }
+.list-row-end > svg:not(.sym) { width: 14px; height: 14px; fill: currentColor; vertical-align: middle; }
+
+/* ---------- Diff ----------
+ * Lines wrap under their own indentation, so on a phone the changed part is never off screen. Ligatures are off wherever
+ * code is approved: this font would draw => and != as one sign.
+ */
+.code-diff { padding: var(--space-2) 0; background: var(--color-bg); font: var(--text-code); font-variant-ligatures: none; }
+.code-diff-line { display: grid; grid-template-columns: 34px 16px minmax(0, 1fr); padding-right: var(--space-3); }
+.code-diff-line > span { color: var(--color-text-muted); text-align: right; user-select: none; }
+.code-diff-line > i { font-style: normal; text-align: center; }
+.code-diff-line > code { font: inherit; font-variant-ligatures: none; white-space: pre-wrap; overflow-wrap: anywhere; padding-left: calc((var(--indent, 0) + 2) * 1ch); text-indent: calc((var(--indent, 0) + 2) * -1ch); }
+.code-diff-line.add { background: var(--color-success-bg); }
+.code-diff-line.add > i, .delta b { color: var(--color-success-text); }
+.code-diff-line.del { background: var(--color-danger-bg); }
+.code-diff-line.del > i, .delta s { color: var(--color-danger-text); }
+.delta { font: 500 0.8125rem/1.125rem var(--font-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.delta :is(b, s) { font-weight: inherit; text-decoration: none; }
+
+/* ---------- Request ----------
+ * Something waits on a yes or no: what it wants, the proof, the decision. Amber stays in the status square. The proof
+ * scrolls; the decision never does. The agreeing button is the wider one, on the thumb's side.
+ */
+.request { border: 1px solid var(--color-border-hover); border-radius: var(--radius-md); background: var(--color-surface-raised); box-shadow: var(--shadow-inner-edge); overflow: hidden; }
+.request-head { padding: 14px var(--space-4) var(--space-3); }
+.request-title { margin: 4px 0 0; font: var(--text-heading); overflow-wrap: anywhere; text-wrap: pretty; }
+.request-title code { font: 500 0.9375rem/1.5rem var(--font-mono); font-variant-ligatures: none; }
+.request-why { margin: 4px 0 0; font: var(--text-small); color: var(--color-text-muted); }
+.request-proof { max-height: 34dvh; overflow: auto; border-block: 1px solid var(--color-divider); background: var(--color-bg); }
+.request-command { margin: 0; padding: var(--space-3) var(--space-4); font: var(--text-code); font-variant-ligatures: none; white-space: pre-wrap; overflow-wrap: anywhere; }
+.request > .status { padding: var(--space-3) var(--space-4) 0; }
+.request-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: var(--space-2); padding: var(--space-3); }
+
+/* ---------- Answer option ----------
+ * One answer per line, with what it means under it. The chosen one takes the family's selected state.
+ */
+.choices { display: grid; gap: var(--space-2); }
+.choice { display: block; box-sizing: border-box; width: 100%; min-height: 44px; padding: 10px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: transparent; color: var(--color-text); font: 600 0.875rem/1.25rem var(--font-text); text-align: left; overflow-wrap: anywhere; }
+.choice small { display: block; font: var(--text-small); color: var(--color-text-muted); }
+.choice.is-hover { border-color: var(--color-border-hover); }
+.choice.is-pressed { border-color: var(--color-border-hover); background: var(--color-tint-pressed); }
+.choice.is-focus { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.choice.is-disabled, .choice.is-disabled small { color: var(--color-text-disabled); }
+.choice[aria-checked="true"] { border-color: var(--color-accent); background: var(--color-tint-selected); }
+
+/* ---------- Message box ----------
+ * One bordered box around the text and its buttons; it grows with the text up to 30% of the screen. Send only shows with
+ * something to send.
+ */
+.composer { display: flex; align-items: end; gap: 4px; padding: 4px; border: 1px solid var(--color-border-hover); border-radius: var(--radius-md); background: var(--color-surface-raised); }
+.composer textarea { flex: 1; min-width: 0; min-height: 44px; max-height: 30dvh; box-sizing: border-box; padding: 10px 6px; resize: none; field-sizing: content; border: 0; outline: 0; background: transparent; color: var(--color-text); font: var(--text-chat); line-height: 1.5rem; }
+.composer textarea::placeholder { color: var(--color-text-placeholder); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.composer .icon-btn { border-color: transparent; }
+.composer .send { background: var(--color-primary); color: var(--color-on-primary); }
+.composer .send.is-pressed { background: var(--color-primary-pressed); }
+.composer .send.is-loading > svg { visibility: hidden; }
+.composer .send.is-loading { position: relative; }
+.composer .send.is-loading::after { content: ''; position: absolute; inset: 0; margin: auto; width: 14px; height: 14px; box-sizing: border-box; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; }
+.composer.is-focus { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+.composer.is-disabled { border-color: var(--color-divider); background: transparent; }
+.composer.is-disabled textarea::placeholder { color: var(--color-text-disabled); }
+
+/* ---------- Keys ----------
+ * The keys a phone's keyboard lacks. 48 px high, 6 px apart, grouped by use with a wider gap. Seven on a phone; .extra
+ * ones join when their bar is 700 px wide, where the keys stop growing.
+ */
+.key-bar { container-type: inline-size; padding: var(--space-2) var(--space-3) max(var(--space-3), env(safe-area-inset-bottom)); border-top: 1px solid var(--color-divider); }
+.keys { display: flex; gap: 10px; }
+.keys > div { display: flex; gap: 6px; flex: 2; }
+.keys > div:first-child { flex: 3; }
+.key { flex: 1 1 0; min-width: 0; height: 48px; display: grid; place-items: center; padding: 0; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface-raised); color: var(--color-text); font: 600 0.8125rem/1 var(--font-text); }
+.key svg { fill: currentColor; }
+.key.extra { display: none; }
+.key.is-hover { border-color: var(--color-border-hover); }
+.key.is-pressed { border-color: var(--color-border-hover); background: var(--color-tint-pressed); }
+.key.is-focus { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.key.is-disabled { color: var(--color-text-disabled); }
+.key[aria-pressed="true"] { border-color: var(--color-accent); background: var(--color-tint-selected); }
+/* 676: a 700 px bar minus its padding */
+@container (min-width: 676px) {
+  .key.extra { display: grid; }
+  .keys { gap: 24px; }
+  .keys > div, .keys > div:first-child { flex: 0 1 auto; gap: var(--space-2); }
+  .keys > div:last-child { margin-left: auto; }
+  .key { flex: 0 1 56px; width: 56px; }
+}
+
+/* ---------- Switch ----------
+ * On or off, applied at once. The whole row is the target; the switch only shows the state. On is the selected state.
+ */
+.switch { flex: none; display: inline-block; box-sizing: border-box; width: 46px; height: 28px; padding: 3px; border: 1px solid var(--color-border-hover); border-radius: var(--radius-sm); vertical-align: middle; }
+.switch::before { content: ''; display: block; width: 20px; height: 20px; border-radius: 5px; background: var(--color-text-muted); transition: transform var(--dur-quick) var(--ease); }
+[aria-checked="true"] > .list-row-end > .switch { border-color: var(--color-accent); background: var(--color-tint-selected); }
+[aria-checked="true"] > .list-row-end > .switch::before { transform: translateX(18px); background: var(--color-text); }
+.list-row.is-disabled > :is(.list-row-title, .list-row-meta, .list-row-end) { color: var(--color-text-disabled); }
+.is-disabled > .list-row-end > .switch { border-color: var(--color-border); }
+.is-disabled > .list-row-end > .switch::before { background: var(--color-text-disabled); }
+@media (prefers-reduced-motion: reduce) { .switch::before { transition: none; } }
+
+/* ---------- Meter ----------
+ * How much of something is used: name and value, the bar in square dots, one line saying what it means. Ink by default,
+ * jade when the value is live, amber when it is about to run out.
+ */
+.meter { display: grid; gap: 8px; }
+.meter-head { display: flex; justify-content: space-between; gap: var(--space-3); font: 600 0.875rem/1.25rem var(--font-text); font-variant-numeric: tabular-nums; }
+.meter-bar { display: flex; gap: 3px; }
+.meter-bar i { flex: 1; height: 6px; background: var(--color-dot-unlit); }
+.meter-bar i.on { background: var(--meter-color, var(--color-text)); }
+.meter-note { font: var(--text-small); color: var(--color-text-muted); overflow-wrap: anywhere; }
+.meter.live { --meter-color: var(--color-accent-text); }
+.meter.high { --meter-color: var(--color-warn); }
+
+/* ---------- Select ----------
+ * The text field with a caret: five or more options, or names too long for a segmented control. The list is the phone's.
+ */
+select.input { appearance: none; padding-right: 36px; text-overflow: ellipsis; background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(-45deg, transparent 50%, currentColor 50%); background-size: 6px 6px; background-position: right 18px center, right 12px center; background-repeat: no-repeat; }
+.input option { background: var(--color-surface); color: var(--color-text); }
+
+/* ---------- Sheet with content ----------
+ * A sheet that lists or asks: title and close on top, the content scrolls, one or two actions stay stuck at the bottom.
+ * With three actions they scroll along. centered: tablets, 480 px in the middle.
+ */
+.sheet.with-content { display: flex; flex-direction: column; box-sizing: border-box; max-height: 88dvh; padding: 0; }
+.sheet-head { display: flex; align-items: center; gap: var(--space-3); padding: 14px var(--space-3) 6px var(--space-4); }
+.sheet-head > h2 { flex: 1; min-width: 0; margin: 0; font: var(--text-heading); overflow-wrap: anywhere; }
+.sheet-head > .icon-btn { border-color: transparent; }
+.sheet-content { overflow: auto; overscroll-behavior: contain; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); padding: 0 var(--space-4) max(var(--space-4), env(safe-area-inset-bottom)); }
+.sheet-content > .list { margin: 0 calc(var(--space-3) * -1); }
+.sheet-content > .sheet-actions { grid-template-columns: minmax(0, 1fr); margin-top: 4px; }
+.sheet-content > .sheet-actions:not(:has(> :nth-child(3))) { position: sticky; bottom: calc(max(var(--space-4), env(safe-area-inset-bottom)) * -1); margin-bottom: calc(max(var(--space-4), env(safe-area-inset-bottom)) * -1); padding: var(--space-2) 0 max(var(--space-4), env(safe-area-inset-bottom)); background: var(--color-surface); }
+.sheet.centered { width: min(480px, 100%); max-height: 80dvh; border-radius: var(--radius-lg); box-shadow: var(--shadow-strong), var(--shadow-inner-edge); }

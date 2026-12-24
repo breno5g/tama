@@ -18,6 +18,7 @@ use crate::pane::Pane;
 use crate::scripts::Scripts;
 use crate::scripts_api::Question;
 use crate::tmux::Terminal;
+use crate::transcript::Latest;
 use crate::views::{FinishedView, Notices, RequestView, SessionView, Snapshot, WorkingView};
 
 /// A session killed without `SessionEnd` leaves the list after this long.
@@ -58,6 +59,7 @@ struct Session {
     /// In tokens, like `context_used`.
     context_size: Option<u64>,
     context_used: Option<u64>,
+    title: Option<String>,
     updated_at: u64,
 }
 
@@ -132,6 +134,7 @@ impl State {
             model: None,
             context_size: None,
             context_used: None,
+            title: None,
             updated_at: now,
         });
         session.cwd = cwd;
@@ -243,9 +246,11 @@ impl State {
         true
     }
 
-    pub fn use_context(&mut self, session_id: &str, tokens: u64) {
+    /// What was not found keeps what was known: the title may be further back than what was read.
+    pub fn use_latest(&mut self, session_id: &str, latest: Latest) {
         if let Some(session) = self.sessions.get_mut(session_id) {
-            session.context_used = Some(tokens);
+            session.context_used = latest.context_used.or(session.context_used);
+            session.title = latest.title.or(session.title.take());
         }
     }
 
@@ -298,6 +303,7 @@ impl State {
             .map(|(id, session)| SessionView {
                 id,
                 cwd: &session.cwd,
+                title: session.title.as_deref(),
                 status: if self.is_waiting(id) {
                     Status::Waiting
                 } else {

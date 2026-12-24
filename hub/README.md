@@ -250,7 +250,9 @@ aparelhos, e diz como corrigir cada problema. Ele não muda nada.
 Requer `curl` (os hooks chamam o hub por ele), `tmux` para conversar com as
 sessões e, para o celular, o Tailscale. Digitar nas sessões só funciona no Linux.
 
-Testes: `cargo test` e `node --test web/markdown.test.mjs`.
+Testes: `cargo test` e `node --test web/*.test.mjs`.
+
+O visual vem do design system Graticule. Para trazer uma versão nova dele: `node graticule.mjs <pasta do design system>`.
 
 ## Quando o hub digita
 

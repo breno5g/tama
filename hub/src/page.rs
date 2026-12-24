@@ -1,14 +1,25 @@
 //! The page the phone opens, built into the binary.
 
+use axum::body::Bytes;
 use axum::extract::Path;
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 
 // Framing is refused so another site cannot trick a tap on "Permitir".
 pub async fn page_file(Path(file): Path<String>) -> Response {
+    if let Some(font) = font(&file) {
+        let headers = [(header::CONTENT_TYPE, "font/woff2"), (header::CACHE_CONTROL, "max-age=604800")];
+        return (headers, Bytes::from_static(font)).into_response();
+    }
     let (kind, content) = match file.as_str() {
         "index.html" => ("text/html", include_str!("../web/index.html")),
         "style.css" => ("text/css", include_str!("../web/style.css")),
+        "graticule.css" => ("text/css", include_str!("../web/graticule.css")),
+        "graphics.js" => ("text/javascript", include_str!("../web/graphics.js")),
+        "pet.js" => ("text/javascript", include_str!("../web/pet.js")),
+        "dots.js" => ("text/javascript", include_str!("../web/dots.js")),
+        "state-symbol.js" => ("text/javascript", include_str!("../web/state-symbol.js")),
+        "describe.js" => ("text/javascript", include_str!("../web/describe.js")),
         "ansi.js" => ("text/javascript", include_str!("../web/ansi.js")),
         "app.js" => ("text/javascript", include_str!("../web/app.js")),
         "hub.js" => ("text/javascript", include_str!("../web/hub.js")),
@@ -52,7 +63,7 @@ pub async fn page_file(Path(file): Path<String>) -> Response {
     };
     // What Claude wrote runs there: it reaches neither this page nor the network.
     let visual = "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
-    let page = "default-src 'none'; script-src 'self'; style-src 'self'; img-src blob: data:; media-src 'self'; connect-src 'self'; frame-src http:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+    let page = "default-src 'none'; script-src 'self'; style-src 'self'; img-src blob: data:; media-src 'self'; font-src 'self'; connect-src 'self'; frame-src http:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
     let policy = if file == "visual.html" { visual } else { page };
     let headers = [
         (header::CONTENT_TYPE, format!("{kind}; charset=utf-8")),
@@ -60,4 +71,15 @@ pub async fn page_file(Path(file): Path<String>) -> Response {
         (header::CACHE_CONTROL, "no-cache".into()),
     ];
     (headers, content).into_response()
+}
+
+/// The fonts of the design system, so that the page asks nothing from the internet.
+fn font(file: &str) -> Option<&'static [u8]> {
+    Some(match file {
+        "hanken-grotesk.woff2" => include_bytes!("../web/fonts/hanken-grotesk.woff2"),
+        "jetbrains-mono.woff2" => include_bytes!("../web/fonts/jetbrains-mono.woff2"),
+        "newsreader.woff2" => include_bytes!("../web/fonts/newsreader.woff2"),
+        "newsreader-italic.woff2" => include_bytes!("../web/fonts/newsreader-italic.woff2"),
+        _ => return None,
+    })
 }

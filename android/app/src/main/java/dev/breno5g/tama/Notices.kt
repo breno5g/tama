@@ -32,7 +32,7 @@ data class Request(val id: String, val sessionId: String, val project: String, v
             sessionId = json.getString("session_id"),
             project = projectName(json.getString("cwd")),
             tool = json.getString("tool_name"),
-            ask = Ask.parse(json.getString("tool_name"), json.getJSONObject("tool_input")),
+            ask = Ask.parse(json.getString("tool_name"), json.getJSONObject("tool_input"), json.getString("cwd")),
         )
     }
 }
@@ -53,14 +53,32 @@ sealed interface Ask {
 
         private fun fits(text: String) = text.length <= MAX_CHARS && text.lines().size <= MAX_LINES
 
-        fun parse(tool: String, input: JSONObject): Ask = when (tool) {
+        fun parse(tool: String, input: JSONObject, folder: String): Ask = when (tool) {
             "AskUserQuestion" -> parseQuestion(input.getJSONArray("questions"))
             "ExitPlanMode" -> Plan(input.optString("plan"))
             else -> {
-                val detail = if (tool == "Bash") input.getString("command") else input.toString(2)
+                val detail = describe(tool, input, folder)
                 if (fits(detail)) Permission(detail) else OpenToRead
             }
         }
+
+        /** In words instead of JSON. What is not known here is listed as it came: nothing may be left out. */
+        private fun describe(tool: String, input: JSONObject, folder: String): String {
+            val fields = input.keys().asSequence().associateWith { input.get(it) }.toMutableMap()
+            fun take(name: String) = (fields[name] as? String)?.also { fields.remove(name) }
+            fun marked(sign: String, text: String?) = text?.takeIf { it.isNotEmpty() }?.lines()?.joinToString("\n") { "$sign $it" }
+            val known = when (tool) {
+                "Bash" -> listOf(take("command")).also { fields.remove("description") }
+                "Edit" -> listOf(path(take("file_path"), folder), marked("−", take("old_string")), marked("+", take("new_string")))
+                    .also { if (fields["replace_all"] == false) fields.remove("replace_all") }
+                "Write" -> listOf(path(take("file_path"), folder), marked("+", take("content")))
+                "Read" -> listOf(path(take("file_path"), folder))
+                else -> emptyList()
+            }
+            return (known.filterNotNull() + fields.map { (name, value) -> "$name: $value" }).joinToString("\n")
+        }
+
+        private fun path(path: String?, folder: String) = if (path == null || "/../" in path) path else path.removePrefix("$folder/")
 
         private fun parseQuestion(questions: JSONArray): Ask {
             val question = questions.objects().singleOrNull() ?: return OpenToRead

@@ -61,6 +61,10 @@ cores e fontes próprias, claro e escuro. As peças móveis entraram lá em 2026
   variantes e 4 valores, com a JetBrains Mono para código, sem ligaduras. O protótipo passou a usar as oficiais.
 - 2026-12-24 — O que espera por você aparece sempre no início, inclusive a pergunta de um script.
 - 2026-12-24 — Âmbar espera você, jade está ao vivo ou deu certo, vermelho falhou. Sem conexão, nada fica em jade "ao vivo".
+- 2026-12-24 — No app, o título da conversa é o que o Claude Code dá a ela; sem ele, o nome da pasta. Os 9 pontos mostram
+  quanto do contexto já foi usado (escolha provisória).
+- 2026-12-24 — Com um pedido aberto, escrever na caixa nega o pedido e manda o texto como motivo; o campo separado saiu.
+- 2026-12-24 — Com pouca altura, o pedido rola e os botões ficam presos à vista, em vez de rolarem com a conversa.
 
 ## Perguntas em aberto
 

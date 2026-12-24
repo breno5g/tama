@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The background of the page, seen behind the system bars and before it loads. -->
+    <color name="page">#101113</color>
+</resources>

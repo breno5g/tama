@@ -1,5 +1,9 @@
+import { proposal } from './describe.js'
 import { byId, element, projectName, send } from './hub.js'
 import { markdown } from './markdown.js'
+
+const isQuestion = request => request.tool_name === 'AskUserQuestion'
+let open = []
 
 async function respond(request, card, decision) {
   const feedback = card.querySelector('[role=alert]')
@@ -14,14 +18,12 @@ async function respond(request, card, decision) {
 
 function questionFields(question, index) {
   const type = question.multiSelect ? 'checkbox' : 'radio'
-  const options = (question.options ?? []).map(option =>
-    element('label', {},
-      element('input', { type, name: `q${index}`, value: option.label }),
-      ` ${option.label}`,
-      option.description ? element('small', {}, ` — ${option.description}`) : ''))
-  const other = element('input', { type: 'text', name: `other${index}`, placeholder: 'Outra resposta' })
+  const options = (question.options ?? []).map(option => element('label', { className: 'choice' },
+    element('input', { type, name: `q${index}`, value: option.label }),
+    element('span', {}, option.label, ...(option.description ? [element('small', {}, option.description)] : []))))
+  const other = element('input', { type: 'text', name: `other${index}`, className: 'input', placeholder: 'Outra resposta' })
   other.setAttribute('aria-label', `Outra resposta: ${question.question}`)
-  return element('fieldset', {}, element('legend', {}, question.question), ...options, other)
+  return element('fieldset', { className: 'choices' }, element('legend', { className: 'request-title' }, question.question), ...options, other)
 }
 
 function readAnswers(form, questions) {
@@ -37,12 +39,12 @@ function readAnswers(form, questions) {
 function questionForm(request, card) {
   const { questions } = request.tool_input
   const form = element('form', {}, ...questions.map(questionFields),
-    element('div', { className: 'buttons' }, element('button', {}, 'Responder')))
+    element('div', { className: 'request-actions stack' }, element('button', { className: 'btn btn-primary' }, 'Responder')))
   form.onsubmit = event => {
     event.preventDefault()
     const answers = readAnswers(form, questions)
     if (Object.values(answers).some(answer => !answer)) {
-      card.querySelector('[role=alert]').textContent = 'Responda todas as perguntas.'
+      card.querySelector('[role=alert]').textContent = questions.length === 1 ? 'Escolha ou escreva uma resposta.' : 'Responda todas as perguntas.'
       return
     }
     respond(request, card, { decision: 'answer', answers })
@@ -50,56 +52,90 @@ function questionForm(request, card) {
   return form
 }
 
+const LINE = { '+': 'code-diff-line add', '-': 'code-diff-line del', ' ': 'code-diff-line' }
+
+/** The lines of a change, each wrapping under its own indentation. */
+export function diffLines(lines) {
+  return element('div', { className: 'code-diff' }, ...lines.map(({ sign, text, number = '' }) => {
+    const code = element('code', {}, text)
+    code.style.setProperty('--indent', Math.max(text.search(/\S/), 0))
+    return element('div', { className: LINE[sign] ?? 'code-diff-line' }, element('span', {}, `${number}`), element('i', {}, sign.trim()), code)
+  }))
+}
+
+function proof(label, ...nodes) {
+  const box = element('div', { className: 'request-proof', tabIndex: 0, ariaLabel: label }, ...nodes)
+  box.setAttribute('role', 'region')
+  return box
+}
+
+const head = (title, why) => element('div', { className: 'request-head' }, element('h3', { className: 'request-title' }, ...title), ...(why ? [element('p', { className: 'request-why' }, why)] : []))
+
 function permission(request, card) {
-  const { tool_name, tool_input } = request
-  const isPlan = tool_name === 'ExitPlanMode' && tool_input.plan
-  const reason = element('input', { type: 'text', placeholder: isPlan ? 'O que mudar no plano (opcional)' : 'Motivo para negar (opcional)' })
-  reason.setAttribute('aria-label', reason.placeholder)
-  const button = (label, decision) => element('button', { onclick: () => respond(request, card, decision()) }, label)
-  const deny = button(isPlan ? 'Continuar planejando' : 'Negar', () => ({ decision: 'deny', message: reason.value.trim() || null }))
-  if (isPlan) {
+  const button = (label, kind, decision) => element('button', { type: 'button', className: `btn btn-${kind}`, onclick: () => respond(request, card, decision) }, label)
+  const { plan } = request.tool_input
+  if (request.tool_name === 'ExitPlanMode' && plan) {
     return [
-      element('div', { className: 'plan', tabIndex: 0 }, ...markdown(tool_input.plan)),
-      reason,
-      element('div', { className: 'buttons' },
-        deny,
-        button('Aprovar, revisando edições', () => ({ decision: 'allow', mode: 'default' })),
-        button('Aprovar e aceitar edições', () => ({ decision: 'allow', mode: 'acceptEdits' }))),
+      head(['Aprovar este plano?']),
+      proof('Plano', element('div', { className: 'plan' }, ...markdown(plan))),
+      element('div', { className: 'request-actions stack' },
+        button('Aprovar e aceitar edições', 'primary', { decision: 'allow', mode: 'acceptEdits' }),
+        button('Aprovar, revisando cada edição', 'secondary', { decision: 'allow', mode: 'default' }),
+        button('Continuar planejando', 'quiet', { decision: 'deny', message: null })),
     ]
   }
-  const detail = tool_name === 'Bash' ? tool_input.command : JSON.stringify(tool_input, null, 2)
+  const { title, why, lines, text, rest, allow } = proposal(request)
+  const parts = [
+    ...(lines ? [diffLines(lines)] : []),
+    ...(text ? [element('pre', { className: 'request-command' }, text)] : []),
+    ...(rest.length ? [element('dl', { className: 'request-rest' }, ...rest.flatMap(([name, value]) => [element('dt', {}, name), element('dd', {}, value)]))] : []),
+  ]
   return [
-    element('pre', { className: 'wrap', tabIndex: 0 }, detail),
-    reason,
-    element('div', { className: 'buttons' }, deny, button('Permitir', () => ({ decision: 'allow' }))),
+    head(title.map((part, index) => index % 2 ? element('code', {}, part) : part), why),
+    ...(parts.length ? [proof('O que ele quer fazer', ...parts)] : []),
+    element('div', { className: 'request-actions' }, button('Negar', 'secondary', { decision: 'deny', message: null }), button(allow, 'primary', { decision: 'allow' })),
   ]
 }
 
 function requestCard(request) {
-  const kind = request.session_id ? request.tool_name : 'pergunta de um script'
-  const card = element('article', {}, element('p', {}, element('strong', {}, projectName(request.cwd)), ` · ${kind}`))
+  const card = element('article', { className: 'request' })
   card.dataset.id = request.id
   card.dataset.session = request.session_id
-  const isQuestion = request.tool_name === 'AskUserQuestion'
-  card.append(...(isQuestion ? [questionForm(request, card)] : permission(request, card)))
-  const feedback = element('p')
+  const from = element(request.session_id ? 'a' : 'div', { className: 'status warn' })
+  if (request.session_id) from.href = `#/s/${request.session_id}`
+  const feedback = element('p', { className: 'request-feedback' })
   feedback.setAttribute('role', 'alert')
-  card.append(feedback)
+  card.append(from, ...(isQuestion(request) ? [questionForm(request, card)] : permission(request, card)), feedback)
   return card
 }
 
-// Open cards are kept as they are: rebuilding them would erase a half-typed answer.
-export function showRequests({ requests }, openSession) {
-  const open = new Set(requests.map(request => request.id))
-  const shown = new Set()
-  for (const card of [...byId('requests').children]) {
-    if (open.has(card.dataset.id)) shown.add(card.dataset.id)
-    else card.remove()
+/**
+ * Shows each request once: with the conversation at `openSession`, or in the list. With `isBeside` the list stays next
+ * to the conversation, and there a session that waits is only a row. `nameOf` tells the name of a session.
+ */
+export function showRequests({ requests }, openSession, isBeside, nameOf) {
+  open = requests
+  const cards = new Map([...document.querySelectorAll('article.request')].map(card => [card.dataset.id, card]))
+  const ids = new Set(requests.map(({ id }) => id))
+  for (const [id, card] of cards) if (!ids.has(id)) card.remove()
+  for (const request of requests) {
+    // Kept as it is: made again, it would lose a half-typed answer.
+    const card = cards.get(request.id) ?? requestCard(request)
+    const isHere = Boolean(openSession) && request.session_id === openSession
+    const place = byId(isHere ? 'dock-requests' : 'requests')
+    if (card.parentNode !== place) place.append(card)
+    card.hidden = !isHere && isBeside && Boolean(request.session_id)
+    const from = card.firstElementChild
+    const name = nameOf(request.session_id)
+    const label = isHere ? 'Espera você' : request.session_id ? [projectName(request.cwd), name].filter(Boolean).join(' · ') : `${request.cwd} pergunta`
+    if (from.textContent !== label) from.textContent = label
   }
-  byId('requests').append(...requests
-    .filter(request => !shown.has(request.id))
-    .map(requestCard))
-  for (const card of byId('requests').children) {
-    card.hidden = Boolean(openSession) && card.dataset.session !== openSession
-  }
+  byId('waiting').hidden = ![...byId('requests').children].some(card => !card.hidden)
 }
+
+const ofSession = id => open.filter(request => request.session_id === id)
+
+/** Whether a message to this session goes as the "no" to what it asks. */
+export const deniesByMessage = id => ofSession(id).length === 1 && !isQuestion(ofSession(id)[0])
+
+export const denyWith = (id, message) => send(`/api/requests/${ofSession(id)[0].id}`, { decision: 'deny', message })

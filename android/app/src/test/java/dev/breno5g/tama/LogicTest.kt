@@ -43,15 +43,28 @@ class LogicTest {
 
     @Test
     fun neverOffersToAllowACommandThatIsCut() {
-        fun bash(command: String) = Ask.parse("Bash", JSONObject().put("command", command))
+        fun bash(command: String) = Ask.parse("Bash", JSONObject().put("command", command), "/work")
         assertEquals(Ask.OpenToRead, bash("echo ".repeat(60) + "; rm -rf ~"))
         assertEquals(Ask.OpenToRead, bash("true\n".repeat(6) + "rm -rf ~"))
     }
 
     @Test
+    fun tellsInWordsWhatIsAskedWithoutLeavingAnythingOut() {
+        fun ask(tool: String, input: String) = Ask.parse(tool, JSONObject(input), "/work/app")
+        assertEquals(
+            Ask.Permission("src/a.js\n− one\n+ two\n+ three"),
+            ask("Edit", """{"file_path":"/work/app/src/a.js","old_string":"one","new_string":"two\nthree","replace_all":false}"""),
+        )
+        assertEquals(Ask.Permission("/etc/hosts\n+ x"), ask("Write", """{"file_path":"/etc/hosts","content":"x"}"""))
+        assertEquals(Ask.Permission("ls\nrun_in_background: true"), ask("Bash", """{"command":"ls","description":"List","run_in_background":true}"""))
+        assertEquals(Ask.Permission("query: x"), ask("mcp__jira__search", """{"query":"x"}"""))
+        assertEquals(Ask.Permission("file_path: 1"), ask("Edit", """{"file_path":1}"""))
+    }
+
+    @Test
     fun answersOnlyASingleQuestion() {
         val question = JSONObject().put("question", "Cor?").put("options", JSONArray().put(JSONObject().put("label", "Azul")))
-        fun ask(vararg questions: JSONObject) = Ask.parse("AskUserQuestion", JSONObject().put("questions", JSONArray(questions)))
+        fun ask(vararg questions: JSONObject) = Ask.parse("AskUserQuestion", JSONObject().put("questions", JSONArray(questions)), "/work")
         assertEquals(Ask.Question("Cor?", listOf("Azul")), ask(question))
         assertEquals(Ask.OpenToRead, ask(question, question))
     }

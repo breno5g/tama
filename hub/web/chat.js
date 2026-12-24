@@ -1,3 +1,6 @@
+import { did, doing, isEdit, shortPath, sumUp } from './describe.js'
+import { icon } from './graphics.js'
+import { deniesByMessage, denyWith, diffLines } from './requests.js'
 import { attachmentsOf, dropAttachments, showAttachments } from './attach.js'
 import { byId, element, failureOf, follow, request, send } from './hub.js'
 import { isFile, markdown } from './markdown.js'
@@ -9,7 +12,7 @@ const NEAR_END_PX = 80
 const log = byId('chat')
 const message = byId('message')
 const composer = byId('composer')
-const sendButton = composer.querySelector('button')
+const sendButton = byId('send')
 const detail = byId('detail')
 const drafts = new Map()
 let current
@@ -40,50 +43,77 @@ const marker = text => element('p', { className: 'marker' }, text)
 const firstLine = text => text.trim().split('\n')[0].slice(0, 80)
 
 function addTool(chat, entry) {
-  if (!chat.group) {
-    chat.group = { node: element('details', { className: 'tools' }, element('summary')), count: 0, failures: 0 }
+  const isPath = isFile(entry.input)
+  const about = firstLine(isPath ? shortPath(entry.input, folder) : entry.input)
+  const isAlone = isEdit(entry.name)
+  const summary = () => element('summary', {}, element('span'), icon('next'))
+  if (!chat.group && !isAlone) {
+    chat.group = { node: element('details', { className: 'tool tools' }, summary()), used: [], failures: 0 }
     log.append(chat.group.node)
   }
-  const { group } = chat
-  const isPath = isFile(entry.input)
-  const card = element('details', {},
-    element('summary', {}, element('strong', {}, entry.name), ` ${firstLine(entry.input)}`),
+  const card = element('details', { className: isAlone ? 'tool tools' : 'tool' }, summary(),
     ...(isPath ? [element('button', { type: 'button', className: 'file-link', value: entry.input }, 'Abrir o arquivo')] : []),
     element('pre', { className: 'wrap', tabIndex: 0 }, entry.input))
+  card.firstChild.firstChild.textContent = did(entry.name, about)
   card.open = detail.value === 'open'
+  chat.doing = { id: entry.id, text: doing(entry.name, about) }
+  // What was changed is read more than what was looked at: it stays out of the groups.
+  if (isAlone) {
+    chat.group = undefined
+    log.append(card)
+    chat.tools.set(entry.id, { card })
+    return
+  }
+  const { group } = chat
   group.node.open ||= card.open
-  group.count += 1
-  group.latest = `${entry.name} ${firstLine(entry.input)}`
+  group.used.push(entry.name)
+  group.label = group.used.length === 1 ? did(entry.name, about) : sumUp(group.used)
   group.node.append(card)
   chat.tools.set(entry.id, { card, group })
   labelGroup(group)
 }
 
-function labelGroup({ node, count, failures, latest }) {
-  const failed = failures ? ` · ${failures} com erro` : ''
-  node.firstChild.textContent = `${count === 1 ? '1 ação' : `${count} ações`}${failed} · ${latest}`
+function labelGroup({ node, label, failures }) {
+  node.firstChild.firstChild.textContent = `${label}${failures ? ` · ${failures} com erro` : ''}`
   node.classList.toggle('failed', failures > 0)
 }
 
 function addResult(chat, entry) {
   const tool = chat.tools.get(entry.id)
+  if (chat.doing?.id === entry.id) chat.doing = undefined
   if (!tool) return
   if (entry.diff) showDiff(tool.card, entry.diff)
   else tool.card.append(element('pre', { className: 'wrap', tabIndex: 0 }, entry.text || '(sem saída)'))
   if (!entry.is_error) return
   tool.card.classList.add('failed')
+  if (!tool.group) return
   tool.group.failures += 1
   labelGroup(tool.group)
 }
 
-const LINE_KIND = { '+': 'added', '-': 'removed', '@': 'hunk' }
+/** Lines of a diff, numbered from their "@@ linha 13" headers. */
+function numbered(text) {
+  let number = 1
+  let isFirst = true
+  return text.split('\n').flatMap(line => {
+    const [, start] = line.match(/^@@ linha (\d+)/) ?? []
+    if (start) {
+      number = Number(start)
+      const gap = isFirst ? [] : [{ sign: ' ', text: '⋯' }]
+      isFirst = false
+      return gap
+    }
+    isFirst = false
+    const sign = '+-'.includes(line[0] ?? ' ') ? line[0] : ' '
+    return [{ sign, text: line.slice(1), number: sign === '-' ? '' : number++ }]
+  })
+}
 
 function showDiff(card, { added, removed, text }) {
-  card.firstChild.append(` +${added} −${removed}`)
+  const delta = element('span', { className: 'delta', role: 'img', ariaLabel: `${added} linhas a mais, ${removed} a menos` }, element('b', {}, `+${added}`), ' ', element('s', {}, `−${removed}`))
+  card.firstChild.lastChild.before(delta)
   // The summary already says which file it is.
-  card.lastChild.replaceWith(element('pre', { className: 'wrap diff', tabIndex: 0 },
-    ...text.split('\n').map(line => element('span', { className: LINE_KIND[line[0]] ?? '' }, line || ' '))))
-  card.open = true
+  card.lastChild.replaceWith(diffLines(numbered(text)))
 }
 
 const TASK_STATUS = { completed: ['✓', 'feita'], in_progress: ['▸', 'em andamento'], pending: ['○', 'pendente'] }
@@ -195,6 +225,7 @@ export function fillMessage(change) {
 
 function add(chat, entry) {
   markInterim(chat, entry)
+  if (['user', 'interrupted', 'finished'].includes(entry.kind)) chat.doing = undefined
   if (entry.kind === 'image') return addImage(chat, entry)
   if (entry.kind === 'tool') return addTool(chat, entry)
   if (entry.kind === 'result') return addResult(chat, entry)
@@ -224,6 +255,7 @@ function show(chat, { entries, is_partial, next, writing }) {
   entries.forEach(entry => add(chat, entry))
   chat.writing = writing && element('div', { className: 'assistant' }, ...markdown(writing))
   if (chat.writing) log.append(chat.writing)
+  byId('doing').textContent = chat.writing ? 'Escrevendo' : chat.doing?.text ?? 'Pensando'
   linkAgents(chat)
   if (follows) goToEnd()
   byId('to-end').hidden = isAtEnd()
@@ -307,7 +339,8 @@ export function suggest(text) {
   suggested = text
   const button = byId('suggestion')
   button.hidden = !text || Boolean(message.value) || sendButton.disabled
-  button.textContent = `Sugestão: ${text}`
+  button.textContent = text
+  button.ariaLabel = `Sugestão: ${text}`
   if (wasAtEnd) goToEnd()
 }
 
@@ -326,6 +359,12 @@ export function addToDraft(id, text) {
 
 /** Why the composer is closed, or nothing when a message can be sent. */
 export function holdComposer(reason) {
+  const isDenying = Boolean(current) && deniesByMessage(current.id)
+  // What was said about the last request is not about this one.
+  if (isDenying && !composer.classList.contains('is-denying')) byId('composer-status').textContent = ''
+  composer.classList.toggle('is-denying', isDenying)
+  message.placeholder = isDenying ? 'Ou negue e diga o que mudar' : 'Mensagem para o Claude'
+  sendButton.ariaLabel = sendButton.title = isDenying ? 'Negar o pedido e enviar' : 'Enviar'
   sendButton.disabled = Boolean(reason) || composer.dataset.sending === 'true'
   if (reason === composer.dataset.held) return
   byId('composer-status').textContent = reason
@@ -344,7 +383,8 @@ composer.onsubmit = async event => {
   composer.dataset.sending = 'true'
   sendButton.disabled = true
   byId('composer-status').textContent = 'Enviando…'
-  const failure = await send(`/api/sessions/${chat.id}/message`, { text })
+  const isDenying = deniesByMessage(chat.id)
+  const failure = isDenying ? await denyWith(chat.id, text) : await send(`/api/sessions/${chat.id}/message`, { text })
   composer.dataset.sending = 'false'
   sendButton.disabled = Boolean(composer.dataset.held)
   if (!failure) dropAttachments(chat.id, files)
@@ -353,7 +393,7 @@ composer.onsubmit = async event => {
     if (!failure) drafts.delete(chat.id)
     return
   }
-  byId('composer-status').textContent = failure ?? 'Enviado. Se o Claude estiver ocupado, ele lê em seguida.'
+  byId('composer-status').textContent = failure ?? (isDenying ? 'Pedido negado, com a sua mensagem.' : 'Enviado. Se o Claude estiver ocupado, ele lê em seguida.')
   if (failure) return
   if (message.value.trim() === typed) message.value = ''
   goToEnd()

@@ -205,14 +205,38 @@ fn images_of(record: &Value) -> Vec<(Option<String>, Value)> {
     blocks(content).into_iter().flat_map(images).collect()
 }
 
-/// Tokens taken by the conversation, as of Claude's last answer.
-pub fn read_context_used(path: &Path) -> io::Result<Option<u64>> {
+#[derive(Debug, Default, PartialEq)]
+pub struct Latest {
+    /// Tokens taken by the conversation, as of Claude's last answer.
+    pub context_used: Option<u64>,
+    /// What Claude Code calls the conversation.
+    pub title: Option<String>,
+}
+
+pub fn read_latest(path: &Path) -> io::Result<Latest> {
     let mut file = File::open(path)?;
     let start = file.metadata()?.len().saturating_sub(TAIL_BYTES);
     file.seek(SeekFrom::Start(start))?;
     let mut tail = Vec::new();
     file.read_to_end(&mut tail)?;
-    Ok(tail.rsplit(|byte| *byte == b'\n').filter_map(|line| serde_json::from_slice(line).ok()).find_map(|record| context_used(&record)))
+    Ok(latest_in(&tail))
+}
+
+fn latest_in(tail: &[u8]) -> Latest {
+    let mut latest = Latest::default();
+    for record in tail.rsplit(|byte| *byte == b'\n').filter_map(|line| serde_json::from_slice::<Value>(line).ok()) {
+        latest.context_used = latest.context_used.or_else(|| context_used(&record));
+        latest.title = latest.title.or_else(|| title_in(&record));
+        if latest.context_used.is_some() && latest.title.is_some() {
+            break;
+        }
+    }
+    latest
+}
+
+fn title_in(record: &Value) -> Option<String> {
+    let title = record["aiTitle"].as_str().filter(|_| record["type"] == "ai-title")?.trim();
+    (!title.is_empty()).then(|| title.into())
 }
 
 fn context_used(record: &Value) -> Option<u64> {

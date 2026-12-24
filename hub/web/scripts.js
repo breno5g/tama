@@ -8,8 +8,8 @@ let isQuiet = false
 
 const hour = seconds => new Date(seconds * 1000).toLocaleString([], { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 
-async function tell(path, body) {
-  status.textContent = await send(path, body) ?? ''
+async function tell(path, body, shownIn = status) {
+  shownIn.textContent = await send(path, body) ?? ''
 }
 
 function jobItem({ title, text, percent, started_at: startedAt }) {
@@ -45,5 +45,5 @@ export function showScripts(state) {
   box.querySelector('ul').replaceChildren(...jobs.map(jobItem), ...alerts.toReversed().map(alertItem))
 }
 
-quiet.onclick = () => tell('/api/quiet', { is_quiet: !isQuiet })
+quiet.onclick = () => tell('/api/quiet', { is_quiet: !isQuiet }, byId('quiet-status'))
 byId('dismiss-all').onclick = () => tell('/api/alerts/dismiss')

@@ -90,8 +90,11 @@ export function goToNeighbour(path, what, step) {
 const form = byId('new-pane')
 const projects = byId('projects')
 
-byId('open-new').ontoggle = async () => {
-  if (!byId('open-new').open || projects.children.length > 1) return
+const dialog = byId('new')
+byId('new-close').onclick = () => dialog.close()
+byId('open-new').onclick = async () => {
+  dialog.showModal()
+  if (projects.children.length > 1) return
   const response = await request('/api/projects').catch(() => undefined)
   if (!response?.ok) return
   projects.prepend(...(await response.json()).map(path => element('option', { value: path, title: path }, projectName(path))))
@@ -115,7 +118,10 @@ form.onsubmit = async event => {
     const body = JSON.stringify({ cwd: projects.value || form.cwd.value.trim(), program: form.program.value, session: form.session.value.trim() || null })
     const response = await request('/api/panes', { method: 'POST', body })
     status.textContent = response.ok ? '' : await failureOf(response)
-    if (response.ok) location.hash = `#/p/${(await response.json()).id}`
+    if (response.ok) {
+      dialog.close()
+      location.hash = `#/p/${(await response.json()).id}`
+    }
   } catch {
     status.textContent = 'Sem conexão com o hub. Confira na lista se abriu antes de repetir.'
   }
