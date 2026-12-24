@@ -75,8 +75,9 @@ function permission(request, card) {
   ]
 }
 
-function requestCard(request, cwd) {
-  const card = element('article', {}, element('p', {}, element('strong', {}, projectName(cwd)), ` · ${request.tool_name}`))
+function requestCard(request) {
+  const kind = request.session_id ? request.tool_name : 'pergunta de um script'
+  const card = element('article', {}, element('p', {}, element('strong', {}, projectName(request.cwd)), ` · ${kind}`))
   card.dataset.id = request.id
   card.dataset.session = request.session_id
   const isQuestion = request.tool_name === 'AskUserQuestion'
@@ -88,8 +89,7 @@ function requestCard(request, cwd) {
 }
 
 // Open cards are kept as they are: rebuilding them would erase a half-typed answer.
-export function showRequests({ sessions, requests }, openSession) {
-  const cwdOf = Object.fromEntries(sessions.map(session => [session.id, session.cwd]))
+export function showRequests({ requests }, openSession) {
   const open = new Set(requests.map(request => request.id))
   const shown = new Set()
   for (const card of [...byId('requests').children]) {
@@ -98,7 +98,7 @@ export function showRequests({ sessions, requests }, openSession) {
   }
   byId('requests').append(...requests
     .filter(request => !shown.has(request.id))
-    .map(request => requestCard(request, cwdOf[request.session_id] ?? '')))
+    .map(requestCard))
   for (const card of byId('requests').children) {
     card.hidden = Boolean(openSession) && card.dataset.session !== openSession
   }

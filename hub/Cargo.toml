@@ -9,5 +9,5 @@ qrcode = { version = "0.15.0", default-features = false }
 serde = { version = "1", features = ["derive"] }
 # preserve_order: `setup` rewrites the user's settings.json without shuffling it
 serde_json = { version = "1", features = ["preserve_order"] }
-tokio = { version = "1.55", features = ["fs", "io-util", "macros", "net", "process", "rt-multi-thread", "sync", "time"] }
+tokio = { version = "1.55", features = ["fs", "io-util", "macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"] }
 tokio-stream = { version = "0.1.19", features = ["sync"] }

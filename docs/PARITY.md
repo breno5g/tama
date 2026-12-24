@@ -21,18 +21,18 @@ mude só o estado. "Hub" é o `hub/`; "V1" é o app de terminal, que continua co
 | 4. Barra lateral | 2 | 1 | 8 | 11 |
 | 5. Chat | 18 | 1 | 5 | 24 |
 | 6. Central de agentes | 9 | 0 | 6 | 15 |
-| 7. Notificações | 5 | 7 | 1 | 13 |
+| 7. Notificações | 9 | 3 | 1 | 13 |
 | 8. Código | 4 | 1 | 6 | 11 |
 | 9. Anexos e voz | 0 | 1 | 8 | 9 |
 | 10. Preview | 0 | 0 | 8 | 8 |
 | 11. Gestos e runas | 0 | 0 | 5 | 5 |
 | 12. Chief | 0 | 1 | 8 | 9 |
 | 13. Outros agentes | 2 | 0 | 3 | 5 |
-| 14. Hub no PC | 3 | 0 | 9 | 12 |
+| 14. Hub no PC | 4 | 0 | 8 | 12 |
 | 15. Segurança | 6 | 0 | 2 | 8 |
 | 16. App e aparência | 0 | 3 | 7 | 10 |
 | 17. Recursos do iPhone | 0 | 0 | 5 | 5 |
-| **Total** | **59** | **21** | **114** | **194** |
+| **Total** | **64** | **17** | **113** | **194** |
 
 ## 1. Conexão e rede
 
@@ -187,14 +187,14 @@ Fontes: [notificações](https://getmoshi.app/docs/notifications), [Live Activit
 | PUSH-02 | Permitir e negar no aviso | Sem abrir o app | ✅ | 3 |
 | PUSH-03 | Responder no aviso | Digitar o próximo prompt na própria notificação | ✅ | 3 |
 | PUSH-04 | Aviso fixo ao vivo | Turno em andamento na tela de bloqueio; atualiza e some no fim | ✅ | 4 |
-| PUSH-05 | Silenciar agente ou PC | Pedidos de permissão continuam avisando | 🟡 por sessão; falta o PC inteiro | 4 |
+| PUSH-05 | Silenciar agente ou PC | Pedidos de permissão continuam avisando | ✅ | 4 |
 | PUSH-06 | Comportamento com o app aberto | Alerta, discreto ou desligado | ⬜ | 4 |
 | PUSH-07 | Quieto enquanto uso o PC | Silencia avisos com a sessão do PC desbloqueada | ✅ só no GNOME, e só para fim de turno | 4 |
 | PUSH-08 | Destino do toque | Abrir detalhes, sessão ou decidir pelo tipo | 🟡 sempre abre a sessão | 4 |
-| PUSH-09 | Avisos de scripts | `notify "mensagem"`, com título, origem, erro e modo silencioso | 🟡 V1 (`tama say`, `watch`) | 4 |
-| PUSH-10 | Perguntar de scripts | `ask` bloqueia até você responder | 🟡 V1 (`tama ask`) | 4 |
-| PUSH-11 | Progresso de tarefa longa | `job start/update/end` numa linha ao vivo | 🟡 V1 (`progress`) | 4 |
-| PUSH-12 | Webhook com token | POST de CI ou cron vira aviso, com imagem e link | 🟡 V1 (HTTP, sem imagem nem link) | 5 |
+| PUSH-09 | Avisos de scripts | `notify "mensagem"`, com título, origem, erro e modo silencioso | ✅ `tama-hub notify` | 4 |
+| PUSH-10 | Perguntar de scripts | `ask` bloqueia até você responder | ✅ `tama-hub ask` | 4 |
+| PUSH-11 | Progresso de tarefa longa | `job start/update/end` numa linha ao vivo | ✅ `tama-hub job` | 4 |
+| PUSH-12 | Webhook com token | POST de CI ou cron vira aviso, com imagem e link | 🟡 com token e link no texto; faltam imagem e link próprio | 5 |
 | PUSH-13 | Vários aparelhos | O aviso chega a todos, com liga e desliga em cada um | 🟡 chega a todos; falta desligar por aparelho no app | 5 |
 
 ## 8. Código: diff, arquivos e git
@@ -300,7 +300,7 @@ Fontes: [instalação](https://getmoshi.app/docs/install-moshi-hook), [opções]
 | HUB-04 | Rodar como serviço | Sobe com o sistema e reinicia se cair | ✅ | 2 |
 | HUB-05 | Instalação em uma linha | Binário pronto, sem compilar | ⬜ | 5 |
 | HUB-06 | Atualização | Automática, só avisar ou desligada; espera pedidos abertos | ⬜ | 5 |
-| HUB-07 | Diagnóstico | `doctor` diz o que funciona, por quê e como corrigir | ⬜ | 4 |
+| HUB-07 | Diagnóstico | `doctor` diz o que funciona, por quê e como corrigir | ✅ `tama-hub doctor` | 4 |
 | HUB-08 | Opções persistentes | Arquivo de configuração e `set`, também pelo app | ⬜ | 4 |
 | HUB-09 | Ignorar agentes aninhados | Agente aberto por outro não avisa | ⬜ | 5 |
 | HUB-10 | Git em segundo plano | Fetch periódico, desligado por padrão | ⬜ | 6 |

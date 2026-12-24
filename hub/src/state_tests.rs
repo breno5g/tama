@@ -174,7 +174,7 @@ fn notices_change_only_when_there_is_something_to_tell() {
     let notices = |state: &State| serde_json::to_value(state.notices()).unwrap();
     send(&mut state, "UserPromptSubmit", json!({ "prompt": "fix it" }));
     let quiet = notices(&state);
-    assert_eq!(quiet, json!({ "requests": [], "finished": [], "working": [] }));
+    assert_eq!(quiet, json!({ "requests": [], "finished": [], "working": [], "alerts": [], "jobs": [] }));
     send(&mut state, "PostToolUse", bash("ls"));
     assert_eq!(notices(&state), quiet, "a tool ran");
 
@@ -262,4 +262,25 @@ fn tells_the_model_and_how_much_context_is_taken() {
     state.use_context("s1", 50_000);
     let snapshot = state.snapshot();
     assert_eq!((snapshot.sessions[0].model, snapshot.sessions[0].context_percent), (Some("claude-opus-5-6"), Some(25)));
+}
+
+#[test]
+fn a_script_asks_like_claude_does_even_when_quiet() {
+    let mut state = State::new(true);
+    let question = Question { text: "Deploy?".into(), options: vec!["yes".into(), "no".into()], origin: Some("ci".into()) };
+    let mut answer = state.ask(&question, "q1".into(), 1);
+    state.scripts.update_job(Default::default(), 1);
+    state.drop_dead_sessions();
+    let notices = state.notices();
+    assert_eq!((notices.requests.len(), notices.requests[0].cwd, notices.jobs.len()), (1, "ci", 0));
+
+    let answers = json!({ "Deploy?": "yes" }).as_object().unwrap().clone();
+    state.answer("q1", Decision::Answer { answers }).unwrap();
+    let output = answer.try_recv().unwrap();
+    assert_eq!(output["hookSpecificOutput"]["decision"]["updatedInput"]["answers"]["Deploy?"], "yes");
+    let alert = |text: &str| serde_json::from_value(json!({ "text": text })).unwrap();
+    state.scripts.alert("a1".into(), alert("while quiet"), 5);
+    state.set_quiet(false, 6);
+    state.scripts.alert("a2".into(), alert("later"), 7);
+    assert_eq!((state.notices().jobs.len(), state.notices().alerts.len(), state.snapshot().alerts.len()), (1, 1, 2));
 }

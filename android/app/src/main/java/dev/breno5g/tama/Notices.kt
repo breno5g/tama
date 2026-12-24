@@ -4,7 +4,13 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** What the hub says is worth a notification. */
-data class Notices(val requests: List<Request>, val finished: List<Finished>, val working: List<Working>) {
+data class Notices(
+    val requests: List<Request>,
+    val finished: List<Finished>,
+    val working: List<Working>,
+    val alerts: List<Alert>,
+    val jobs: List<Job>,
+) {
     companion object {
         fun parse(json: String): Notices {
             val notices = JSONObject(json)
@@ -12,6 +18,8 @@ data class Notices(val requests: List<Request>, val finished: List<Finished>, va
                 notices.getJSONArray("requests").objects().map(Request::parse),
                 notices.getJSONArray("finished").objects().map(Finished::parse),
                 notices.getJSONArray("working").objects().map(Working::parse),
+                notices.getJSONArray("alerts").objects().map(Alert::parse),
+                notices.getJSONArray("jobs").objects().map(Job::parse),
             )
         }
     }
@@ -81,10 +89,10 @@ data class Finished(
             sessionId = json.getString("session_id"),
             project = projectName(json.getString("cwd")),
             hasFailed = json.getString("status") == "failed",
-            message = if (json.isNull("last_message")) "" else json.getString("last_message"),
+            message = json.stringOrNull("last_message").orEmpty(),
             canReply = json.getBoolean("has_terminal"),
             finishedAt = json.getLong("finished_at"),
-            suggestion = if (json.isNull("suggestion")) null else json.getString("suggestion"),
+            suggestion = json.stringOrNull("suggestion"),
         )
     }
 }
@@ -94,12 +102,41 @@ data class Working(val sessionId: String, val project: String, val prompt: Strin
         fun parse(json: JSONObject) = Working(
             sessionId = json.getString("session_id"),
             project = projectName(json.getString("cwd")),
-            prompt = if (json.isNull("prompt")) "" else json.getString("prompt"),
+            prompt = json.stringOrNull("prompt").orEmpty(),
+            startedAt = json.getLong("started_at"),
+        )
+    }
+}
+
+/** What a script said. */
+data class Alert(val id: String, val title: String?, val origin: String?, val text: String, val isError: Boolean, val isSilent: Boolean) {
+    companion object {
+        fun parse(json: JSONObject) = Alert(
+            id = json.getString("id"),
+            title = json.stringOrNull("title"),
+            origin = json.stringOrNull("origin"),
+            text = json.getString("text"),
+            isError = json.getBoolean("is_error"),
+            isSilent = json.getBoolean("is_silent"),
+        )
+    }
+}
+
+/** A long task of a script. */
+data class Job(val id: String, val title: String, val text: String, val percent: Int?, val startedAt: Long) {
+    companion object {
+        fun parse(json: JSONObject) = Job(
+            id = json.getString("id"),
+            title = json.getString("title"),
+            text = json.stringOrNull("text").orEmpty(),
+            percent = if (json.isNull("percent")) null else json.getInt("percent"),
             startedAt = json.getLong("started_at"),
         )
     }
 }
 
 fun projectName(cwd: String) = cwd.trimEnd('/').substringAfterLast('/').ifEmpty { cwd }
+
+private fun JSONObject.stringOrNull(name: String) = if (isNull(name)) null else getString(name)
 
 private fun JSONArray.objects() = List(length(), ::getJSONObject)

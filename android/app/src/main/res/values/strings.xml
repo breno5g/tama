@@ -19,7 +19,9 @@
 
     <string name="channel_requests">Pedidos</string>
     <string name="channel_finished">Turnos terminados</string>
-    <string name="channel_working">Turnos em andamento</string>
+    <string name="channel_working">Turnos e tarefas em andamento</string>
+    <string name="channel_alerts">Avisos de scripts</string>
+    <string name="channel_silent">Avisos silenciosos de scripts</string>
     <string name="channel_connection">Conexão com o PC</string>
     <string name="connected">Conectado ao PC</string>
     <string name="connecting">Sem conexão com o PC. Tentando de novo…</string>
@@ -31,9 +33,12 @@
     <string name="finished">%1$s terminou</string>
     <string name="working">%1$s trabalhando</string>
     <string name="failed">%1$s falhou</string>
-    <string name="hidden_request">O Claude espera uma resposta</string>
+    <string name="hidden_request">O PC espera uma resposta</string>
     <string name="hidden_finished">O Claude terminou um turno</string>
     <string name="hidden_working">O Claude está trabalhando</string>
+    <string name="hidden_alert">Um script tem um aviso</string>
+    <string name="hidden_job">Um script está trabalhando</string>
+    <string name="alert_error">Erro: %1$s</string>
     <string name="open_to_read">Longo demais para mostrar aqui. Toque para ler inteiro e responder.</string>
     <string name="allow">Permitir</string>
     <string name="deny">Negar</string>

@@ -44,6 +44,36 @@ Perdeu o celular? Use `revoke all`: quem usou o terminal por ele pode ter lido o
 acesso compartilhado. Este é o de `tama-hub token`, para scripts; aparelhos
 pareados antes desta versão o usam até abrirem o hub de novo, quando ganham o seu.
 
+## Avisos de scripts
+
+Qualquer script deste PC fala com os seus aparelhos:
+
+```bash
+tama-hub notify "backup pronto"                      # --title, --from, --error, --silent
+tama-hub ask "subir pra produção?" --options sim,nao # espera e imprime a resposta
+tama-hub job start build "Compilando"                # tarefa longa: uma linha ao vivo
+tama-hub job update build "linkando" --percent 40
+tama-hub job end build "3 avisos"                    # vira um aviso; --error se falhou
+```
+
+`ask` sem `--options` aceita só texto livre. Ele sai com erro, sem imprimir nada,
+se você negar, se passar o `--timeout` (`90s`, `10m`, `2h`) ou se o hub cair;
+interrompido, a pergunta some do celular. Texto que começa com `--` vai depois de `--`:
+
+```bash
+[ "$(tama-hub ask 'rodar a suíte lenta?' --options sim,nao)" = sim ] && cargo test
+```
+
+**Silenciar este PC**, na página, corta todas as notificações menos os pedidos e
+as perguntas, até você voltar a avisar. Vale para todos os aparelhos e continua
+depois de reiniciar o hub. O que aconteceu no silêncio fica na página, sem
+notificação atrasada.
+
+## Quando algo não funciona
+
+`tama-hub doctor` confere os programas, o serviço, os hooks, o Tailscale e os
+aparelhos, e diz como corrigir cada problema. Ele não muda nada.
+
 Requer `curl` (os hooks chamam o hub por ele), `tmux` para conversar com as
 sessões e, para o celular, o Tailscale. Digitar nas sessões só funciona no Linux.
 
@@ -80,19 +110,24 @@ reconectar basta para ficar em dia:
 ```json
 {
   "sessions": [{"id": "…", "cwd": "/work/tama", "status": "waiting", "last_prompt": "…", "last_message": null, "has_terminal": true, "updated_at": 1798066967}],
-  "requests": [{"id": "57b7…", "session_id": "…", "cwd": "/work/tama", "tool_name": "Bash", "tool_input": {"command": "ls"}, "created_at": 1798066967}]
+  "requests": [{"id": "57b7…", "session_id": "…", "cwd": "/work/tama", "tool_name": "Bash", "tool_input": {"command": "ls"}, "created_at": 1798066967}],
+  "alerts": [{"id": "8e30…", "text": "backup pronto", "title": null, "origin": "cron", "is_error": false, "is_silent": false, "at": 1798066967}],
+  "jobs": [{"id": "build", "title": "Compilando", "text": "linkando", "percent": 40, "started_at": 1798066967}],
+  "is_quiet": false
 }
 ```
 
 `status` é `working`, `waiting`, `done`, `failed` ou `idle` (você parou o turno).
-Sem `has_terminal`, a sessão é só leitura.
+Sem `has_terminal`, a sessão é só leitura. A pergunta de um script é um pedido com
+`session_id` vazio e o nome do script em `cwd`.
 
 `GET /api/notices` também é SSE, mas só fala quando há algo para notificar:
 `requests`, como acima, `finished`, os turnos que terminaram sozinhos, e
 `working`, os turnos em andamento. `suggestion`, nas sessões e em `finished`, é o
 próximo prompt que o Claude sugere, lido da tela; aparece alguns segundos depois do fim. Um turno que termina com você no PC (teclado ou
 mouse no último minuto; só no GNOME) não entra em `finished`. De uma sessão
-silenciada só vêm os pedidos.
+silenciada só vêm os pedidos; com o PC silenciado, também. `alerts` e `jobs` são
+os dos scripts; cada tarefa muda aqui no máximo a cada 10 s, para poupar bateria.
 
 `POST /api/requests/{id}` responde um pedido:
 
@@ -120,6 +155,17 @@ Rotas de uma sessão, em `/api/sessions/{id}`:
 | `GET /history?from=<linha>` | até 2.000 linhas que já saíram da tela |
 | `POST /mute` `{"is_muted": true}` | silencia a sessão, menos os pedidos |
 | `POST /keys` `{"text": "…"}` ou `{"key": "C-M-S-Up"}` | digita direto no terminal; as teclas têm os nomes do tmux |
+
+Rotas dos scripts:
+
+| Rota | Faz |
+|---|---|
+| `POST /api/alerts` `{"text": "…"}` | avisa; aceita `title`, `origin`, `is_error` e `is_silent` |
+| `POST /api/alerts/{id}/dismiss` e `/api/alerts/dismiss` | dispensa um aviso; dispensa todos |
+| `POST /api/asks` `{"text": "…", "options": []}` | responde `{"answer": "…"}` só quando você responder; `null` se negou |
+| `POST /api/jobs` `{"id": "build", "percent": 40}` | começa ou atualiza uma tarefa; aceita `title`, `text` e `is_start` |
+| `POST /api/jobs/end` `{"id": "build"}` | termina; aceita `text` e `is_error` |
+| `POST /api/quiet` `{"is_quiet": true}` | silencia este PC, menos os pedidos |
 
 Rotas do seu tmux (o servidor padrão):
 
@@ -154,7 +200,9 @@ Quando não é seguro ou possível digitar, devolvem `409` com o motivo em `erro
   Claude Code não avisa no momento da aprovação.
 - A sessão aparece no primeiro prompt, não ao abrir o Claude.
 - O estado fica em memória. Reiniciar o hub devolve os pedidos abertos ao
-  terminal, as sessões reaparecem no próximo evento, e as silenciadas voltam a avisar.
+  terminal, as sessões reaparecem no próximo evento, e as silenciadas voltam a avisar. Avisos e tarefas
+  de scripts também se perdem, e uma pergunta aberta (`ask`) falha.
+- Ficam os 50 últimos avisos, por 24 h. Uma tarefa sem notícia há 12 h some.
 - Uma sessão morta sem encerrar some em até 1 min, ou em 12h se estava fora do tmux.
 - O chat mostra as últimas 300 entradas da conversa, e ainda exibe prompts
   desfeitos com `/rewind`.

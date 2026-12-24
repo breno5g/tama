@@ -1,0 +1,88 @@
+//! What scripts call: alerts, questions and jobs. And the switch that silences this computer.
+
+use std::sync::Arc;
+
+use axum::extract::{Path, State};
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
+use axum::routing::post;
+use axum::{Json, Router};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+
+use crate::http::{Hub, OpenRequest, epoch_secs};
+use crate::random_hex;
+use crate::scripts::{JobEnd, JobUpdate, NewAlert};
+
+pub const ALERTS: &str = "/api/alerts";
+pub const ASKS: &str = "/api/asks";
+pub const JOBS: &str = "/api/jobs";
+pub const JOB_ENDS: &str = "/api/jobs/end";
+
+pub fn routes() -> Router<Arc<Hub>> {
+    Router::new()
+        .route(ALERTS, post(alert))
+        .route("/api/alerts/dismiss", post(dismiss_all))
+        .route("/api/alerts/{id}/dismiss", post(dismiss))
+        .route(ASKS, post(ask))
+        .route(JOBS, post(update_job))
+        .route(JOB_ENDS, post(end_job))
+        .route("/api/quiet", post(quiet))
+}
+
+async fn alert(State(hub): State<Arc<Hub>>, Json(alert): Json<NewAlert>) -> StatusCode {
+    hub.update(|state| state.scripts.alert(random_hex(8), alert, epoch_secs()));
+    StatusCode::NO_CONTENT
+}
+
+async fn dismiss_all(State(hub): State<Arc<Hub>>) -> StatusCode {
+    hub.update(|state| state.scripts.dismiss(None));
+    StatusCode::NO_CONTENT
+}
+
+async fn dismiss(State(hub): State<Arc<Hub>>, Path(id): Path<String>) -> StatusCode {
+    hub.update(|state| state.scripts.dismiss(Some(&id)));
+    StatusCode::NO_CONTENT
+}
+
+async fn update_job(State(hub): State<Arc<Hub>>, Json(update): Json<JobUpdate>) -> StatusCode {
+    hub.update(|state| state.scripts.update_job(update, epoch_secs()));
+    StatusCode::NO_CONTENT
+}
+
+async fn end_job(State(hub): State<Arc<Hub>>, Json(end): Json<JobEnd>) -> StatusCode {
+    hub.update(|state| state.scripts.end_job(random_hex(8), end, epoch_secs()));
+    StatusCode::NO_CONTENT
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+pub struct Question {
+    pub text: String,
+    pub options: Vec<String>,
+    pub origin: Option<String>,
+}
+
+/// Answers when the user does. The question goes away if the script does.
+async fn ask(State(hub): State<Arc<Hub>>, Json(question): Json<Question>) -> Result<Json<Value>, Response> {
+    let refused = |status: StatusCode, error: &str| (status, Json(json!({ "error": error }))).into_response();
+    if question.text.trim().is_empty() {
+        return Err(refused(StatusCode::UNPROCESSABLE_ENTITY, "empty_question"));
+    }
+    let id = random_hex(8);
+    let answered = hub.update(|state| state.ask(&question, id.clone(), epoch_secs()));
+    let _open = OpenRequest { hub, id };
+    let answer = answered.await.map_err(|_withdrawn| refused(StatusCode::GONE, "withdrawn"))?;
+    Ok(Json(json!({ "answer": answer["hookSpecificOutput"]["decision"]["updatedInput"]["answers"][&question.text] })))
+}
+
+#[derive(Deserialize)]
+struct Quiet {
+    is_quiet: bool,
+}
+
+async fn quiet(State(hub): State<Arc<Hub>>, Json(quiet): Json<Quiet>) -> Result<StatusCode, Response> {
+    hub.set_quiet(quiet.is_quiet).map_err(|e| {
+        (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({ "error": e.to_string() }))).into_response()
+    })?;
+    Ok(StatusCode::NO_CONTENT)
+}

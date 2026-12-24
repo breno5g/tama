@@ -3,20 +3,26 @@
 use serde::Serialize;
 use serde_json::Value;
 
+use crate::scripts::{Alert, Job};
 use crate::state::Status;
 
 #[derive(Debug, Serialize)]
 pub struct Snapshot<'a> {
     pub sessions: Vec<SessionView<'a>>,
     pub requests: Vec<RequestView<'a>>,
+    pub alerts: &'a [Alert],
+    pub jobs: Vec<&'a Job>,
+    pub is_quiet: bool,
 }
 
 /// What is worth a notification.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Default, Serialize)]
 pub struct Notices<'a> {
     pub requests: Vec<RequestView<'a>>,
     pub finished: Vec<FinishedView<'a>>,
     pub working: Vec<WorkingView<'a>>,
+    pub alerts: &'a [Alert],
+    pub jobs: Vec<&'a Job>,
 }
 
 #[derive(Debug, Serialize)]
@@ -57,6 +63,7 @@ pub struct SessionView<'a> {
 #[derive(Debug, Serialize)]
 pub struct RequestView<'a> {
     pub id: &'a str,
+    /// Empty when a script asks; `cwd` is then its name.
     pub session_id: &'a str,
     pub cwd: &'a str,
     pub tool_name: &'a str,

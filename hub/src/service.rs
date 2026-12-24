@@ -39,7 +39,18 @@ fn systemctl(args: &[&str]) -> io::Result<()> {
     if status.success() { Ok(()) } else { Err(io::Error::other(format!("systemctl {} failed", args.join(" ")))) }
 }
 
-fn is_active() -> bool {
+/// Whether installing again would run something else: the unit has another
+/// program or port, or the program was replaced after it started.
+pub fn is_outdated(port: u16) -> bool {
+    let installed = unit_path().and_then(fs::read_to_string).ok();
+    let expected = std::env::current_exe().ok().map(|program| unit(&program, port));
+    let pid = Command::new("systemctl").args(["--user", "show", "--property=MainPID", "--value", UNIT]).output();
+    let pid = pid.map(|output| String::from_utf8_lossy(&output.stdout).trim().to_string()).unwrap_or_default();
+    let running = fs::read_link(format!("/proc/{pid}/exe"));
+    installed != expected || running.is_ok_and(|program| program.to_string_lossy().ends_with(" (deleted)"))
+}
+
+pub fn is_active() -> bool {
     Command::new("systemctl").args(["--user", "is-active", "--quiet", UNIT]).status().is_ok_and(|status| status.success())
 }
 

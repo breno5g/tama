@@ -116,6 +116,18 @@ pub fn install(port: u16) -> io::Result<()> {
     Ok(())
 }
 
+/// Whether installing would change nothing.
+pub fn is_current(port: u16) -> io::Result<bool> {
+    let path = settings_path()?;
+    if !path.exists() {
+        return Ok(false);
+    }
+    let current: Value = serde_json::from_str(&fs::read_to_string(path)?)?;
+    let mut settings = current.clone();
+    add_hooks(&mut settings, port).map_err(io::Error::other)?;
+    Ok(settings == current)
+}
+
 pub fn uninstall(port: u16) -> io::Result<()> {
     edit_settings(|settings| remove_hooks(settings, port))
 }

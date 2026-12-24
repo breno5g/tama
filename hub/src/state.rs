@@ -9,12 +9,14 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 
 use serde::Serialize;
-use serde_json::Value;
+use serde_json::{Value, json};
 use tokio::sync::oneshot;
 
 use crate::decision::{AnswerError, Decision, hook_output};
 use crate::event::{Event, EventKind};
 use crate::pane::Pane;
+use crate::scripts::Scripts;
+use crate::scripts_api::Question;
 use crate::tmux::Terminal;
 use crate::views::{FinishedView, Notices, RequestView, SessionView, Snapshot, WorkingView};
 
@@ -69,6 +71,8 @@ struct Request {
     agent_id: Option<String>,
     tool_name: String,
     tool_input: Value,
+    /// Set when a script asks, instead of a session.
+    script: Option<String>,
     created_at: u64,
     reply: oneshot::Sender<Value>,
 }
@@ -77,9 +81,18 @@ struct Request {
 pub struct State {
     sessions: BTreeMap<String, Session>,
     requests: HashMap<String, Request>,
+    pub scripts: Scripts,
+    /// Only requests are worth a notification.
+    is_quiet: bool,
+    /// What happened before the silence ended is not announced late.
+    heard_from: u64,
 }
 
 impl State {
+    pub fn new(is_quiet: bool) -> Self {
+        State { is_quiet, ..State::default() }
+    }
+
     /// Records an event. A permission request also registers `request_id` and
     /// returns the channel its decision will arrive on; the channel closes
     /// without a value when the request is withdrawn. With `is_user_here`, a
@@ -166,13 +179,36 @@ impl State {
                 let (reply, decision) = oneshot::channel();
                 self.requests.insert(
                     request_id,
-                    Request { session_id, agent_id, tool_name, tool_input, created_at: now, reply },
+                    Request { session_id, agent_id, tool_name, tool_input, script: None, created_at: now, reply },
                 );
                 return Some(decision);
             }
             _ => {}
         }
         None
+    }
+
+    pub fn set_quiet(&mut self, is_quiet: bool, now: u64) {
+        self.is_quiet = is_quiet;
+        self.heard_from = now;
+    }
+
+    /// A question of a script, in the shape of Claude's so that it is shown and answered the same way.
+    pub fn ask(&mut self, question: &Question, request_id: String, now: u64) -> oneshot::Receiver<Value> {
+        let options: Vec<Value> = question.options.iter().map(|option| json!({ "label": option })).collect();
+        let tool_input = json!({ "questions": [{ "question": question.text, "options": options }] });
+        let (reply, answer) = oneshot::channel();
+        let request = Request {
+            session_id: String::new(),
+            agent_id: None,
+            tool_name: "AskUserQuestion".into(),
+            tool_input,
+            script: Some(question.origin.clone().unwrap_or_else(|| "script".into())),
+            created_at: now,
+            reply,
+        };
+        self.requests.insert(request_id, request);
+        answer
     }
 
     pub fn answer(&mut self, request_id: &str, decision: Decision) -> Result<(), AnswerError> {
@@ -208,7 +244,7 @@ impl State {
     /// Forgets sessions whose Claude Code was killed, which fires no event.
     pub fn drop_dead_sessions(&mut self) {
         self.sessions.retain(|_, session| session.terminal.as_ref().is_none_or(Terminal::is_alive));
-        self.requests.retain(|_, request| self.sessions.contains_key(&request.session_id));
+        self.drop_orphan_requests();
     }
 
     pub fn is_waiting(&self, session_id: &str) -> bool {
@@ -264,10 +300,19 @@ impl State {
             .collect();
         sessions.sort_by_key(|session| std::cmp::Reverse(session.updated_at));
 
-        Snapshot { sessions, requests: self.request_views() }
+        Snapshot {
+            sessions,
+            requests: self.request_views(),
+            alerts: self.scripts.alerts(),
+            jobs: self.scripts.jobs(),
+            is_quiet: self.is_quiet,
+        }
     }
 
     pub fn notices(&self) -> Notices<'_> {
+        if self.is_quiet {
+            return Notices { requests: self.request_views(), ..Notices::default() };
+        }
         let audible = || self.sessions.iter().filter(|(_, session)| !session.is_muted);
         let finished = audible().filter_map(|(session_id, session)| {
             Some(FinishedView {
@@ -276,7 +321,7 @@ impl State {
                 status: session.status,
                 last_message: session.last_message.as_deref(),
                 has_terminal: session.terminal.is_some(),
-                finished_at: session.finished_at?,
+                finished_at: session.finished_at.filter(|at| *at >= self.heard_from)?,
                 suggestion: session.suggestion.as_deref(),
             })
         });
@@ -292,7 +337,13 @@ impl State {
                 started_at: session.started_at?,
             })
         });
-        Notices { requests: self.request_views(), finished: finished.collect(), working: working.collect() }
+        Notices {
+            requests: self.request_views(),
+            finished: finished.collect(),
+            working: working.collect(),
+            alerts: self.scripts.alerts_since(self.heard_from),
+            jobs: self.scripts.noticed_jobs(),
+        }
     }
 
     fn request_views(&self) -> Vec<RequestView<'_>> {
@@ -302,7 +353,9 @@ impl State {
             .map(|(id, request)| RequestView {
                 id,
                 session_id: &request.session_id,
-                cwd: self.sessions.get(&request.session_id).map_or("", |session| &session.cwd),
+                cwd: request.script.as_deref().unwrap_or_else(|| {
+                    self.sessions.get(&request.session_id).map_or("", |session| &session.cwd)
+                }),
                 tool_name: &request.tool_name,
                 tool_input: &request.tool_input,
                 created_at: request.created_at,
@@ -314,7 +367,11 @@ impl State {
 
     fn drop_stale_sessions(&mut self, now: u64) {
         self.sessions.retain(|_, session| now.saturating_sub(session.updated_at) < SESSION_TTL_SECS);
-        self.requests.retain(|_, request| self.sessions.contains_key(&request.session_id));
+        self.drop_orphan_requests();
+    }
+
+    fn drop_orphan_requests(&mut self) {
+        self.requests.retain(|_, request| request.script.is_some() || self.sessions.contains_key(&request.session_id));
     }
 
     // shortcut: a command approved in the terminal stays listed until it

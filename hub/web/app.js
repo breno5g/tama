@@ -4,6 +4,7 @@ import { openCode } from './code.js'
 import './devices.js'
 import { closePane, followPanes, paneById, paneOf } from './panes.js'
 import { showRequests } from './requests.js'
+import { showScripts } from './scripts.js'
 import { openTerminal } from './terminal.js'
 
 const GROUPS = [
@@ -120,7 +121,10 @@ function renderSession(id) {
     // What is known is about the session, not about its subagents.
     byId('model').replaceChildren(...(session && !agent ? [about(session)] : []))
   }
-  if (!id) showSessions()
+  if (!id) {
+    showSessions()
+    showScripts(state)
+  }
   if (agent) byId('title').textContent = 'Subagente'
   openTerminal(id && !agent && view === 'terminal' ? `/api/sessions/${id}` : undefined)
   openCode(id && !agent && view === 'code' ? session?.cwd : undefined, id, session?.updated_at)

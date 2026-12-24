@@ -10,12 +10,20 @@ const IN_USE: Duration = Duration::from_secs(60);
 /// desktop does not tell: a needless notification beats a missing one.
 // shortcut: asks GNOME only; add the equivalent when the hub runs under another desktop.
 pub async fn is_in_use() -> bool {
+    idle_time().await.is_some_and(|idle| idle < IN_USE)
+}
+
+pub async fn is_known() -> bool {
+    idle_time().await.is_some()
+}
+
+async fn idle_time() -> Option<Duration> {
     let idle_monitor = "org.gnome.Mutter.IdleMonitor";
     let output = Command::new("busctl")
         .args(["--user", "--timeout=2", "call", idle_monitor, "/org/gnome/Mutter/IdleMonitor/Core", idle_monitor, "GetIdletime"])
         .output()
         .await;
-    output.ok().and_then(|output| parse_idle(&String::from_utf8_lossy(&output.stdout))).is_some_and(|idle| idle < IN_USE)
+    parse_idle(&String::from_utf8_lossy(&output.ok()?.stdout))
 }
 
 fn parse_idle(reply: &str) -> Option<Duration> {

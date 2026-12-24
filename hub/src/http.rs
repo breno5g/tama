@@ -4,7 +4,10 @@
 //! that talks to it; it holds no secrets.
 
 use std::convert::Infallible;
+use std::fs;
+use std::io;
 use std::net::SocketAddr;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -32,6 +35,7 @@ use crate::presence;
 use crate::random_hex;
 use crate::refusal::Refusal;
 use crate::review_api;
+use crate::scripts_api;
 use crate::event::Event;
 use crate::state::{self, Status};
 use crate::pane::TypeError;
@@ -48,13 +52,16 @@ pub struct Hub {
     state: Mutex<state::State>,
     changed: watch::Sender<()>,
     pub devices: Arc<Devices>,
+    quiet_mark: PathBuf,
     /// Two messages typed at once would mix.
     pub typing: tokio::sync::Mutex<()>,
 }
 
 impl Hub {
-    pub fn new(devices: Arc<Devices>) -> Arc<Self> {
-        Arc::new(Hub { state: Mutex::default(), changed: watch::Sender::new(()), devices, typing: Default::default() })
+    /// `quiet_mark` is a file that exists while this computer is silenced.
+    pub fn new(devices: Arc<Devices>, quiet_mark: PathBuf) -> Arc<Self> {
+        let state = state::State::new(quiet_mark.exists());
+        Arc::new(Hub { state: Mutex::new(state), quiet_mark, changed: watch::Sender::new(()), devices, typing: Default::default() })
     }
 
     pub fn read<T>(&self, look: impl FnOnce(&state::State) -> T) -> T {
@@ -78,6 +85,18 @@ impl Hub {
         outcome
     }
 
+    pub fn set_quiet(&self, is_quiet: bool) -> io::Result<()> {
+        if is_quiet {
+            fs::write(&self.quiet_mark, "")?;
+        } else if let Err(e) = fs::remove_file(&self.quiet_mark)
+            && e.kind() != io::ErrorKind::NotFound
+        {
+            return Err(e);
+        }
+        self.update(|state| state.set_quiet(is_quiet, epoch_secs()));
+        Ok(())
+    }
+
     fn snapshot_event(&self) -> sse::Event {
         self.read(|state| sse::Event::default().json_data(state.snapshot()).expect("snapshot is plain JSON"))
     }
@@ -87,15 +106,18 @@ pub async fn drop_dead_sessions(hub: Arc<Hub>) {
     let mut checks = tokio::time::interval(DEAD_SESSIONS_CHECK);
     loop {
         checks.tick().await;
-        hub.update(state::State::drop_dead_sessions);
+        hub.update(|state| {
+            state.drop_dead_sessions();
+            state.scripts.tidy(epoch_secs());
+        });
     }
 }
 
 /// Withdraws the request when the hook goes away, answered or not: denying in
 /// the terminal makes Claude Code kill the hook.
-struct OpenRequest {
-    hub: Arc<Hub>,
-    id: String,
+pub struct OpenRequest {
+    pub hub: Arc<Hub>,
+    pub id: String,
 }
 
 impl Drop for OpenRequest {
@@ -123,6 +145,7 @@ pub fn api_routes(hub: Arc<Hub>) -> Router {
         .merge(panes_api::routes())
         .merge(review_api::routes())
         .merge(devices_api::routes())
+        .merge(scripts_api::routes())
         .route_layer(middleware::from_fn_with_state(hub.clone(), require_token))
         .with_state(hub)
         .route("/", get(|| page_file(Path("index.html".into()))))

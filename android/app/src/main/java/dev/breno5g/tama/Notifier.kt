@@ -19,6 +19,7 @@ class Notifier(private val context: Context) {
     private val shownRequests = mutableMapOf<String, Request>()
     private val shownFinished = mutableMapOf<String, Finished>()
     private val shownWorking = mutableMapOf<String, Working>()
+    private val shownJobs = mutableMapOf<String, Job>()
     private val answeredTags = mutableSetOf<String>()
 
     fun connection(text: Int): Notification = Notification.Builder(context, CONNECTION)
@@ -46,12 +47,25 @@ class Notifier(private val context: Context) {
         val visible = activeTags(FINISHED_ID) - answeredTags
         finished.filter { (tag, turn) -> tag in visible && shownFinished[tag] != turn }.values.forEach { post(it) }
         shownFinished.replaceWith(finished)
-        // Remembered across restarts, or every reconnection would alert again.
-        val alerted = seen.getStringSet(ALERTED, null)
-        if (alerted == finished.keys) return
+        unseen(SEEN_FINISHED, finished).forEach { post(it) }
+
+        val jobs = notices.jobs.associateBy { it.id }
+        (activeTags(JOB_ID) - jobs.keys).forEach { remove(it, JOB_ID) }
+        jobs.filter { (tag, job) -> shownJobs[tag] != job }.values.forEach { post(it) }
+        shownJobs.replaceWith(jobs)
+
+        val alerts = notices.alerts.associateBy { it.id }
+        (activeTags(ALERT_ID) - alerts.keys).forEach { remove(it, ALERT_ID) }
+        unseen(SEEN_ALERTS, alerts).forEach { post(it) }
+    }
+
+    /** Remembered across restarts, or every reconnection would alert again. */
+    private fun <T> unseen(key: String, current: Map<String, T>): List<T> {
+        val before = seen.getStringSet(key, null)
+        if (before == current.keys) return emptyList()
+        seen.edit().putStringSet(key, current.keys.toSet()).apply()
         // On the first connection everything is old news.
-        if (alerted != null) finished.filterKeys { it !in alerted }.values.forEach { post(it) }
-        seen.edit().putStringSet(ALERTED, finished.keys).apply()
+        return if (before == null) emptyList() else current.filterKeys { it !in before }.values.toList()
     }
 
     /** Replaces the buttons while the answer travels; Android keeps a reply spinning until this. */
@@ -102,7 +116,7 @@ class Notifier(private val context: Context) {
             Ask.OpenToRead -> context.getString(R.string.wants_permission, request.project, request.tool) to
                 context.getString(R.string.open_to_read)
         }
-        val builder = builder(REQUESTS, title, text, R.string.hidden_request, request.sessionId, status)
+        val builder = builder(REQUESTS, title, text, R.string.hidden_request, request.sessionId.ifEmpty { null }, status)
         if (withActions) actions(request).forEach(builder::addAction)
         manager.notify(request.id, REQUEST_ID, builder.build())
     }
@@ -120,14 +134,10 @@ class Notifier(private val context: Context) {
 
     private fun post(working: Working, status: String? = null, withActions: Boolean = true) {
         val title = context.getString(R.string.working, working.project)
-        val builder = builder(WORKING, title, working.prompt, R.string.hidden_working, working.sessionId, status)
-            .setOngoing(true)
-            // The phone counts by itself: no message has to wake it up.
-            .setUsesChronometer(true)
-            .setShowWhen(true)
-            .setWhen(working.startedAt * 1000)
-            // Android 16 may show it in the status bar and first on the lock screen.
-            .addExtras(Bundle().apply { putBoolean("android.requestPromotedOngoing", true) })
+        val builder = ongoing(
+            builder(WORKING, title, working.prompt, R.string.hidden_working, working.sessionId, status),
+            working.startedAt,
+        )
         if (withActions) {
             val target = Target(working.sessionId, WORKING_ID, "/api/sessions/${working.sessionId}/stop")
             builder.addAction(button(target, R.string.stop, JSONObject()))
@@ -136,10 +146,34 @@ class Notifier(private val context: Context) {
         manager.notify(working.sessionId, WORKING_ID, builder.build())
     }
 
+    private fun post(alert: Alert) {
+        val name = alert.title ?: alert.origin ?: context.getString(R.string.app_name)
+        val title = if (alert.isError) context.getString(R.string.alert_error, name) else name
+        val channel = if (alert.isSilent) SILENT else ALERTS
+        val origin = alert.origin.takeIf { alert.title != null }
+        manager.notify(alert.id, ALERT_ID, builder(channel, title, alert.text, R.string.hidden_alert, null, origin).build())
+    }
+
+    private fun post(job: Job) {
+        val status = job.percent?.let { "$it%" }
+        val builder = builder(WORKING, job.title, job.text, R.string.hidden_job, null, status)
+            .setProgress(100, job.percent ?: 0, job.percent == null)
+        manager.notify(job.id, JOB_ID, ongoing(builder, job.startedAt).build())
+    }
+
+    private fun ongoing(builder: Notification.Builder, startedAt: Long) = builder
+        .setOngoing(true)
+        // The phone counts by itself: no message has to wake it up.
+        .setUsesChronometer(true)
+        .setShowWhen(true)
+        .setWhen(startedAt * 1000)
+        // Android 16 may show it in the status bar and first on the lock screen.
+        .addExtras(Bundle().apply { putBoolean("android.requestPromotedOngoing", true) })
+
     private fun mute(tag: String, id: Int, sessionId: String) =
         button(Target(tag, id, "/api/sessions/$sessionId/mute"), R.string.mute, JSONObject().put("is_muted", true))
 
-    private fun builder(channel: String, title: String, text: String, hidden: Int, sessionId: String, status: String?): Notification.Builder {
+    private fun builder(channel: String, title: String, text: String, hidden: Int, sessionId: String?, status: String?): Notification.Builder {
         val base = { Notification.Builder(context, channel).setSmallIcon(R.drawable.ic_notification) }
         return base()
             .setContentTitle(title)
@@ -148,7 +182,7 @@ class Notifier(private val context: Context) {
             .setSubText(status)
             .setContentIntent(open(sessionId))
             .setOnlyAlertOnce(true)
-            .setAutoCancel(channel == FINISHED)
+            .setAutoCancel(channel != REQUESTS && channel != WORKING)
             .setCategory(if (channel == REQUESTS) Notification.CATEGORY_CALL else Notification.CATEGORY_STATUS)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setPublicVersion(base().setContentTitle(context.getString(hidden)).build())
@@ -214,11 +248,16 @@ class Notifier(private val context: Context) {
         const val REQUEST_ID = 2
         const val FINISHED_ID = 3
         const val WORKING_ID = 4
+        const val JOB_ID = 5
+        const val ALERT_ID = 6
         private const val CONNECTION = "connection"
         private const val REQUESTS = "requests"
         private const val FINISHED = "finished"
         private const val WORKING = "working"
-        private const val ALERTED = "finished"
+        private const val ALERTS = "alerts"
+        private const val SILENT = "silent"
+        private const val SEEN_FINISHED = "finished"
+        private const val SEEN_ALERTS = "alerts"
         private const val ANSWERED_LINGER_MS = 1_500L
 
         fun createChannels(context: Context) {
@@ -226,6 +265,8 @@ class Notifier(private val context: Context) {
                 listOf(
                     NotificationChannel(REQUESTS, context.getString(R.string.channel_requests), NotificationManager.IMPORTANCE_HIGH),
                     NotificationChannel(FINISHED, context.getString(R.string.channel_finished), NotificationManager.IMPORTANCE_DEFAULT),
+                    NotificationChannel(ALERTS, context.getString(R.string.channel_alerts), NotificationManager.IMPORTANCE_DEFAULT),
+                    NotificationChannel(SILENT, context.getString(R.string.channel_silent), NotificationManager.IMPORTANCE_LOW),
                     NotificationChannel(WORKING, context.getString(R.string.channel_working), NotificationManager.IMPORTANCE_LOW),
                     NotificationChannel(CONNECTION, context.getString(R.string.channel_connection), NotificationManager.IMPORTANCE_MIN),
                 ),

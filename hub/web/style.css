@@ -117,3 +117,8 @@ pre code { background: none; padding: 0; }
 
 #keys { display: flex; gap: .4rem; overflow-x: auto; margin-bottom: .5rem; }
 #keys button { flex: none; min-width: 3rem; padding: 0 .6rem; }
+#scripts li { padding: .5rem 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+#scripts li p { white-space: pre-wrap; margin: .25rem 0; }
+#scripts li button { display: block; margin-top: .25rem; }
+#scripts progress { display: block; width: 100%; margin: .25rem 0; }
+#scripts .failed strong { color: light-dark(#a02020, #ff9a9a); }
