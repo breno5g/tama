@@ -8,7 +8,7 @@ use std::time::UNIX_EPOCH;
 use axum::body::{Body, Bytes};
 use serde::Serialize;
 use tokio::fs::File;
-use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncSeekExt, AsyncWriteExt};
 use tokio::process::Command;
 use tokio::sync::mpsc;
 use tokio_stream::StreamExt;
@@ -154,6 +154,18 @@ pub async fn send(path: &Path) -> io::Result<(String, Body)> {
         Ok(())
     });
     Ok((format!("{name}.zip"), body))
+}
+
+/// The size of a regular file, and `None` for anything else.
+pub async fn file_size(path: &Path) -> Option<u64> {
+    tokio::fs::metadata(path).await.ok().filter(|about| about.is_file()).map(|about| about.len())
+}
+
+/// `length` bytes of a file, from `start`.
+pub async fn part(path: &Path, start: u64, length: u64) -> io::Result<Body> {
+    let mut file = File::open(path).await?;
+    file.seek(io::SeekFrom::Start(start)).await?;
+    Ok(stream(|sender| async move { pump(file.take(length), &sender).await.map(drop) }))
 }
 
 type Chunks = mpsc::Sender<io::Result<Bytes>>;

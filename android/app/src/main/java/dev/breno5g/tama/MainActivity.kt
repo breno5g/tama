@@ -24,6 +24,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowInsets
+import android.view.WindowManager
 import android.view.WindowInsetsController
 import android.webkit.URLUtil
 import android.webkit.ValueCallback
@@ -265,6 +266,8 @@ class MainActivity : Activity() {
             frame.removeAllViews()
             frame.addView(it)
         }
+        // Another place closes the board.
+        if (place != null) stayAwake(false)
         if (!isOpen || place != null) page.loadUrl(pairing.url("/#${pairing.token}${place.orEmpty()}"))
     }
 
@@ -302,6 +305,7 @@ class MainActivity : Activity() {
                     else -> when {
                         request.url.scheme != APP_SCHEME -> openOutside(request.url)
                         request.url.host == "choices" -> choose(view, request.url)
+                        request.url.host == "awake" -> stayAwake(request.url.getQueryParameter("on") == "true")
                         request.url.host == "copy" -> copy(request.url.getQueryParameter("text").orEmpty())
                         else -> useVoice(request.url)
                     }
@@ -377,6 +381,9 @@ class MainActivity : Activity() {
             runOnUiThread { view.evaluateJavascript("imageFromApp(${JSONObject.quote(type.orEmpty())}, '$data')", null) }
         }.start()
     }
+
+    private fun stayAwake(isOn: Boolean) =
+        if (isOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
     private fun copy(text: String) =
         getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("tama", text))

@@ -62,6 +62,14 @@ serviço online, que pode mandar o áudio ao Google ou ao fabricante. A escolha 
 **Ouvir** lê a resposta com a voz do sistema, sem código nem tabelas. O idioma dos
 dois se escolhe no **＋**.
 
+Em **＋ › Ditado e voz**, o ditado pode ser enviado sozinho e trocar palavras que ele
+costuma errar. Os últimos 30 ditados ficam no aparelho, em **Ditados anteriores**.
+
+## Widget
+
+**Uso e custo** mostra na tela inicial os limites do plano e o custo de hoje. Atualiza
+quando há novidade no PC, a cada meia hora ou com um toque.
+
 ## Links
 
 `tama://open/t/<sessão do tmux>` abre a sessão no app; `/<número>` no fim escolhe a

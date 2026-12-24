@@ -1,4 +1,6 @@
 // The Markdown Claude writes, as DOM nodes. `parse` and `parseInline` are pure.
+import { highlight } from './highlight.js'
+
 const FENCE = /^\s*(`{3,}|~{3,})/
 const HEADING = /^(#{1,6})\s+(.*)/
 const ITEM = /^(\s*)([-*+]|\d+[.)])\s+(.*)/
@@ -10,6 +12,7 @@ const INLINE = /(`+)(.+?)\1|\*\*(.+?)\*\*|!?\[([^\]]+)\]\((https?:\/\/[^\s)]+|[^
 const FILE = /^(?!\/\/)(?:~\/|\/|\.{1,2}\/)?(?:[\w@.+-]+\/)*[\w@.+-]*\.(\w{1,10})(?::\d+)?(?::\d+|-\d+)?$/
 const EXTENSIONS = new Set(('c cc cfg conf cpp cs css csv env gif go gradle h hpp html ini java jpeg jpg js json jsonl jsx kt kts lock log lua '
   + 'md mdx mjs php png properties py rb rs scss sh sql svelte svg swift toml ts tsx txt vue webp xml yaml yml zsh').split(' '))
+const IMAGE = /\.(gif|jpe?g|png|webp)$/i
 export const isFile = text => EXTENSIONS.has(text.match(FILE)?.[1])
 
 const isTableStart = (lines, index) => lines[index].includes('|') && lines[index + 1]?.includes('-') && TABLE_RULE.test(lines[index + 1])
@@ -31,7 +34,8 @@ export function parse(text) {
       index += 1
     } else if (fence) {
       index += 1
-      blocks.push({ type: 'code', text: takeWhile(each => !each.trim().startsWith(fence)).join('\n') })
+      const language = line.trim().slice(fence.length).trim().split(/[\s,{]/)[0].toLowerCase()
+      blocks.push({ type: 'code', language, text: takeWhile(each => !each.trim().startsWith(fence)).join('\n') })
       index += 1
     } else if (HEADING.test(line)) {
       const [, marks, title] = line.match(HEADING)
@@ -89,6 +93,7 @@ export function parseInline(text) {
     else if (strong) parts.push({ type: 'strong', parts: parseInline(strong) })
     else if (emphasis) parts.push({ type: 'em', parts: parseInline(emphasis) })
     else if (isWeb) parts.push({ type: 'link', href: href ?? url, text: label ?? url })
+    else if (whole.startsWith('!') && IMAGE.test(href)) parts.push({ type: 'picture', path: href, text: label })
     else if (isFile(href)) parts.push({ type: 'file', path: href, text: label })
     else parts.push(whole)
     rest = rest.slice(match.index + whole.length)
@@ -103,6 +108,12 @@ function node(tag, props, ...children) {
   return made
 }
 
+const VISUALS = new Set(['html', 'svg'])
+
+/** The nodes of one line of code. */
+export const colouredLine = parts => parts.map(part => typeof part === 'string' ? part : node('span', { className: `code-${part[0]}` }, part[1]))
+const coloured = (text, language) => highlight(text, language).flatMap((line, index) => index ? ['\n', ...colouredLine(line)] : colouredLine(line))
+
 const inline = text => parseInline(text).map(renderInline)
 
 function renderInline(part) {
@@ -110,13 +121,18 @@ function renderInline(part) {
   if (part.type === 'code') return node('code', {}, part.text)
   // Whoever shows the message opens it.
   if (part.type === 'file') return node('button', { type: 'button', className: 'file-link', value: part.path }, part.text)
+  if (part.type === 'picture') return node('button', { type: 'button', className: 'file-link picture-link', value: part.path }, part.text)
   if (part.type === 'link') return node('a', { href: part.href, target: '_blank', rel: 'noopener noreferrer' }, part.text)
   return node(part.type, {}, ...part.parts.map(renderInline))
 }
 
 function renderBlock(block) {
   switch (block.type) {
-    case 'code': return node('pre', { tabIndex: 0 }, node('code', {}, block.text))
+    case 'code': {
+      const code = node('pre', { tabIndex: 0 }, node('code', {}, ...coloured(block.text, block.language)))
+      if (!VISUALS.has(block.language)) return code
+      return node('div', {}, code, node('button', { type: 'button', className: 'visual-link', value: block.text }, 'Ver pronto'))
+    }
     // The page already has an h1 and section titles above the message.
     case 'heading': return node(`h${Math.min(block.level + 2, 6)}`, {}, ...inline(block.text))
     case 'rule': return node('hr')

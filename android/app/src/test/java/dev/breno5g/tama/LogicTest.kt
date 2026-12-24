@@ -57,6 +57,15 @@ class LogicTest {
     }
 
     @Test
+    fun sumsOnlyToday() {
+        val days = org.json.JSONArray("""[{"days_ago":0,"cost":1.5,"is_priced":true},{"days_ago":0,"cost":0,"is_priced":false},{"days_ago":1,"cost":9,"is_priced":true}]""")
+        assertEquals(1.5 to false, costOfToday(days))
+        val now = java.time.ZonedDateTime.parse("2026-12-24T10:00:00-03:00")
+        assertEquals("15:30", moment(now.withHour(15).withMinute(30).toEpochSecond(), now))
+        assertTrue(moment(now.plusDays(2).toEpochSecond(), now).endsWith("10:00"))
+    }
+
+    @Test
     fun opensLinksOnlyToPlaces() {
         assertEquals("/t/my%20work/2", linkedPlace("tama://open/t/my%20work/2"))
         assertEquals("/p/7", linkedPlace("tama://open/p/7"))

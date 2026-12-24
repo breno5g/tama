@@ -1,4 +1,5 @@
 import { appVersion, byId, confirmed, element } from './hub.js'
+import { fixWords, parseWords } from './words.js'
 
 // The voice is the phone's: only the app reaches it, since the page has no HTTPS.
 const hasVoice = appVersion >= 6
@@ -11,7 +12,23 @@ language.onchange = () => { localStorage.voiceLanguage = language.value }
 const online = byId('voice-online')
 online.checked = localStorage.isVoiceOnline === 'true'
 online.onchange = () => { localStorage.isVoiceOnline = online.checked }
-mic.hidden = language.parentElement.hidden = online.parentElement.hidden = !hasVoice
+mic.hidden = byId('voice-settings').hidden = !hasVoice
+const sends = byId('voice-send')
+sends.checked = localStorage.isVoiceSent === 'true'
+sends.onchange = () => { localStorage.isVoiceSent = sends.checked }
+const words = byId('voice-words')
+words.value = localStorage.voiceWords ?? ''
+words.onchange = () => { localStorage.voiceWords = words.value }
+const corrected = text => fixWords(text, parseWords(words.value))
+
+const KEPT = 30
+const RETRY_MS = 1_000
+/** What was dictated on this device, latest first: `{ at, text }`. */
+export const dictations = () => JSON.parse(localStorage.dictations ?? '[]')
+export const forgetDictations = () => localStorage.removeItem('dictations')
+/** What was said since the button was pressed. */
+let said = []
+let isRetried = false
 
 /** While dictating: the message before what is being said now. */
 let before
@@ -28,22 +45,32 @@ const FAILURES = {
 }
 
 function write(text) {
-  message.value = [before.trimEnd(), text].filter(Boolean).join(before.endsWith('\n') ? '\n' : ' ')
+  message.value = [before.trimEnd(), corrected(text)].filter(Boolean).join(before.endsWith('\n') ? '\n' : ' ')
   message.dispatchEvent(new Event('input'))
 }
 
 function start() {
   stopReading()
   before = message.value
+  isRetried = false
   mic.setAttribute('aria-pressed', true)
+  listen()
+}
+
+function listen() {
   status.textContent = 'Ouvindo…'
   tellApp('dictate', { language: language.value, online: localStorage.isVoiceOnline === 'true' })
 }
 
+/** Returns whether something was heard. */
 function finish(text = '') {
+  const heard = said.join(' ')
+  if (heard) localStorage.dictations = JSON.stringify([{ at: Date.now(), text: heard }, ...dictations()].slice(0, KEPT))
+  said = []
   before = undefined
   mic.setAttribute('aria-pressed', false)
   status.textContent = text
+  return Boolean(heard)
 }
 
 /** Forgets what is still being said: the message was sent, or another one is on screen. */
@@ -84,10 +111,20 @@ window.voiceFromApp = ({ kind, text }) => {
   if (kind === 'partial') return write(text)
   if (kind === 'final') {
     write(text)
+    said.push(corrected(text))
     before = message.value
     return
   }
-  if (kind === 'end') return finish(message.value ? 'Confira antes de enviar.' : '')
+  if (kind === 'end') {
+    if (finish(message.value ? 'Confira antes de enviar.' : '') && sends.checked) byId('composer').requestSubmit()
+    return
+  }
+  if ((kind === 'error' || kind === 'network') && !isRetried) {
+    isRetried = true
+    status.textContent = 'O ditado falhou. Tentando de novo…'
+    setTimeout(() => { if (before !== undefined) listen() }, RETRY_MS)
+    return
+  }
   if (kind === 'no_offline') return offerOnline()
   finish(FAILURES[kind] ?? `O ditado falhou (${text}).`)
 }

@@ -1,8 +1,9 @@
 import { showBranches } from './branches.js'
 import { addToDraft } from './chat.js'
 import { parseDiff, quoteLine } from './diff.js'
-import { showFolder } from './folders.js'
+import { showFolder, sizeText } from './folders.js'
 import { byId, confirmed, element, failureOf, request, send } from './hub.js'
+import { openOldFile } from './viewer.js'
 
 const OPEN_FILES = 30
 /** As many as the hub sends at a time. */
@@ -127,9 +128,25 @@ async function showCommit(hash) {
   const diff = await load('/api/git/commit', { hash })
   if (current !== view) return
   const cards = parseDiff(diff.text).map(file => element('details', { className: 'file', open: true },
-    element('summary', {}, element('strong', {}, file.path)), diffLines(file)))
-  list.replaceChildren(...(cards.length ? cards : [element('p', {}, 'Este commit não muda arquivos.')]))
+    element('summary', {}, element('strong', {}, file.path)),
+    element('button', { type: 'button', onclick: () => openOldFile(view.dir, hash, file.path) }, 'Abrir inteiro'), diffLines(file)))
+  list.replaceChildren(element('button', { type: 'button', onclick: () => open('tree', { hash, path: '' }) }, 'Todos os arquivos neste commit'), ...(cards.length ? cards : [element('p', {}, 'Este commit não muda arquivos.')]))
   if (diff.is_clipped) list.append(element('p', {}, 'O resto não aparece aqui: o commit é grande demais.'))
+}
+
+/** The repository as it was in a commit. */
+async function showTree({ hash, path }) {
+  const view = current
+  const entries = await load('/api/git/tree', { hash, path })
+  if (current !== view) return
+  const inside = name => path ? `${path}/${name}` : name
+  const above = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : ''
+  list.replaceChildren(
+    element('p', { className: 'path' }, `${hash.slice(0, 8)}: /${path}`),
+    element('button', { type: 'button', onclick: () => path ? open('tree', { hash, path: above }) : open('commit', hash) }, path ? '↑ Pasta acima' : '‹ O que o commit mudou'),
+    element('ul', { className: 'entries' }, ...entries.map(({ name, is_folder: isFolder, size }) => element('li', {},
+      element('button', { type: 'button', className: 'entry', onclick: () => isFolder ? open('tree', { hash, path: inside(name) }) : openOldFile(view.dir, hash, inside(name)) },
+        element('strong', {}, isFolder ? `${name}/` : name), element('small', {}, isFolder ? 'pasta' : sizeText(size)))))))
 }
 
 function commitItem({ hash, subject, author, at }) {
@@ -176,6 +193,7 @@ const VIEWS = {
   },
   commits: showCommits,
   commit: () => showCommit(current.at),
+  tree: () => showTree(current.at),
   branches: async () => {
     const view = current
     const branch = await showBranches(list, view.dir, { load, isCurrent: () => current === view, say })
@@ -183,14 +201,15 @@ const VIEWS = {
   },
 }
 
-/** `at` is the folder or the commit to show. Each opening is a new `current`, so late answers to the last one are dropped. */
+/** `at` is the folder, the commit or the folder of a commit to show. Each opening is a new `current`, so late answers to the last one are dropped. */
 async function open(name, at) {
   const view = current = { ...current, name, at }
-  source.value = name === 'commit' ? 'commits' : name
+  const isOld = name === 'commit' || name === 'tree'
+  source.value = isOld ? 'commits' : name
   byId('refresh').textContent = 'Atualizar'
   byId('sync').hidden = !['changes', 'branches'].includes(name)
   if (name !== 'changes' && name !== 'branches') byId('branch').textContent = ''
-  byId('to-commits').hidden = name !== 'commit'
+  byId('to-commits').hidden = !isOld
   say('')
   try {
     await VIEWS[name]()

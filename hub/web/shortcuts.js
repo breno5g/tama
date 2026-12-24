@@ -1,5 +1,6 @@
 import { fillMessage, openFolder, promptsOnScreen } from './chat.js'
 import { byId, element, failureOf, request } from './hub.js'
+import { dictations, forgetDictations } from './voice.js'
 
 const menu = byId('attach-menu')
 const picker = byId('picker')
@@ -41,6 +42,14 @@ async function load(path, params) {
 
 const has = (text, wanted) => text.toLowerCase().includes(wanted.toLowerCase())
 const BUILT_IN = [{ name: 'compact', description: 'Resume a conversa para liberar contexto' }]
+
+byId('pick-dictation').onclick = () => pick('Ditados neste aparelho', async wanted => {
+  const known = dictations()
+  const found = known.filter(({ text }) => has(text, wanted)).map(({ at, text }) => ({
+    title: text, detail: new Date(at).toLocaleString('pt-BR'), onPick: () => fillMessage(typed => [typed, text].filter(Boolean).join(' ')),
+  }))
+  return known.length ? [...found, { title: 'Apagar estes ditados', onPick: forgetDictations }] : []
+})
 
 byId('pick-skill').onclick = () => {
   const known = load('/api/skills', { dir: openFolder() })

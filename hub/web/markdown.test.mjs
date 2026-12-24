@@ -6,7 +6,7 @@ test('separates the blocks of a message', () => {
   assert.deepEqual(parse('# T\nintro\nmore\n```js\n# not a title\n\n- x\n```\n---\n> quoted'), [
     { type: 'heading', level: 1, text: 'T' },
     { type: 'paragraph', text: 'intro\nmore' },
-    { type: 'code', text: '# not a title\n\n- x' },
+    { type: 'code', language: 'js', text: '# not a title\n\n- x' },
     { type: 'rule' },
     { type: 'quote', blocks: [{ type: 'paragraph', text: 'quoted' }] },
   ])
@@ -46,10 +46,16 @@ test('ends on unfinished input', () => {
   for (const text of ['```', '- ', '|', '| a\n|-', '**', '>', '#', '  x', '- a\n\n']) parse(text)
 })
 
+test('shows images of the computer, and only links to those of the web', () => {
+  assert.deepEqual(parseInline('![Tela](out/a.png)'), [{ type: 'picture', path: 'out/a.png', text: 'Tela' }])
+  assert.equal(parseInline('![Tela](https://a.b/c.png)')[0].type, 'link')
+  assert.equal(parseInline('[Tela](out/a.png)')[0].type, 'file')
+})
+
 test('opens files, not code that looks like one', () => {
   const file = (path, text = path) => ({ type: 'file', path, text })
   assert.deepEqual(parseInline('see `hub/src/a.rs:12` or [the page](web/app.js) ![shot](/tmp/x.png)'),
-    ['see ', file('hub/src/a.rs:12'), ' or ', file('web/app.js', 'the page'), ' ', file('/tmp/x.png', 'shot')])
+    ['see ', file('hub/src/a.rs:12'), ' or ', file('web/app.js', 'the page'), ' ', { type: 'picture', path: '/tmp/x.png', text: 'shot' }])
   for (const code of ['state.writing', 'a.rs()', 'npm test', '//a.rs', 'v1.2', '/etc/hosts']) {
     assert.deepEqual(parseInline(`\`${code}\``), [{ type: 'code', text: code }])
   }

@@ -148,14 +148,22 @@
   <label class="button"><input type="file" accept="image/*" capture="environment">Tirar foto</label>
   <label class="button"><input type="file" multiple>Arquivos e imagens</label>
   <button id="attach-copied" hidden>Imagem copiada</button>
-  <label>Idioma da voz
-    <select id="voice-language">
-      <option value="pt-BR">Português</option>
-      <option value="en-US">Inglês</option>
-      <option value="es-ES">Espanhol</option>
-    </select>
-  </label>
-  <label><input type="checkbox" id="voice-online"> Ditado pode usar o serviço online</label>
+  <details id="voice-settings">
+    <summary>Ditado e voz</summary>
+    <label>Idioma da voz
+      <select id="voice-language">
+        <option value="pt-BR">Português</option>
+        <option value="en-US">Inglês</option>
+        <option value="es-ES">Espanhol</option>
+      </select>
+    </label>
+    <label><input type="checkbox" id="voice-online"> Ditado pode usar o serviço online</label>
+    <label><input type="checkbox" id="voice-send"> Enviar sozinho quando eu terminar de falar</label>
+    <label>Trocar palavras, uma por linha: ouvida = certa
+      <textarea id="voice-words" rows="3" placeholder="clode = Claude" autocapitalize="off" spellcheck="false"></textarea>
+    </label>
+    <button id="pick-dictation">Ditados anteriores</button>
+  </details>
   <h3>Na mensagem</h3>
   <button id="pick-skill">Skills e comandos</button>
   <button id="pick-prompt">Mensagens anteriores</button>
@@ -261,6 +269,14 @@
   </form>
 </dialog>
 
+<dialog id="board" class="sheet" aria-labelledby="board-title">
+  <header>
+    <h2 id="board-title">Quadro</h2>
+    <button id="board-close">Fechar</button>
+  </header>
+  <div id="board-columns"></div>
+</dialog>
+
 <dialog id="organize" class="sheet" aria-labelledby="organize-title">
   <header>
     <h2 id="organize-title">Organizar o tmux</h2>
@@ -355,6 +371,7 @@
       <option value="status">Por estado</option>
       <option value="project">Por projeto</option>
     </select>
+    <button id="open-board">Quadro</button>
   </div>
   <ul id="pinned"></ul>
   <div id="sessions"></div>

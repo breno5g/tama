@@ -1,4 +1,5 @@
 import { becomeDevice, byId, element, isApp, projectName, send, stream, takeToken } from './hub.js'
+import { followBoard, showBoard } from './board.js'
 import { holdComposer, openChat, showAgents, suggest } from './chat.js'
 import { openCode } from './code.js'
 import './devices.js'
@@ -98,6 +99,10 @@ function showSessions() {
   byId('archived').querySelector('summary').textContent = `Arquivadas (${archived.length})`
   byId('archived').querySelector('ul').replaceChildren(...archived.map(sessionLink))
 }
+
+const boardGroups = () => byStatus(state.sessions.filter(session => isBusy(session) || !(session.is_archived || isOld(session))))
+  .map(([title, sessions]) => [title, sessions.map(sessionLink)])
+followBoard(boardGroups)
 
 byId('grouping').value = localStorage.getItem('grouping') ?? 'status'
 byId('grouping').onchange = () => {
@@ -202,6 +207,7 @@ function render() {
   else renderSession(openSession())
   showItem()
   showMap()
+  showBoard(boardGroups)
 }
 
 function renderPane(id, pane) {

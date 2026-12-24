@@ -124,6 +124,16 @@ A aba Código tem quatro visões da pasta da sessão:
 **Buscar**, **Receber** e **Enviar** são `git fetch`, `git pull --ff-only` e `git push`,
 nunca forçado. Se os dois lados divergiram, o git recusa e nada muda.
 
+Um arquivo abre com o código colorido. Imagens, vídeos, áudios e PDFs abrem prontos; PDF
+pede o `poppler` no PC. Markdown, SVG e HTML têm **Ver pronto**. Em **Commits**, dá para
+abrir os arquivos como eram.
+
+No Chat, um bloco `html` ou `svg` do Claude também tem **Ver pronto**. Ele roda isolado:
+não lê a página nem o hub, e não busca nada na rede.
+
+**Quadro**, na lista, mostra as sessões em colunas por estado. No app, a tela fica ligada
+enquanto ele está aberto.
+
 ## Uso, custo e saúde do PC
 
 **Uso e custo**, na tela inicial, soma o que as sessões do Claude deste PC gastaram,
@@ -335,6 +345,8 @@ Rotas do seu tmux (o servidor padrão):
 | `POST /api/sessions/{id}/shells/{shell}/stop` | encerra o comando |
 | `GET /api/skills?dir=` | skills e comandos seus, do projeto e dos plugins |
 | `GET /api/prompts?dir=&text=` | o que você já digitou no projeto, do mais novo ao mais velho |
+| `GET /api/files/pdf?path&page` | uma página de um PDF, em PNG |
+| `GET /api/git/tree` e `/api/git/file` `?dir&hash&path` | pasta e arquivo como eram num commit |
 | `GET /api/panes` | SSE com todos os painéis; `claude` é a sessão que roda em cada um |
 | `POST /api/panes` `{"cwd": "~/projeto", "program": "claude"}` | abre uma janela; `program` é `claude`, `continue` ou `shell`; `session`, se vier, é a sessão do tmux, criada se não existir |
 | `/api/panes/{id}/` com `screen`, `history` ou `keys` | como nas sessões, em qualquer painel |

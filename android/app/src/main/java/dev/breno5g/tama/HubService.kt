@@ -97,7 +97,10 @@ class HubService : Service() {
                     aliveAt = SystemClock.elapsedRealtime()
                     retryMs = FIRST_RETRY_MS
                     setStatus(R.string.connected)
-                }, onNotices = notifier::show)
+                }, onNotices = {
+                    notifier.show(it)
+                    UsageWidget.refreshSometimes(this)
+                })
             } catch (_: Unauthorized) {
                 setStatus(R.string.unauthorized)
                 return

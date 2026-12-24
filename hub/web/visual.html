@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<!-- Shows HTML that Claude wrote. The hub serves it without an origin and without network. -->
+<meta charset="utf-8">
+<script>
+  onmessage = ({ data }) => {
+    onmessage = null
+    document.open()
+    document.write(data)
+    document.close()
+  }
+</script>

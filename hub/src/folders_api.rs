@@ -8,8 +8,8 @@ use std::time::{Duration, Instant};
 
 use axum::body::Body;
 use axum::extract::{DefaultBodyLimit, Path, Query, State};
-use axum::http::{StatusCode, header};
-use axum::response::{IntoResponse, Response};
+use axum::http::{HeaderMap, StatusCode, header};
+use axum::response::{AppendHeaders, IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde::Deserialize;
@@ -36,10 +36,13 @@ impl Tickets {
         ticket
     }
 
-    /// Works more than once: the app's page asks first, and then the downloader.
+    /// Works more than once: the app's page asks first, and then the downloader. A
+    /// video asks for more as it plays, so each use counts the time again.
     fn path(&self, ticket: &str) -> Option<PathBuf> {
-        let tickets = self.0.lock().expect("no panics while held");
-        tickets.get(ticket).filter(|(_, at)| at.elapsed() < TICKET_TTL).map(|(path, _)| path.clone())
+        let mut tickets = self.0.lock().expect("no panics while held");
+        let (path, at) = tickets.get_mut(ticket).filter(|(_, at)| at.elapsed() < TICKET_TTL)?;
+        *at = Instant::now();
+        Some(path.clone())
     }
 }
 
@@ -81,15 +84,42 @@ async fn ticket(State(hub): State<Arc<Hub>>, Json(place): Json<Place>) -> Result
     Ok(Json(json!({ "url": format!("/download/{}", hub.tickets.issue(path)) })))
 }
 
-pub async fn download(State(hub): State<Arc<Hub>>, Path(ticket): Path<String>) -> Result<Response, Failure> {
+pub async fn download(State(hub): State<Arc<Hub>>, Path(ticket): Path<String>, asked: HeaderMap) -> Result<Response, Failure> {
     let path = hub.tickets.path(&ticket).ok_or_else(|| io::Error::other("old_link"))?;
+    let size = folders::file_size(&path).await;
+    // Without this a video cannot jump ahead.
+    if let Some((size, range)) = size.zip(asked.get(header::RANGE).and_then(|range| range.to_str().ok()))
+        && let Some((start, end)) = parse_range(range, size)
+    {
+        let body = folders::part(&path, start, end + 1 - start).await?;
+        let headers = [
+            (header::CONTENT_TYPE, "application/octet-stream".to_string()),
+            (header::CONTENT_RANGE, format!("bytes {start}-{end}/{size}")),
+            (header::CONTENT_LENGTH, (end + 1 - start).to_string()),
+            (header::CACHE_CONTROL, "no-store".to_string()),
+        ];
+        return Ok((StatusCode::PARTIAL_CONTENT, headers, body).into_response());
+    }
     let (name, body) = folders::send(&path).await?;
     let headers = [
         (header::CONTENT_TYPE, "application/octet-stream".to_string()),
         (header::CONTENT_DISPOSITION, format!("attachment; filename*=UTF-8''{}", percent_encoded(&name))),
         (header::CACHE_CONTROL, "no-store".to_string()),
     ];
-    Ok((headers, body).into_response())
+    let accepts = size.map(|_| [(header::ACCEPT_RANGES, "bytes")]);
+    Ok((headers, accepts.map(AppendHeaders), body).into_response())
+}
+
+/// The first and the last byte of "bytes=0-99", "bytes=100-" or "bytes=-50". Any other gets the whole file.
+fn parse_range(range: &str, size: u64) -> Option<(u64, u64)> {
+    let (start, end) = range.strip_prefix("bytes=")?.split_once('-')?;
+    let last = size.checked_sub(1)?;
+    let (start, end) = match (start, end) {
+        ("", length) => (size.saturating_sub(length.parse().ok()?), last),
+        (start, "") => (start.parse().ok()?, last),
+        (start, end) => (start.parse().ok()?, end.parse::<u64>().ok()?.min(last)),
+    };
+    (start <= end).then_some((start, end))
 }
 
 fn percent_encoded(name: &str) -> String {
@@ -100,6 +130,14 @@ fn percent_encoded(name: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_what_part_was_asked() {
+        let ranges = ["bytes=0-9", "bytes=90-", "bytes=-5", "bytes=50-500", "bytes=100-", "bytes=9-1", "bytes=0-1,5-6", "x"];
+        let parsed = ranges.map(|range| parse_range(range, 100));
+        assert_eq!(parsed, [Some((0, 9)), Some((90, 99)), Some((95, 99)), Some((50, 99)), None, None, None, None]);
+        assert_eq!(parse_range("bytes=0-", 0), None);
+    }
 
     #[test]
     fn a_ticket_opens_only_its_file() {

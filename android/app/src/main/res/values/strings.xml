@@ -62,4 +62,16 @@
     <string name="error_no_session">Esta sessão já terminou.</string>
     <string name="error_unconfirmed">Não consegui confirmar. Confira na sessão antes de repetir.</string>
     <string name="error_other">O hub recusou (%1$s).</string>
+
+    <string name="widget">Uso e custo</string>
+    <string name="widget_about">Limites do plano e custo de hoje</string>
+    <string name="widget_five_hour">5 horas: %1$d%% · renova %2$s</string>
+    <string name="widget_seven_day">7 dias: %1$d%% · renova %2$s</string>
+    <string name="widget_unknown_five_hour">5 horas: sem dados</string>
+    <string name="widget_unknown_seven_day">7 dias: sem dados</string>
+    <string name="widget_today">Hoje: %1$s</string>
+    <string name="widget_partial">Hoje: %1$s + modelo sem preço</string>
+    <string name="widget_at">Visto %1$s · tocar atualiza</string>
+    <string name="widget_offline">Sem resposta do PC · tocar tenta de novo</string>
+    <string name="widget_unpaired">Abra o tama e conecte ao PC</string>
 </resources>

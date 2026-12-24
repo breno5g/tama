@@ -34,6 +34,10 @@ pub async fn page_file(Path(file): Path<String>) -> Response {
         "panel.js" => ("text/javascript", include_str!("../web/panel.js")),
         "places.js" => ("text/javascript", include_str!("../web/places.js")),
         "prefs.js" => ("text/javascript", include_str!("../web/prefs.js")),
+        "board.js" => ("text/javascript", include_str!("../web/board.js")),
+        "highlight.js" => ("text/javascript", include_str!("../web/highlight.js")),
+        "words.js" => ("text/javascript", include_str!("../web/words.js")),
+        "visual.html" => ("text/html", include_str!("../web/visual.html")),
         "options.js" => ("text/javascript", include_str!("../web/options.js")),
         "scripts.js" => ("text/javascript", include_str!("../web/scripts.js")),
         "code.js" => ("text/javascript", include_str!("../web/code.js")),
@@ -45,7 +49,10 @@ pub async fn page_file(Path(file): Path<String>) -> Response {
         "markdown.js" => ("text/javascript", include_str!("../web/markdown.js")),
         _ => return StatusCode::NOT_FOUND.into_response(),
     };
-    let policy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src blob: data:; connect-src 'self'; frame-src http:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+    // What Claude wrote runs there: it reaches neither this page nor the network.
+    let visual = "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
+    let page = "default-src 'none'; script-src 'self'; style-src 'self'; img-src blob: data:; media-src 'self'; connect-src 'self'; frame-src http:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+    let policy = if file == "visual.html" { visual } else { page };
     let headers = [
         (header::CONTENT_TYPE, format!("{kind}; charset=utf-8")),
         (header::CONTENT_SECURITY_POLICY, policy.into()),

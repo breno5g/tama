@@ -50,8 +50,10 @@ class HubClient(private val pairing: Pairing) {
     }
 
     /** An image of the computer. */
-    fun image(path: String): ByteArray {
-        val connection = connect("/api/files?dir=/&path=${URLEncoder.encode(path, "UTF-8")}")
+    fun image(path: String) = get("/api/files?dir=/&path=${URLEncoder.encode(path, "UTF-8")}")
+
+    fun get(path: String): ByteArray {
+        val connection = connect(path)
         try {
             connection.readTimeout = answerTimeoutMs
             if (connection.responseCode != HttpURLConnection.HTTP_OK) throw IOException("HTTP ${connection.responseCode}")

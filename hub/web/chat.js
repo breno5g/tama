@@ -1,7 +1,7 @@
 import { attachmentsOf, dropAttachments, showAttachments } from './attach.js'
 import { byId, element, failureOf, follow, request, send } from './hub.js'
 import { isFile, markdown } from './markdown.js'
-import { openFile, openImage } from './viewer.js'
+import { openFile, openImage, openVisual, showPictures } from './viewer.js'
 import { cancelDictation, listenButton } from './voice.js'
 
 const NEAR_END_PX = 80
@@ -206,6 +206,7 @@ function add(chat, entry) {
     case 'assistant':
       chat.answer = element('div', { className: 'assistant' }, ...markdown(entry.text))
       chat.answer.append(...listenButton(chat.answer))
+      if (folder) showPictures(chat.answer, folder)
       return log.append(chat.answer)
     case 'thinking': return log.append(element('details', { className: 'thinking', open: detail.value === 'open' },
       element('summary', {}, 'Raciocínio'), element('div', {}, ...markdown(entry.text))))
@@ -361,6 +362,8 @@ composer.onsubmit = async event => {
 log.addEventListener('click', event => {
   const link = event.target.closest('.file-link')
   if (link && folder) openFile(folder, link.value)
+  const visual = event.target.closest('.visual-link')
+  if (visual) openVisual(visual.value)
 })
 
 const quote = byId('quote')

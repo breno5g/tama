@@ -55,7 +55,7 @@ pub struct Diff {
 
 #[derive(Debug, PartialEq, Serialize)]
 pub struct Commit {
-    hash: String,
+    pub hash: String,
     subject: String,
     author: String,
     at: u64,
@@ -97,6 +97,13 @@ pub enum Sync {
     Fetch,
     Pull,
     Push,
+}
+
+#[derive(Debug, Serialize)]
+pub struct OldEntry {
+    name: String,
+    is_folder: bool,
+    size: u64,
 }
 
 pub struct Repository {
@@ -225,10 +232,27 @@ impl Repository {
         Ok(folder)
     }
 
-    pub async fn commit_diff(&self, hash: &str) -> io::Result<Diff> {
-        if hash.is_empty() || !hash.bytes().all(|byte| byte.is_ascii_hexdigit()) {
-            return Err(io::Error::other("not a commit"));
+    /// A folder as it was in a commit; the root is "".
+    pub async fn tree(&self, hash: &str, path: &str) -> io::Result<Vec<OldEntry>> {
+        let listing = git(&self.root, &["ls-tree", "-z", "--long", &format!("{}:{path}", checked(hash)?)]).await?;
+        let mut entries: Vec<OldEntry> = text(listing)?.split_terminator('\0').filter_map(parse_old_entry).collect();
+        entries.sort_by_cached_key(|entry| (!entry.is_folder, entry.name.to_lowercase()));
+        Ok(entries)
+    }
+
+    pub async fn old_file(&self, hash: &str, path: &str, limit: u64) -> io::Result<Vec<u8>> {
+        let object = format!("{}:{path}", checked(hash)?);
+        let size = git(&self.root, &["cat-file", "-s", &object]).await?;
+        let size: u64 = text(size).ok().and_then(|size| size.trim().parse().ok()).ok_or_else(|| io::Error::other("no_file"))?;
+        if size > limit {
+            return Err(io::Error::other("too_big"));
         }
+        let content = git(&self.root, &["cat-file", "blob", &object]).await?;
+        if content.status.success() { Ok(content.stdout) } else { Err(io::Error::other("no_file")) }
+    }
+
+    pub async fn commit_diff(&self, hash: &str) -> io::Result<Diff> {
+        let hash = checked(hash)?;
         let args = [&["show", "--format=", "--first-parent"], &PLAIN_DIFF[..], &[hash]].concat();
         Ok(clip(text(git(&self.root, &args).await?)?))
     }
@@ -252,6 +276,20 @@ fn parse_changes(output: &str, area: Area) -> Vec<Change> {
         }
     }
     changes
+}
+
+/// Only a hash, which git cannot take for an option.
+fn checked(hash: &str) -> io::Result<&str> {
+    let is_hash = !hash.is_empty() && hash.bytes().all(|byte| byte.is_ascii_hexdigit());
+    if is_hash { Ok(hash) } else { Err(io::Error::other("not a commit")) }
+}
+
+/// From "<mode> <type> <object> <size>\t<name>".
+fn parse_old_entry(line: &str) -> Option<OldEntry> {
+    let (about, name) = line.split_once('\t')?;
+    let mut about = about.split_ascii_whitespace().skip(1);
+    let is_folder = about.next()? == "tree";
+    Some(OldEntry { name: name.into(), is_folder, size: about.nth(1)?.parse().unwrap_or(0) })
 }
 
 fn parse_commit(line: &str) -> Option<Commit> {

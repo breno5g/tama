@@ -15,7 +15,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::files::{self, Content};
-use crate::git::{Area, Branch, Changes, Commit, Diff, PullRequest, Repository, Sync};
+use crate::git::{Area, Branch, Changes, Commit, Diff, OldEntry, PullRequest, Repository, Sync};
 use crate::http::Hub;
 use crate::random_hex;
 
@@ -34,7 +34,10 @@ pub fn routes() -> Router<Arc<Hub>> {
         .route("/api/git/pulls", get(pulls))
         .route("/api/git/sync", post(sync))
         .route("/api/git/worktrees", post(worktree))
+        .route("/api/git/tree", get(tree))
+        .route("/api/git/file", get(old_file))
         .route("/api/files", get(file))
+        .route("/api/files/pdf", get(pdf_page))
         .route("/api/uploads", post(upload).layer(DefaultBodyLimit::max(UPLOAD_LIMIT_BYTES)))
 }
 
@@ -153,12 +156,43 @@ struct Mentioned {
 }
 
 async fn file(Query(mentioned): Query<Mentioned>) -> Result<Response, Failure> {
-    Ok(match files::read(&mentioned.dir, &mentioned.path).await? {
+    Ok(answer(files::read(&mentioned.dir, &mentioned.path).await?))
+}
+
+#[derive(Deserialize)]
+struct OldPath {
+    dir: PathBuf,
+    hash: String,
+    path: String,
+}
+
+async fn tree(Query(old): Query<OldPath>) -> Result<Json<Vec<OldEntry>>, Failure> {
+    Ok(Json(Repository::containing(&old.dir).await?.tree(&old.hash, &old.path).await?))
+}
+
+async fn old_file(Query(old): Query<OldPath>) -> Result<Response, Failure> {
+    Ok(answer(files::read_old(&old.dir, &old.hash, &old.path).await?))
+}
+
+#[derive(Deserialize)]
+struct PdfPage {
+    path: PathBuf,
+    page: u32,
+}
+
+async fn pdf_page(Query(pdf): Query<PdfPage>) -> Result<Response, Failure> {
+    Ok(([(header::CONTENT_TYPE, "image/png")], files::pdf_page(&pdf.path, pdf.page).await?).into_response())
+}
+
+fn answer(content: Content) -> Response {
+    match content {
         Content::Text { path, text, is_clipped } => {
             Json(json!({ "path": path, "text": text, "is_clipped": is_clipped })).into_response()
         }
         Content::Image { kind, bytes } => ([(header::CONTENT_TYPE, kind)], bytes).into_response(),
-    })
+        Content::Media { path, kind } => Json(json!({ "path": path, "media": kind })).into_response(),
+        Content::Pdf { path, pages } => Json(json!({ "path": path, "pages": pages })).into_response(),
+    }
 }
 
 #[derive(Deserialize)]
