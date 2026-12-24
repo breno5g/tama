@@ -10,8 +10,8 @@ android {
         applicationId = "dev.breno5g.tama"
         minSdk = 31
         targetSdk = 36
-        versionCode = 18
-        versionName = "0.17.1"
+        versionCode = 19
+        versionName = "0.17.2"
     }
 
     // Only the release action has the key; without it, assembleRelease leaves the APK unsigned.
