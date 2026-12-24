@@ -17,7 +17,7 @@ use axum::middleware::{self, Next};
 use axum::response::sse::{self, KeepAlive, Sse};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
-use axum::{Json, Router};
+use axum::{Extension, Json, Router};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::sync::watch;
@@ -46,6 +46,7 @@ use crate::statusline;
 use crate::pane::TypeError;
 use crate::tmux::Terminal;
 use crate::usage_api::{self, Spending};
+use crate::views::Notices;
 
 // Tool events carry whole file contents.
 const HOOK_BODY_LIMIT_BYTES: usize = 64 * 1024 * 1024;
@@ -233,10 +234,17 @@ async fn events(State(hub): State<Arc<Hub>>) -> Sse<impl Stream<Item = Result<ss
 
 /// Like `events`, for a phone in the pocket: silent unless something is worth
 /// a notification.
-async fn notices(State(hub): State<Arc<Hub>>) -> Sse<impl Stream<Item = Result<sse::Event, Infallible>>> {
+async fn notices(State(hub): State<Arc<Hub>>, Extension(caller): Extension<Caller>) -> Sse<impl Stream<Item = Result<sse::Event, Infallible>>> {
+    if let Err(e) = hub.devices.note_listener(&caller) {
+        eprintln!("devices: {e}");
+    }
     let mut sent = String::new();
     let notices = WatchStream::new(hub.changed.subscribe()).filter_map(move |()| {
-        let latest = hub.read(|state| serde_json::to_string(&state.notices()).expect("notices are plain JSON"));
+        let since = hub.devices.hears_from(&caller);
+        let latest = hub.read(|state| {
+            let notices = since.map_or_else(Notices::default, |since| state.notices(since));
+            serde_json::to_string(&notices).expect("notices are plain JSON")
+        });
         if latest == sent {
             return None;
         }

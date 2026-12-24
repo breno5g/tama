@@ -29,7 +29,7 @@ o Android corta a rede quando o aparelho dorme.
 | Plano, comando longo ou várias perguntas | Tocar para ler inteiro e responder |
 | Turno terminado | Mandar a próxima mensagem ou silenciar a sessão |
 | Turno em andamento, com cronômetro | Parar ou silenciar a sessão |
-| Aviso de um [script](../hub/README.md#avisos-de-scripts) | Só ler; `--silent` chega sem som |
+| Aviso de um [script](../hub/README.md#avisos-de-scripts) | Abrir o link, se tiver; `--silent` chega sem som |
 | Tarefa de um script, com progresso e cronômetro | Só acompanhar |
 
 Com a tela bloqueada, o conteúdo fica escondido e responder pede desbloqueio. Um comando que
@@ -38,6 +38,14 @@ não cabe inteiro no aviso nunca mostra **Permitir**.
 Cada tipo tem um canal: para silenciar os turnos terminados, por exemplo,
 desligue-o nas configurações de notificação do Android. **Silenciar este PC**, na
 página, corta tudo menos pedidos e perguntas, em todos os aparelhos.
+
+Em **Aparelhos com acesso**, na página:
+
+- **Desligar avisos** cala um aparelho por completo, até os pedidos. Dá para fazer de
+  qualquer outro. Ao ligar de novo, nada chega atrasado.
+- **Com o app aberto na tela** escolhe entre avisar como sempre, mostrar sem som ou não
+  mostrar. Os pedidos que ficaram sem resposta aparecem quando você sai do app.
+- **Tocar numa notificação** abre a conversa ou o item na lista inicial.
 
 Arquivos baixados pela aba Código vão para a pasta Downloads do aparelho.
 

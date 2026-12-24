@@ -168,11 +168,16 @@ struct Upload {
 
 /// Keeps the file on this computer and returns where, for Claude to read it.
 async fn upload(Query(upload): Query<Upload>, content: Bytes) -> Result<Json<Value>, Failure> {
-    let folder = uploads_dir()?.join(random_hex(4));
-    let path = folder.join(safe_name(&upload.name));
-    tokio::fs::create_dir_all(&folder).await?;
+    let path = new_upload(&upload.name).await?;
     tokio::fs::write(&path, content).await?;
     Ok(Json(json!({ "path": path })))
+}
+
+/// Where to write a file that is only needed for some days.
+pub async fn new_upload(name: &str) -> io::Result<PathBuf> {
+    let folder = uploads_dir()?.join(random_hex(4));
+    tokio::fs::create_dir_all(&folder).await?;
+    Ok(folder.join(safe_name(name)))
 }
 
 fn uploads_dir() -> io::Result<PathBuf> {

@@ -31,13 +31,13 @@ class LogicTest {
             """{"requests":[{"id":"r1","session_id":"s1","cwd":"/work/tama","tool_name":"Bash","tool_input":{"command":"ls"},"created_at":1}],
                 "finished":[{"session_id":"s2","cwd":"/","status":"failed","last_message":null,"has_terminal":true,"finished_at":7,"suggestion":"run it"}],
                 "working":[{"session_id":"s3","cwd":"/work/app","prompt":null,"started_at":9}],
-                "alerts":[{"id":"a1","text":"done","title":null,"origin":"ci","is_error":true,"is_silent":false,"at":3}],
+                "alerts":[{"id":"a1","text":"done","title":null,"origin":"ci","is_error":true,"is_silent":false,"at":3,"url":"javascript:x","image":"/tmp/a.png"}],
                 "jobs":[{"id":"j1","title":"Build","text":null,"percent":40,"started_at":5}]}""",
         )
         assertEquals(listOf(Request("r1", "s1", "tama", "Bash", Ask.Permission("ls"))), notices.requests)
         assertEquals(listOf(Finished("s2", "/", hasFailed = true, message = "", canReply = true, finishedAt = 7, suggestion = "run it")), notices.finished)
         assertEquals(listOf(Working("s3", "app", prompt = "", startedAt = 9)), notices.working)
-        assertEquals(listOf(Alert("a1", null, "ci", "done", isError = true, isSilent = false)), notices.alerts)
+        assertEquals(listOf(Alert("a1", null, "ci", "done", isError = true, isSilent = false, url = null, image = "/tmp/a.png")), notices.alerts)
         assertEquals(listOf(Job("j1", "Build", text = "", percent = 40, startedAt = 5)), notices.jobs)
     }
 
@@ -54,6 +54,16 @@ class LogicTest {
         fun ask(vararg questions: JSONObject) = Ask.parse("AskUserQuestion", JSONObject().put("questions", JSONArray(questions)))
         assertEquals(Ask.Question("Cor?", listOf("Azul")), ask(question))
         assertEquals(Ask.OpenToRead, ask(question, question))
+    }
+
+    @Test
+    fun opensWhatWasChosen() {
+        assertEquals("/s/s1", placeOf(Choices.Tap.CHAT, "s1", "r1"))
+        assertEquals("/n/r1", placeOf(Choices.Tap.ITEM, "s1", "r1"))
+        assertEquals("/n/a1", placeOf(Choices.Tap.CHAT, null, "a1"))
+        assertNull(placeOf(Choices.Tap.ITEM, null, null))
+        assertEquals(Choices.InApp.QUIET, choiceOf<Choices.InApp>("quiet"))
+        assertNull(choiceOf<Choices.InApp>("other"))
     }
 
     @Test

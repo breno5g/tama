@@ -1,6 +1,6 @@
 // The token travels in the fragment, which browsers never send to a server.
-// The app adds where to go: #<token>/s/<session>.
-const TOKEN_LINK = /^#([0-9a-f]{64})(\/s\/[\w-]+)?$/
+// The app adds where to go: #<token>/s/<session>, or /n/<request, alert or session, in the list>.
+const TOKEN_LINK = /^#([0-9a-f]{64})(\/[sn]\/[\w-]+)?$/
 /** 0 in a browser. */
 export const appVersion = Number(navigator.userAgent.match(/tama-app(?:\/(\d+))?/)?.[1] ?? 0)
 export const isApp = /tama-app/.test(navigator.userAgent)
@@ -67,6 +67,7 @@ const REASONS = {
   port_not_allowed: 'Essa porta não pode ser aberta. No PC, "tama-hub preview" mostra e muda quais podem.',
   too_big: 'Esta imagem é grande demais.',
   used_code: 'Este código já foi usado. Rode "tama-hub pair" no PC de novo.',
+  bad_link: 'O link precisa começar com http:// ou https://.',
   no_prompt: 'Não achei essa mensagem no menu do /rewind. Nada mudou.',
   no_code: 'Não há mudanças de código guardadas nesse ponto. Volte só a conversa.',
   draft: 'Há um texto no campo do terminal, no PC. Envie ou apague antes.',

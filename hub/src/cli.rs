@@ -18,6 +18,8 @@ use crate::scripts::{JobEnd, JobUpdate, NewAlert};
 use crate::scripts_api::{ALERTS, ASKS, JOB_ENDS, JOBS, Question};
 
 const ANSWER_SECS: u64 = 5;
+/// The hub may be copying an image.
+const ALERT_SECS: u64 = 15;
 /// curl's exit codes.
 const COULD_NOT_CONNECT: i32 = 7;
 const TIMED_OUT: i32 = 28;
@@ -81,16 +83,27 @@ pub async fn preview_ports(hub: Hub, ports: Option<&str>) -> io::Result<()> {
     Ok(())
 }
 
+/// The hub runs in another folder.
+fn full_path(image: String) -> io::Result<String> {
+    if image.contains("://") {
+        return Ok(image);
+    }
+    let path = std::fs::canonicalize(&image).map_err(|e| io::Error::other(format!("{image}: {e}")))?;
+    path.into_os_string().into_string().map_err(|_| io::Error::other("the path is not UTF-8"))
+}
+
 pub async fn notify(hub: Hub, args: &[String]) -> io::Result<()> {
-    let args = Args::parse(args, &["--title", "--from"], &["--error", "--silent"]).map_err(io::Error::other)?;
+    let args = Args::parse(args, &["--title", "--from", "--link", "--image"], &["--error", "--silent"]).map_err(io::Error::other)?;
     let alert = NewAlert {
         text: args.text("the message").map_err(io::Error::other)?,
         title: args.option("--title"),
         origin: args.option("--from"),
         is_error: args.has("--error"),
         is_silent: args.has("--silent"),
+        url: args.option("--link"),
+        image: args.option("--image").map(full_path).transpose()?,
     };
-    hub.post(ALERTS, &alert).await.map(drop)
+    hub.request("POST", ALERTS, Some(serde_json::to_string(&alert)?), Some(ALERT_SECS)).await.map(drop)
 }
 
 /// Prints the answer. Fails when none comes, so that a script can tell.

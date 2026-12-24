@@ -61,7 +61,7 @@ class HubService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (intent?.action == ANSWER) answer(pairing, intent)
+        if (intent?.action == ANSWER) answer(pairing, intent) else notifier.refresh()
         if (pairing != following) {
             follower?.interrupt()
             connection?.disconnect()
@@ -79,6 +79,7 @@ class HubService : Service() {
         follower?.interrupt()
         connection?.disconnect()
         answers.shutdown()
+        notifier.close()
         super.onDestroy()
     }
 

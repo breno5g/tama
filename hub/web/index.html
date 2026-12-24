@@ -359,6 +359,22 @@
     <ul></ul>
     <p id="devices-status" role="status"></p>
     <p>Quem tem acesso pode aprovar comandos e usar o terminal deste PC. Para dar acesso a outro, rode <code>tama-hub pair</code> no PC.</p>
+    <div id="app-notices" hidden>
+      <h3>Notificações neste aparelho</h3>
+      <label>Com o app aberto na tela
+        <select id="in-app">
+          <option value="alert">Avisar como sempre</option>
+          <option value="quiet">Mostrar sem som</option>
+          <option value="off">Não mostrar</option>
+        </select>
+      </label>
+      <label>Tocar numa notificação abre
+        <select id="tap">
+          <option value="chat">A conversa</option>
+          <option value="item">O item na lista inicial</option>
+        </select>
+      </label>
+    </div>
     <p id="app-lock" hidden><a href="tama-app:lock">Pedir digital ou PIN ao abrir o app (ligar ou desligar)</a></p>
   </details>
 </main>

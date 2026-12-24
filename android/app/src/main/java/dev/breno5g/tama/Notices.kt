@@ -109,7 +109,17 @@ data class Working(val sessionId: String, val project: String, val prompt: Strin
 }
 
 /** What a script said. */
-data class Alert(val id: String, val title: String?, val origin: String?, val text: String, val isError: Boolean, val isSilent: Boolean) {
+data class Alert(
+    val id: String,
+    val title: String?,
+    val origin: String?,
+    val text: String,
+    val isError: Boolean,
+    val isSilent: Boolean,
+    val url: String? = null,
+    /** A file on the computer. */
+    val image: String? = null,
+) {
     companion object {
         fun parse(json: JSONObject) = Alert(
             id = json.getString("id"),
@@ -118,6 +128,8 @@ data class Alert(val id: String, val title: String?, val origin: String?, val te
             text = json.getString("text"),
             isError = json.getBoolean("is_error"),
             isSilent = json.getBoolean("is_silent"),
+            url = json.stringOrNull("url")?.takeIf { it.startsWith("https://") || it.startsWith("http://") },
+            image = json.stringOrNull("image"),
         )
     }
 }

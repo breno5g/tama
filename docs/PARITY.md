@@ -21,7 +21,7 @@ mude só o estado. "Hub" é o `hub/`; "V1" é o app de terminal, que continua co
 | 4. Barra lateral | 5 | 1 | 5 | 11 |
 | 5. Chat | 22 | 1 | 1 | 24 |
 | 6. Central de agentes | 12 | 2 | 1 | 15 |
-| 7. Notificações | 9 | 3 | 1 | 13 |
+| 7. Notificações | 13 | 0 | 0 | 13 |
 | 8. Código | 7 | 3 | 1 | 11 |
 | 9. Anexos e voz | 5 | 1 | 3 | 9 |
 | 10. Preview | 5 | 0 | 3 | 8 |
@@ -32,7 +32,7 @@ mude só o estado. "Hub" é o `hub/`; "V1" é o app de terminal, que continua co
 | 15. Segurança | 6 | 0 | 2 | 8 |
 | 16. App e aparência | 0 | 3 | 7 | 10 |
 | 17. Recursos do iPhone | 0 | 0 | 5 | 5 |
-| **Total** | **93** | **17** | **84** | **194** |
+| **Total** | **97** | **14** | **83** | **194** |
 
 ## 1. Conexão e rede
 
@@ -188,14 +188,14 @@ Fontes: [notificações](https://getmoshi.app/docs/notifications), [Live Activit
 | PUSH-03 | Responder no aviso | Digitar o próximo prompt na própria notificação | ✅ | 3 |
 | PUSH-04 | Aviso fixo ao vivo | Turno em andamento na tela de bloqueio; atualiza e some no fim | ✅ | 4 |
 | PUSH-05 | Silenciar agente ou PC | Pedidos de permissão continuam avisando | ✅ | 4 |
-| PUSH-06 | Comportamento com o app aberto | Alerta, discreto ou desligado | ⬜ | 4 |
+| PUSH-06 | Comportamento com o app aberto | Alerta, discreto ou desligado | ✅ | 4 |
 | PUSH-07 | Quieto enquanto uso o PC | Silencia avisos com a sessão do PC desbloqueada | ✅ só no GNOME, e só para fim de turno | 4 |
-| PUSH-08 | Destino do toque | Abrir detalhes, sessão ou decidir pelo tipo | 🟡 sempre abre a sessão | 4 |
+| PUSH-08 | Destino do toque | Abrir detalhes, sessão ou decidir pelo tipo | ✅ conversa ou item da lista | 4 |
 | PUSH-09 | Avisos de scripts | `notify "mensagem"`, com título, origem, erro e modo silencioso | ✅ `tama-hub notify` | 4 |
 | PUSH-10 | Perguntar de scripts | `ask` bloqueia até você responder | ✅ `tama-hub ask` | 4 |
 | PUSH-11 | Progresso de tarefa longa | `job start/update/end` numa linha ao vivo | ✅ `tama-hub job` | 4 |
-| PUSH-12 | Webhook com token | POST de CI ou cron vira aviso, com imagem e link | 🟡 com token e link no texto; faltam imagem e link próprio | 5 |
-| PUSH-13 | Vários aparelhos | O aviso chega a todos, com liga e desliga em cada um | 🟡 chega a todos; falta desligar por aparelho no app | 5 |
+| PUSH-12 | Webhook com token | POST de CI ou cron vira aviso, com imagem e link | ✅ `POST /api/alerts` | 5 |
+| PUSH-13 | Vários aparelhos | O aviso chega a todos, com liga e desliga em cada um | ✅ | 5 |
 
 ## 8. Código: diff, arquivos e git
 

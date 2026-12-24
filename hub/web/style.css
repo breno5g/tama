@@ -199,3 +199,5 @@ pre code { background: none; padding: 0; }
 #shell .row { align-items: center; }
 #shell-status { flex: 1; margin: 0; }
 #shell-output { flex: 1; min-height: 0; overflow: auto; }
+.marked { outline: 3px solid var(--alert); outline-offset: 2px; }
+#app-notices label { display: block; margin: .5rem 0; }

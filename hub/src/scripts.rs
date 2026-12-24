@@ -12,7 +12,7 @@ const JOB_TTL_SECS: u64 = 12 * 60 * 60;
 const JOB_NOTICE_SECS: u64 = 10;
 const TEXT_CHARS: usize = 2_000;
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Debug, Default, Deserialize, Serialize)]
 pub struct NewAlert {
     pub text: String,
     pub title: Option<String>,
@@ -23,6 +23,10 @@ pub struct NewAlert {
     /// Shown without a sound.
     #[serde(default)]
     pub is_silent: bool,
+    /// A page about it.
+    pub url: Option<String>,
+    /// A file on this computer, or an address from where to copy it.
+    pub image: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -114,9 +118,8 @@ impl Scripts {
         let content = NewAlert {
             text: end.text.map_or(summary.clone(), |text| format!("{summary}\n{text}")),
             title: Some(job.map_or(end.id, |job| job.title)),
-            origin: None,
             is_error: end.is_error,
-            is_silent: false,
+            ..NewAlert::default()
         };
         self.alert(alert_id, content, now);
     }
@@ -192,7 +195,7 @@ mod tests {
     #[test]
     fn forgets_what_is_old_or_dismissed() {
         let mut scripts = Scripts::default();
-        let alert = |text: &str| NewAlert { text: text.into(), title: None, origin: None, is_error: false, is_silent: false };
+        let alert = |text: &str| NewAlert { text: text.into(), ..NewAlert::default() };
         for index in 0..ALERTS as u64 + 2 {
             scripts.alert(format!("a{index}"), alert("x"), index);
         }

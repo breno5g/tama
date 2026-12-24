@@ -40,6 +40,12 @@ struct Device {
     token: String,
     paired_at: u64,
     seen_at: u64,
+    /// Whether it gets notices; unknown until it first asks for them, as browsers never do.
+    #[serde(default)]
+    has_notices: Option<bool>,
+    /// What happened before, while they were off, is not news.
+    #[serde(default)]
+    hears_from: u64,
 }
 
 #[derive(Debug, Serialize)]
@@ -50,6 +56,7 @@ pub struct DeviceView {
     seen_at: Option<u64>,
     is_connected: bool,
     is_you: bool,
+    has_notices: Option<bool>,
 }
 
 struct Access {
@@ -127,7 +134,7 @@ impl Devices {
         }
         let now = epoch_secs();
         let name = name.trim().chars().filter(|c| !c.is_control()).take(NAME_CHARS).collect();
-        let device = Device { id: random_hex(4), name, token: random_hex(32), paired_at: now, seen_at: now };
+        let device = Device { id: random_hex(4), name, token: random_hex(32), paired_at: now, seen_at: now, has_notices: None, hears_from: 0 };
         let token = device.token.clone();
         access.devices.push(device);
         if let Err(e) = self.save(&access) {
@@ -147,6 +154,7 @@ impl Devices {
             seen_at: Some(device.seen_at),
             is_connected: is_connected(&device.id),
             is_you: *caller == Caller::Device(device.id.clone()),
+            has_notices: device.has_notices,
         }).collect();
         devices.sort_by_key(|device| std::cmp::Reverse(device.seen_at));
         let is_you = matches!(caller, Caller::Shared(_));
@@ -159,8 +167,40 @@ impl Devices {
             seen_at: None,
             is_connected: others > 0,
             is_you,
+            has_notices: None,
         });
         devices
+    }
+
+    /// From when on the caller hears; `None` while its notices are off.
+    pub fn hears_from(&self, caller: &Caller) -> Option<u64> {
+        let Caller::Device(id) = caller else { return Some(0) };
+        let access = self.access();
+        let device = access.devices.iter().find(|device| device.id == *id)?;
+        device.has_notices.unwrap_or(true).then_some(device.hears_from)
+    }
+
+    /// The device can show notices, so it makes sense to turn them off.
+    pub fn note_listener(&self, caller: &Caller) -> io::Result<()> {
+        let Caller::Device(id) = caller else { return Ok(()) };
+        let is_new = self.access().devices.iter().any(|device| device.id == *id && device.has_notices.is_none());
+        if is_new { self.set_notices(id, true).map(drop) } else { Ok(()) }
+    }
+
+    pub fn set_notices(&self, id: &str, is_on: bool) -> io::Result<bool> {
+        let mut access = self.access();
+        let Some(index) = access.devices.iter().position(|device| device.id == id) else { return Ok(false) };
+        let before = access.devices[index].clone();
+        let device = &mut access.devices[index];
+        if is_on && device.has_notices == Some(false) {
+            device.hears_from = epoch_secs();
+        }
+        device.has_notices = Some(is_on);
+        if let Err(e) = self.save(&access) {
+            access.devices[index] = before;
+            return Err(e);
+        }
+        Ok(true)
     }
 
     /// Cuts a device off, also from what it has open. The shared token is replaced.
@@ -371,5 +411,25 @@ mod tests {
         assert!(!devices.is_allowed(&shared));
         assert!(devices.identify(&load_or_create_shared(&dir).unwrap()).is_some());
         fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn turns_the_notices_of_one_device_off() {
+        let dir = std::env::temp_dir().join(format!("tama-notices-{}", std::process::id()));
+        let devices = Devices::load(dir.clone()).unwrap();
+        let pair = |name: &str| devices.identify(&devices.register(&Caller::Shared(String::new()), name).unwrap()).unwrap();
+        let (phone, browser) = (pair("phone"), pair("browser"));
+        let Caller::Device(id) = &phone else { panic!("not a device") };
+        devices.note_listener(&phone).unwrap();
+        let of = |devices: &Devices, name: &str| devices.list(&phone).into_iter().find(|device| device.name == name).unwrap().has_notices;
+        assert_eq!((of(&devices, "phone"), of(&devices, "browser")), (Some(true), None));
+
+        assert!(devices.set_notices(id, false).unwrap() && !devices.set_notices("other", false).unwrap());
+        devices.note_listener(&phone).unwrap();
+        let devices = Devices::load(dir.clone()).unwrap();
+        assert_eq!((devices.hears_from(&phone), devices.hears_from(&browser)), (None, Some(0)));
+        devices.set_notices(id, true).unwrap();
+        assert!(devices.hears_from(&phone).is_some_and(|since| since > 0));
+        fs::remove_dir_all(dir).unwrap();
     }
 }

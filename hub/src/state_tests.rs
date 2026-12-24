@@ -171,7 +171,7 @@ fn approves_a_plan_with_the_chosen_mode() {
 #[test]
 fn notices_change_only_when_there_is_something_to_tell() {
     let mut state = State::default();
-    let notices = |state: &State| serde_json::to_value(state.notices()).unwrap();
+    let notices = |state: &State| serde_json::to_value(state.notices(0)).unwrap();
     send(&mut state, "UserPromptSubmit", json!({ "prompt": "fix it" }));
     let quiet = notices(&state);
     assert_eq!(quiet, json!({ "requests": [], "finished": [], "working": [], "alerts": [], "jobs": [] }));
@@ -192,7 +192,7 @@ fn notices_change_only_when_there_is_something_to_tell() {
 
 #[test]
 fn stays_quiet_about_what_the_user_saw_or_muted() {
-    let is_told = |state: &State| !state.notices().finished.is_empty();
+    let is_told = |state: &State| !state.notices(0).finished.is_empty();
     let mut state = State::default();
     state.apply(event("Stop", json!({})), None, true, "unused".into(), 10);
     assert!(!is_told(&state), "the user was at the computer");
@@ -203,7 +203,7 @@ fn stays_quiet_about_what_the_user_saw_or_muted() {
     assert!(state.mute("s1", true));
     assert!(!is_told(&state));
     let _decision = state.apply(event("PermissionRequest", bash("ls")), None, false, "r1".into(), 40);
-    assert_eq!(state.notices().requests.len(), 1, "a muted session still asks");
+    assert_eq!(state.notices(0).requests.len(), 1, "a muted session still asks");
     assert!(!state.mute("other", true));
 }
 
@@ -213,13 +213,13 @@ fn follows_the_turn_of_a_session_in_tmux() {
     let terminal = Terminal::fake();
     let prompt = event("UserPromptSubmit", json!({ "prompt": "fix it" }));
     state.apply(prompt, Some(terminal), false, "unused".into(), 10);
-    assert_eq!(state.notices().working[0].started_at, 10);
+    assert_eq!(state.notices(0).working[0].started_at, 10);
     let _decision = state.apply(event("PermissionRequest", bash("ls")), None, false, "r1".into(), 11);
-    assert!(state.notices().working.is_empty(), "it waits for the user");
+    assert!(state.notices(0).working.is_empty(), "it waits for the user");
     send(&mut state, "PostToolUse", bash("ls"));
-    assert_eq!(state.notices().working[0].started_at, 10);
+    assert_eq!(state.notices(0).working[0].started_at, 10);
     send(&mut state, "Interrupt", json!({}));
-    assert!(state.notices().working.is_empty());
+    assert!(state.notices(0).working.is_empty());
     state.drop_dead_sessions();
     assert!(state.snapshot().sessions.is_empty(), "its process does not exist");
 }
@@ -247,7 +247,7 @@ fn keeps_the_suggestion_until_the_next_prompt() {
     send(&mut state, "Stop", json!({}));
     state.suggest("s1", "run the tests".into());
     assert_eq!(suggestion(&state).as_deref(), Some("run the tests"));
-    assert_eq!(state.notices().finished[0].suggestion, Some("run the tests"));
+    assert_eq!(state.notices(0).finished[0].suggestion, Some("run the tests"));
     send(&mut state, "UserPromptSubmit", json!({ "prompt": "no" }));
     state.suggest("s1", "read too late".into());
     assert_eq!(suggestion(&state), None);
@@ -271,7 +271,7 @@ fn a_script_asks_like_claude_does_even_when_quiet() {
     let mut answer = state.ask(&question, "q1".into(), 1);
     state.scripts.update_job(Default::default(), 1);
     state.drop_dead_sessions();
-    let notices = state.notices();
+    let notices = state.notices(0);
     assert_eq!((notices.requests.len(), notices.requests[0].cwd, notices.jobs.len()), (1, "ci", 0));
 
     let answers = json!({ "Deploy?": "yes" }).as_object().unwrap().clone();
@@ -282,7 +282,8 @@ fn a_script_asks_like_claude_does_even_when_quiet() {
     state.scripts.alert("a1".into(), alert("while quiet"), 5);
     state.set_quiet(false, 6);
     state.scripts.alert("a2".into(), alert("later"), 7);
-    assert_eq!((state.notices().jobs.len(), state.notices().alerts.len(), state.snapshot().alerts.len()), (1, 1, 2));
+    assert_eq!((state.notices(0).jobs.len(), state.notices(0).alerts.len(), state.snapshot().alerts.len()), (1, 1, 2));
+    assert!(state.notices(8).alerts.is_empty(), "this device had them off until 8");
 }
 
 #[test]
@@ -290,7 +291,7 @@ fn an_archived_session_comes_back_with_something_new() {
     let mut state = State::default();
     send(&mut state, "Stop", json!({}));
     assert!(state.archive("s1", true));
-    assert!(state.snapshot().sessions[0].is_archived && state.notices().finished.is_empty());
+    assert!(state.snapshot().sessions[0].is_archived && state.notices(0).finished.is_empty());
     send(&mut state, "UserPromptSubmit", json!({ "prompt": "again" }));
     assert!(!state.snapshot().sessions[0].is_archived);
     assert!(!state.archive("other", true));

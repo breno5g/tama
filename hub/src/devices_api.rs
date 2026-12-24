@@ -19,6 +19,7 @@ pub fn routes() -> Router<Arc<Hub>> {
     Router::new()
         .route(DEVICES, get(list).post(register))
         .route("/api/devices/{id}/revoke", post(revoke))
+        .route("/api/devices/{id}/notices", post(set_notices))
         .route("/api/pairings", post(new_code))
 }
 
@@ -46,6 +47,18 @@ async fn register(
 
 async fn revoke(State(hub): State<Arc<Hub>>, Path(id): Path<String>) -> Result<StatusCode, Response> {
     let is_known = hub.devices.revoke(&id).map_err(|e| failed(&e))?;
+    Ok(if is_known { StatusCode::NO_CONTENT } else { StatusCode::NOT_FOUND })
+}
+
+#[derive(Deserialize)]
+struct Switch {
+    is_on: bool,
+}
+
+async fn set_notices(State(hub): State<Arc<Hub>>, Path(id): Path<String>, Json(switch): Json<Switch>) -> Result<StatusCode, Response> {
+    let is_known = hub.devices.set_notices(&id, switch.is_on).map_err(|e| failed(&e))?;
+    // Its open connection looks again.
+    hub.update(|_| ());
     Ok(if is_known { StatusCode::NO_CONTENT } else { StatusCode::NOT_FOUND })
 }
 

@@ -1,5 +1,7 @@
 //! What scripts call: alerts, questions and jobs. And the switch that silences this computer.
 
+use std::io;
+use std::path::Path as FilePath;
 use std::sync::Arc;
 
 use axum::extract::{Path, State};
@@ -9,9 +11,12 @@ use axum::routing::post;
 use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use tokio::process::Command;
 
+use crate::files::{self, Content};
 use crate::http::{Hub, OpenRequest, epoch_secs};
 use crate::random_hex;
+use crate::review_api::{self, Failure};
 use crate::scripts::{JobEnd, JobUpdate, NewAlert};
 
 pub const ALERTS: &str = "/api/alerts";
@@ -30,9 +35,36 @@ pub fn routes() -> Router<Arc<Hub>> {
         .route("/api/quiet", post(quiet))
 }
 
-async fn alert(State(hub): State<Arc<Hub>>, Json(alert): Json<NewAlert>) -> StatusCode {
+fn is_web(address: &str) -> bool {
+    address.starts_with("https://") || address.starts_with("http://")
+}
+
+async fn alert(State(hub): State<Arc<Hub>>, Json(mut alert): Json<NewAlert>) -> Result<StatusCode, Failure> {
+    if alert.url.as_deref().is_some_and(|url| !is_web(url)) {
+        return Err(io::Error::other("bad_link").into());
+    }
+    alert.image = match alert.image {
+        // Something out there failed: the alert matters more than its picture.
+        Some(address) if is_web(&address) => copy_image(&address).await.inspect_err(|e| eprintln!("alert image: {e}")).ok(),
+        Some(path) if is_image(&path).await => Some(path),
+        Some(_) => return Err(io::Error::other("no_image").into()),
+        None => None,
+    };
     hub.update(|state| state.scripts.alert(random_hex(8), alert, epoch_secs()));
-    StatusCode::NO_CONTENT
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// The path is read later from anywhere, so it must be a full one.
+async fn is_image(path: &str) -> bool {
+    path.starts_with('/') && matches!(files::read(FilePath::new("/"), path).await, Ok(Content::Image { .. }))
+}
+
+async fn copy_image(address: &str) -> io::Result<String> {
+    let path = review_api::new_upload("aviso").await?.display().to_string();
+    let limits = ["--max-time", "10", "--max-filesize", "20000000", "--proto", "=http,https", "--max-redirs", "5"];
+    let status = Command::new("curl").args(["--silent", "--fail", "--location"]).args(limits)
+        .args(["--output", &path, "--url", address]).status().await?;
+    if status.success() && is_image(&path).await { Ok(path) } else { Err(io::Error::other("not copied")) }
 }
 
 async fn dismiss_all(State(hub): State<Arc<Hub>>) -> StatusCode {

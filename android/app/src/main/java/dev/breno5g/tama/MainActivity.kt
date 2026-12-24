@@ -92,6 +92,9 @@ class MainActivity : Activity() {
     }
 
     override fun onStop() {
+        isOnScreen = false
+        // Shows the requests kept quiet while the app was open.
+        if (Choices(this).inApp == Choices.InApp.OFF) HubService.start(this)
         AppLock.left()
         voice.stopListening()
         super.onStop()
@@ -110,6 +113,7 @@ class MainActivity : Activity() {
         hideFromRecents()
         if (!isLocked) {
             AppLock.entered()
+            isOnScreen = true
             return showPending()
         }
         if (isAsking) return
@@ -188,7 +192,7 @@ class MainActivity : Activity() {
 
     private fun start(pairing: Pairing, intent: Intent) {
         HubService.start(this)
-        open(pairing, intent.getStringExtra(SESSION))
+        open(pairing, placeOf(Choices(this).tap, intent.getStringExtra(SESSION), intent.getStringExtra(ITEM)))
         askPermissions()
     }
 
@@ -252,15 +256,14 @@ class MainActivity : Activity() {
         frame.addView(text)
     }
 
-    private fun open(pairing: Pairing, sessionId: String?) {
+    private fun open(pairing: Pairing, place: String?) {
         val isOpen = page != null
         val page = page ?: createPage(pairing).also {
             page = it
             frame.removeAllViews()
             frame.addView(it)
         }
-        val destination = sessionId?.let { "/s/$it" }.orEmpty()
-        if (!isOpen || sessionId != null) page.loadUrl(pairing.url("/#${pairing.token}$destination"))
+        if (!isOpen || place != null) page.loadUrl(pairing.url("/#${pairing.token}${place.orEmpty()}"))
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -269,7 +272,7 @@ class MainActivity : Activity() {
         settings.domStorageEnabled = true
         settings.allowFileAccess = false
         settings.allowContentAccess = false
-        settings.userAgentString += " tama-app/6"
+        settings.userAgentString += " tama-app/7"
         setDownloadListener { url, _, disposition, type, _ -> download(url, disposition, type) }
         webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(view: WebView, answer: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
@@ -294,7 +297,11 @@ class MainActivity : Activity() {
                     LOCK_LINK -> toggleLock()
                     PASTE_LINK -> paste(view)
                     PASTE_IMAGE_LINK -> pasteImage(view)
-                    else -> if (request.url.scheme == VOICE_SCHEME) useVoice(request.url) else openOutside(request.url)
+                    else -> when {
+                        request.url.scheme != APP_SCHEME -> openOutside(request.url)
+                        request.url.host == "choices" -> choose(view, request.url)
+                        else -> useVoice(request.url)
+                    }
                 }
                 return true
             }
@@ -368,6 +375,15 @@ class MainActivity : Activity() {
         }.start()
     }
 
+    /** Saves what the page sent, if anything, and tells it what is chosen. */
+    private fun choose(view: WebView, request: Uri) {
+        val choices = Choices(this)
+        choiceOf<Choices.InApp>(request.getQueryParameter("in_app"))?.let { choices.inApp = it }
+        choiceOf<Choices.Tap>(request.getQueryParameter("tap"))?.let { choices.tap = it }
+        val chosen = JSONObject().put("in_app", choices.inApp.name.lowercase()).put("tap", choices.tap.name.lowercase())
+        view.evaluateJavascript("choicesFromApp($chosen)", null)
+    }
+
     private fun useVoice(request: Uri) {
         when (request.host) {
             "dictate" -> dictate(request, isAsked = false)
@@ -416,13 +432,18 @@ class MainActivity : Activity() {
 
     companion object {
         const val SESSION = "session"
+        const val ITEM = "item"
+
+        /** Unlocked, too: behind the lock nothing can be read. */
+        @Volatile var isOnScreen = false
+            private set
         private const val CHOOSE_FILES = 1
         private const val TAKE_PHOTO = 2
         private const val USE_MICROPHONE = 3
         private const val LOCK_LINK = "tama-app:lock"
         private const val PASTE_LINK = "tama-app:paste"
         private const val PASTE_IMAGE_LINK = "tama-app:paste-image"
-        private const val VOICE_SCHEME = "tama-app"
+        private const val APP_SCHEME = "tama-app"
         private const val COPIED_IMAGE_BYTES = 20 * 1024 * 1024
     }
 }

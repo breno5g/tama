@@ -1,4 +1,5 @@
 import { byId, element, send } from './hub.js'
+import { openFile } from './viewer.js'
 
 const box = byId('scripts')
 const quiet = byId('quiet')
@@ -20,13 +21,18 @@ function jobItem({ title, text, percent, started_at: startedAt }) {
   return element('li', {}, element('strong', {}, title), progress, element('small', {}, known.filter(Boolean).join(' · ')))
 }
 
-function alertItem({ id, text, title, origin, is_error: isError, at }) {
+function alertItem({ id, text, title, origin, is_error: isError, at, url, image }) {
   const heading = [isError && 'Erro', title ?? origin ?? 'Aviso'].filter(Boolean).join(': ')
   const about = [title && origin, hour(at)].filter(Boolean).join(' · ')
   const dismiss = element('button', { type: 'button', onclick: () => tell(`/api/alerts/${id}/dismiss`) }, 'Dispensar')
   dismiss.setAttribute('aria-label', `Dispensar: ${heading}`)
-  return element('li', { className: isError ? 'failed' : '' },
-    element('strong', {}, heading), element('p', {}, text), element('small', {}, about), dismiss)
+  const item = element('li', { className: isError ? 'failed' : '' },
+    element('strong', {}, heading), element('p', {}, text),
+    ...(url ? [element('p', {}, element('a', { href: url, target: '_blank', rel: 'noreferrer' }, url))] : []),
+    element('small', {}, about),
+    ...(image ? [element('button', { type: 'button', onclick: () => openFile('/', image, true) }, 'Ver imagem')] : []), dismiss)
+  item.dataset.id = id
+  return item
 }
 
 export function showScripts(state) {

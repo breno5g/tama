@@ -325,7 +325,9 @@ impl State {
         }
     }
 
-    pub fn notices(&self) -> Notices<'_> {
+    /// For a device that hears since `since`.
+    pub fn notices(&self, since: u64) -> Notices<'_> {
+        let since = since.max(self.heard_from);
         if self.is_quiet {
             return Notices { requests: self.request_views(), ..Notices::default() };
         }
@@ -337,7 +339,7 @@ impl State {
                 status: session.status,
                 last_message: session.last_message.as_deref(),
                 has_terminal: session.terminal.is_some(),
-                finished_at: session.finished_at.filter(|at| *at >= self.heard_from)?,
+                finished_at: session.finished_at.filter(|at| *at >= since)?,
                 suggestion: session.suggestion.as_deref(),
             })
         });
@@ -357,7 +359,7 @@ impl State {
             requests: self.request_views(),
             finished: finished.collect(),
             working: working.collect(),
-            alerts: self.scripts.alerts_since(self.heard_from),
+            alerts: self.scripts.alerts_since(since),
             jobs: self.scripts.noticed_jobs(),
         }
     }

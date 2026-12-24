@@ -72,7 +72,8 @@ const USAGE: &str = "usage: tama-hub                     run the hub
        tama-hub doctor              check what works, and how to fix the rest
 
 for scripts, on every paired device:
-       tama-hub notify <text> [--title <title>] [--from <name>] [--error] [--silent]
+       tama-hub notify <text> [--title <title>] [--from <name>] [--link <url>] [--image <file or url>]
+                       [--error] [--silent]
        tama-hub ask <question> [--options a,b] [--from <name>] [--timeout 10m]
                                     wait for the answer and print it; fail without one
        tama-hub job start <id> [title]

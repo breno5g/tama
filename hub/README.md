@@ -149,7 +149,7 @@ Só funciona o que é HTTP simples: um servidor local em HTTPS não abre.
 Qualquer script deste PC fala com os seus aparelhos:
 
 ```bash
-tama-hub notify "backup pronto"                      # --title, --from, --error, --silent
+tama-hub notify "backup pronto"                      # --title, --from, --link, --image, --error, --silent
 tama-hub ask "subir pra produção?" --options sim,nao # espera e imprime a resposta
 tama-hub job start build "Compilando"                # tarefa longa: uma linha ao vivo
 tama-hub job update build "linkando" --percent 40
@@ -163,6 +163,18 @@ interrompido, a pergunta some do celular. Texto que começa com `--` vai depois 
 ```bash
 [ "$(tama-hub ask 'rodar a suíte lenta?' --options sim,nao)" = sim ] && cargo test
 ```
+
+CI e cron de outra máquina da sua tailnet avisam por HTTP. `image` é um arquivo deste
+PC ou um endereço, que o hub copia na hora; se a cópia falhar, o aviso vai sem ela:
+
+```bash
+curl http://ENDERECO-DO-PC:8263/api/alerts -H "Authorization: Bearer $TAMA_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"text": "Cobertura subiu", "url": "https://ci.example/1", "image": "https://ci.example/1.png"}'
+```
+
+O token (`tama-hub token`) também aprova comandos e digita neste PC: só o guarde em
+máquinas suas.
 
 **Silenciar este PC**, na página, corta todas as notificações menos os pedidos e
 as perguntas, até você voltar a avisar. Vale para todos os aparelhos e continua
@@ -264,7 +276,7 @@ Rotas dos scripts:
 
 | Rota | Faz |
 |---|---|
-| `POST /api/alerts` `{"text": "…"}` | avisa; aceita `title`, `origin`, `is_error` e `is_silent` |
+| `POST /api/alerts` `{"text": "…"}` | avisa; aceita `title`, `origin`, `url`, `image`, `is_error` e `is_silent`. `422` com `bad_link` ou `no_image` |
 | `POST /api/alerts/{id}/dismiss` e `/api/alerts/dismiss` | dispensa um aviso; dispensa todos |
 | `POST /api/asks` `{"text": "…", "options": []}` | responde `{"answer": "…"}` só quando você responder; `null` se negou |
 | `POST /api/jobs` `{"id": "build", "percent": 40}` | começa ou atualiza uma tarefa; aceita `title`, `text` e `is_start` |
@@ -288,6 +300,7 @@ Rotas do seu tmux (o servidor padrão):
 | `GET /api/devices` | aparelhos com acesso |
 | `POST /api/devices` `{"name": "…"}` | troca um código, ou o acesso compartilhado, por um token próprio |
 | `POST /api/devices/{id}/revoke` | tira o acesso; `shared` troca o compartilhado |
+| `POST /api/devices/{id}/notices` `{"is_on": false}` | desliga ou liga os avisos de um aparelho |
 | `POST /api/pairings` | novo código de pareamento |
 | `GET /api/projects` | pastas onde você já usou o Claude |
 | `GET /api/git/changes?dir=<pasta>` | branch e arquivos alterados do repositório que contém a pasta |

@@ -27,6 +27,7 @@ let state = { sessions: [], requests: [] }
 /** 'chat', 'terminal' or 'code'. */
 let view = 'chat'
 let isStopping = false
+let isItemShown = false
 
 const openPaneId = () => location.hash.match(/^#\/p\/(\d+)$/)?.[1]
 const openSession = () => location.hash.match(/^#\/s\/([\w-]+)(?:\/a\/[\w-]+)?$/)?.[1]
@@ -59,10 +60,12 @@ function sessionLink(session) {
   const canChange = session.is_archived || !(isBusy(session) || isOld(session))
   const button = element('button', { type: 'button', onclick: () => archive(session, !session.is_archived) }, session.is_archived ? 'Desarquivar' : 'Arquivar')
   button.setAttribute('aria-label', `${button.textContent} ${name}`)
-  return element('li', {}, element('a', { href: `#/s/${session.id}` },
+  const item = element('li', {}, element('a', { href: `#/s/${session.id}` },
     element('strong', {}, name),
     element('p', {}, (session.last_message ?? session.last_prompt ?? '').slice(0, 200)),
     element('small', {}, about(session))), ...(canChange ? [button] : []))
+  item.dataset.id = session.id
+  return item
 }
 
 const byStatus = sessions => GROUPS.map(([status, title]) => [title, sessions.filter(session => session.status === status)])
@@ -108,6 +111,22 @@ function whyHeld(session) {
   return ''
 }
 
+/** Marks in the list what a notification was about, and goes there once. */
+function showItem() {
+  const id = location.hash.match(/^#\/n\/([\w-]+)$/)?.[1]
+  for (const marked of document.querySelectorAll('.marked')) marked.classList.remove('marked')
+  const item = id && document.querySelector(`:is(#requests, #home) [data-id="${id}"]`)
+  if (!item) return
+  item.classList.add('marked')
+  if (isItemShown) return
+  isItemShown = true
+  const closed = item.closest('details')
+  if (closed) closed.open = true
+  item.tabIndex = -1
+  item.focus({ preventScroll: true })
+  item.scrollIntoView({ block: 'center' })
+}
+
 function render() {
   const paneId = openPaneId()
   const pane = paneId && paneById(Number(paneId))
@@ -123,6 +142,7 @@ function render() {
   byId('close-pane').hidden = !(paneId ? pane : paneOf(openSession()))
   if (paneId) renderPane(paneId, pane)
   else renderSession(openSession())
+  showItem()
 }
 
 function renderPane(id, pane) {
@@ -210,6 +230,7 @@ byId('stop').onclick = async () => {
   showFailure(failure)
 }
 addEventListener('hashchange', () => {
+  isItemShown = false
   // A QR code read again, or a notification tapped, while the page is open.
   if (takeToken() && !isApp) location.reload()
   else render()

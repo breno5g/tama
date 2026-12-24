@@ -7,10 +7,15 @@ import android.app.PendingIntent
 import android.app.RemoteInput
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Bundle
+import android.util.Log
 import org.json.JSONObject
+import java.io.IOException
+import java.util.concurrent.Executors
 
 /** Turns notices into notifications, and only alerts once for each. */
 class Notifier(private val context: Context) {
@@ -21,20 +26,38 @@ class Notifier(private val context: Context) {
     private val shownWorking = mutableMapOf<String, Working>()
     private val shownJobs = mutableMapOf<String, Job>()
     private val answeredTags = mutableSetOf<String>()
+    private val choices = Choices(context)
+    private val pictures = Executors.newSingleThreadExecutor()
+    private var latest: Notices? = null
+
+    private fun isInApp(choice: Choices.InApp) = MainActivity.isOnScreen && choices.inApp == choice
+
+    /** After leaving the app: a request that was not shown there still waits for an answer. */
+    @Synchronized
+    fun refresh() {
+        latest?.let(::show)
+    }
+
+    fun close() {
+        pictures.shutdown()
+    }
 
     fun connection(text: Int): Notification = Notification.Builder(context, CONNECTION)
         .setSmallIcon(R.drawable.ic_notification)
         .setContentTitle(context.getString(text))
-        .setContentIntent(open(null))
+        .setContentIntent(open(null, null))
         .setOngoing(true)
         .build()
 
     @Synchronized
     fun show(notices: Notices) {
+        latest = notices
+        val isOff = isInApp(Choices.InApp.OFF)
         val requests = notices.requests.associateBy { it.id }
         (activeTags(REQUEST_ID) - requests.keys).forEach { remove(it, REQUEST_ID) }
-        requests.filterKeys { it !in shownRequests }.values.forEach { post(it) }
-        shownRequests.replaceWith(requests)
+        val shown = if (isOff) requests.filterKeys { it in shownRequests } else requests
+        shown.filterKeys { it !in shownRequests }.values.forEach { post(it) }
+        shownRequests.replaceWith(shown)
 
         val working = notices.working.associateBy { it.sessionId }
         (activeTags(WORKING_ID) - working.keys).forEach { remove(it, WORKING_ID) }
@@ -47,7 +70,7 @@ class Notifier(private val context: Context) {
         val visible = activeTags(FINISHED_ID) - answeredTags
         finished.filter { (tag, turn) -> tag in visible && shownFinished[tag] != turn }.values.forEach { post(it) }
         shownFinished.replaceWith(finished)
-        unseen(SEEN_FINISHED, finished).forEach { post(it) }
+        unseen(SEEN_FINISHED, finished).forEach { if (!isOff) post(it) }
 
         val jobs = notices.jobs.associateBy { it.id }
         (activeTags(JOB_ID) - jobs.keys).forEach { remove(it, JOB_ID) }
@@ -56,7 +79,7 @@ class Notifier(private val context: Context) {
 
         val alerts = notices.alerts.associateBy { it.id }
         (activeTags(ALERT_ID) - alerts.keys).forEach { remove(it, ALERT_ID) }
-        unseen(SEEN_ALERTS, alerts).forEach { post(it) }
+        unseen(SEEN_ALERTS, alerts).forEach { if (!isOff) post(it) }
     }
 
     /** Remembered across restarts, or every reconnection would alert again. */
@@ -116,14 +139,14 @@ class Notifier(private val context: Context) {
             Ask.OpenToRead -> context.getString(R.string.wants_permission, request.project, request.tool) to
                 context.getString(R.string.open_to_read)
         }
-        val builder = builder(REQUESTS, title, text, R.string.hidden_request, request.sessionId.ifEmpty { null }, status)
+        val builder = builder(REQUESTS, title, text, R.string.hidden_request, open(request.sessionId.ifEmpty { null }, request.id), status)
         if (withActions) actions(request).forEach(builder::addAction)
         manager.notify(request.id, REQUEST_ID, builder.build())
     }
 
     private fun post(finished: Finished, status: String? = null, withActions: Boolean = true) {
         val title = context.getString(if (finished.hasFailed) R.string.failed else R.string.finished, finished.project)
-        val builder = builder(FINISHED, title, finished.message, R.string.hidden_finished, finished.sessionId, status)
+        val builder = builder(FINISHED, title, finished.message, R.string.hidden_finished, open(finished.sessionId, finished.sessionId), status)
         if (withActions && finished.canReply) {
             val target = Target(finished.tag, FINISHED_ID, "/api/sessions/${finished.sessionId}/message")
             builder.addAction(reply(target, listOfNotNull(finished.suggestion), editsChoice = true))
@@ -135,7 +158,7 @@ class Notifier(private val context: Context) {
     private fun post(working: Working, status: String? = null, withActions: Boolean = true) {
         val title = context.getString(R.string.working, working.project)
         val builder = ongoing(
-            builder(WORKING, title, working.prompt, R.string.hidden_working, working.sessionId, status),
+            builder(WORKING, title, working.prompt, R.string.hidden_working, open(working.sessionId, working.sessionId), status),
             working.startedAt,
         )
         if (withActions) {
@@ -146,17 +169,51 @@ class Notifier(private val context: Context) {
         manager.notify(working.sessionId, WORKING_ID, builder.build())
     }
 
-    private fun post(alert: Alert) {
+    private fun post(alert: Alert, picture: Bitmap? = null) {
         val name = alert.title ?: alert.origin ?: context.getString(R.string.app_name)
         val title = if (alert.isError) context.getString(R.string.alert_error, name) else name
         val channel = if (alert.isSilent) SILENT else ALERTS
         val origin = alert.origin.takeIf { alert.title != null }
-        manager.notify(alert.id, ALERT_ID, builder(channel, title, alert.text, R.string.hidden_alert, null, origin).build())
+        val builder = builder(channel, title, alert.text, R.string.hidden_alert, open(null, alert.id), origin)
+        alert.url?.let { builder.addAction(Notification.Action.Builder(null as Icon?, context.getString(R.string.open_link), browse(it)).build()) }
+        if (picture != null) {
+            builder.setLargeIcon(picture).setStyle(
+                Notification.BigPictureStyle().bigPicture(picture).bigLargeIcon(null as Icon?).setSummaryText(alert.text),
+            )
+        }
+        manager.notify(alert.id, ALERT_ID, builder.build())
+        // The words do not wait for the picture.
+        if (alert.image != null && picture == null) pictures.execute { illustrate(alert, alert.image) }
     }
+
+    private fun illustrate(alert: Alert, image: String) {
+        val picture = try {
+            Pairing.load(context)?.let { decode(HubClient(it).image(image)) } ?: return
+        } catch (e: IOException) {
+            Log.w("tama", "image of an alert: $e")
+            return
+        }
+        synchronized(this) {
+            // Not if the user dismissed it meanwhile.
+            if (alert.id in activeTags(ALERT_ID)) post(alert, picture)
+        }
+    }
+
+    /** Android refuses notifications with large images. */
+    private fun decode(bytes: ByteArray): Bitmap? {
+        val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, size)
+        val options = BitmapFactory.Options().apply { inSampleSize = maxOf(1, maxOf(size.outWidth, size.outHeight) / PICTURE_PX) }
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+    }
+
+    private fun browse(url: String) = PendingIntent.getActivity(
+        context, 0, Intent(Intent.ACTION_VIEW, Uri.parse(url)), PendingIntent.FLAG_IMMUTABLE,
+    )
 
     private fun post(job: Job) {
         val status = job.percent?.let { "$it%" }
-        val builder = builder(WORKING, job.title, job.text, R.string.hidden_job, null, status)
+        val builder = builder(WORKING, job.title, job.text, R.string.hidden_job, open(null, null), status)
             .setProgress(100, job.percent ?: 0, job.percent == null)
         manager.notify(job.id, JOB_ID, ongoing(builder, job.startedAt).build())
     }
@@ -173,14 +230,17 @@ class Notifier(private val context: Context) {
     private fun mute(tag: String, id: Int, sessionId: String) =
         button(Target(tag, id, "/api/sessions/$sessionId/mute"), R.string.mute, JSONObject().put("is_muted", true))
 
-    private fun builder(channel: String, title: String, text: String, hidden: Int, sessionId: String?, status: String?): Notification.Builder {
+    private fun builder(channel: String, title: String, text: String, hidden: Int, tapped: PendingIntent, status: String?): Notification.Builder {
         val base = { Notification.Builder(context, channel).setSmallIcon(R.drawable.ic_notification) }
-        return base()
+        val builder = base()
+        // In a group whose summary would make the sound, and there is no summary: no sound and no pop-up.
+        if (isInApp(Choices.InApp.QUIET)) builder.setGroup("quiet").setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)
+        return builder
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(Notification.BigTextStyle().bigText(text))
             .setSubText(status)
-            .setContentIntent(open(sessionId))
+            .setContentIntent(tapped)
             .setOnlyAlertOnce(true)
             .setAutoCancel(channel != REQUESTS && channel != WORKING)
             .setCategory(if (channel == REQUESTS) Notification.CATEGORY_CALL else Notification.CATEGORY_STATUS)
@@ -234,10 +294,11 @@ class Notifier(private val context: Context) {
         .putExtra(HubService.TAG, target.tag)
         .putExtra(HubService.ID, target.id)
 
-    private fun open(sessionId: String?): PendingIntent {
+    private fun open(sessionId: String?, itemId: String?): PendingIntent {
         val intent = Intent(context, MainActivity::class.java)
-            .setData(sessionId?.let { Uri.fromParts("session", it, null) })
+            .setData(itemId?.let { Uri.fromParts("item", it, null) })
             .putExtra(MainActivity.SESSION, sessionId)
+            .putExtra(MainActivity.ITEM, itemId)
         return PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 
@@ -259,6 +320,7 @@ class Notifier(private val context: Context) {
         private const val SEEN_FINISHED = "finished"
         private const val SEEN_ALERTS = "alerts"
         private const val ANSWERED_LINGER_MS = 1_500L
+        private const val PICTURE_PX = 1_024
 
         fun createChannels(context: Context) {
             context.getSystemService(NotificationManager::class.java).createNotificationChannels(

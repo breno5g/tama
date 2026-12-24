@@ -46,6 +46,7 @@
     <string name="deny">Negar</string>
     <string name="stop">Parar</string>
     <string name="mute">Silenciar sessão</string>
+    <string name="open_link">Abrir link</string>
     <string name="reply">Responder</string>
     <string name="answered">Respondido</string>
     <string name="sending">Enviando…</string>

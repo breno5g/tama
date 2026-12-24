@@ -4,6 +4,7 @@ import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 
 class Unauthorized : IOException("the hub refused the token")
 
@@ -46,6 +47,18 @@ class HubClient(private val pairing: Pairing) {
         connection.doOutput = true
         connection.setRequestProperty("Content-Type", "application/json")
         connection.outputStream.use { it.write(body.toString().toByteArray()) }
+    }
+
+    /** An image of the computer. */
+    fun image(path: String): ByteArray {
+        val connection = connect("/api/files?dir=/&path=${URLEncoder.encode(path, "UTF-8")}")
+        try {
+            connection.readTimeout = answerTimeoutMs
+            if (connection.responseCode != HttpURLConnection.HTTP_OK) throw IOException("HTTP ${connection.responseCode}")
+            return connection.inputStream.use { it.readBytes() }
+        } finally {
+            connection.disconnect()
+        }
     }
 
     /** Returns null when it worked, or the hub's reason. */
