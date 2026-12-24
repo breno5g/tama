@@ -4,6 +4,7 @@ import { openCode } from './code.js'
 import './devices.js'
 import { closePane, followPanes, paneById, paneOf, showPanes } from './panes.js'
 import { followSessions } from './preview.js'
+import { followPrompts } from './usage.js'
 import { showRequests } from './requests.js'
 import { matches, onSearch } from './search.js'
 import { showScripts } from './scripts.js'
@@ -219,6 +220,7 @@ function update(latest) {
   setConnection('')
   state = latest
   followSessions(latest.sessions)
+  followPrompts(latest.sessions)
   render()
 }
 

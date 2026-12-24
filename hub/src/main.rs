@@ -10,6 +10,7 @@ mod files;
 mod folders;
 mod folders_api;
 mod git;
+mod health;
 mod http;
 mod live;
 mod page;
@@ -28,8 +29,11 @@ mod servers;
 mod service;
 mod setup;
 mod state;
+mod statusline;
 mod tmux;
 mod transcript;
+mod usage;
+mod usage_api;
 mod views;
 
 use std::fs;
@@ -60,6 +64,7 @@ const USAGE: &str = "usage: tama-hub                     run the hub
        tama-hub devices             list the paired devices
        tama-hub revoke <id>|all     cut one off, or all of them
        tama-hub preview [<ports>]   which local servers phones may open: all, none, or 3000-3999,5173
+       tama-hub limits on|off       learn the plan limits from the status line of Claude Code
        tama-hub doctor              check what works, and how to fix the rest
 
 for scripts, on every paired device:
@@ -166,6 +171,8 @@ async fn run_command() -> io::Result<()> {
         ["job", step @ ("start" | "update" | "end"), id, ..] => cli::job(cli::Hub { port }, step, id, &args[3..]).await,
         ["preview"] => cli::preview_ports(cli::Hub { port }, None).await,
         ["preview", ports] => cli::preview_ports(cli::Hub { port }, Some(ports)).await,
+        ["limits", state @ ("on" | "off")] => setup::follow_limits(port, state == "on"),
+        ["statusline", ref original @ ..] => std::process::exit(statusline::run(port, original.first().copied()).await?),
         ["doctor"] => doctor::run(cli::Hub { port }).await,
         ["token"] => devices::load_or_create_shared(&data_dir()?).map(|token| println!("{token}")),
         _ => {

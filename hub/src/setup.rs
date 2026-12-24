@@ -8,6 +8,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde_json::{Map, Value, json};
 
 use crate::state::SESSION_TTL_SECS;
+use crate::statusline;
 
 const EVENTS: [&str; 11] = [
     "UserPromptSubmit",
@@ -100,12 +101,15 @@ fn remove_hooks(settings: &mut Value, port: u16) -> Result<(), &'static str> {
     Ok(())
 }
 
+pub fn claude_dir() -> io::Result<PathBuf> {
+    match std::env::var_os("CLAUDE_CONFIG_DIR") {
+        Some(dir) => Ok(PathBuf::from(dir)),
+        None => Ok(std::env::home_dir().ok_or_else(|| io::Error::other("no home directory"))?.join(".claude")),
+    }
+}
+
 fn settings_path() -> io::Result<PathBuf> {
-    let dir = match std::env::var_os("CLAUDE_CONFIG_DIR") {
-        Some(dir) => PathBuf::from(dir),
-        None => std::env::home_dir().ok_or_else(|| io::Error::other("no home directory"))?.join(".claude"),
-    };
-    let path = dir.join("settings.json");
+    let path = claude_dir()?.join("settings.json");
     // Follow a dotfiles symlink instead of replacing it.
     if path.exists() { path.canonicalize() } else { Ok(path) }
 }
@@ -129,7 +133,18 @@ pub fn is_current(port: u16) -> io::Result<bool> {
 }
 
 pub fn uninstall(port: u16) -> io::Result<()> {
-    edit_settings(|settings| remove_hooks(settings, port))
+    edit_settings(|settings| {
+        statusline::unwrap(settings)?;
+        remove_hooks(settings, port)
+    })
+}
+
+pub fn follow_limits(port: u16, is_on: bool) -> io::Result<()> {
+    let program = std::env::current_exe()?;
+    edit_settings(|settings| match is_on {
+        true => statusline::wrap(settings, program.to_str().ok_or("the path of tama-hub is not text")?, port),
+        false => statusline::unwrap(settings),
+    })
 }
 
 fn edit_settings(edit: impl FnOnce(&mut Value) -> Result<(), &'static str>) -> io::Result<()> {

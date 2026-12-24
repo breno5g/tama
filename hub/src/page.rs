@@ -23,6 +23,8 @@ pub async fn page_file(Path(file): Path<String>) -> Response {
         "branches.js" => ("text/javascript", include_str!("../web/branches.js")),
         "folders.js" => ("text/javascript", include_str!("../web/folders.js")),
         "preview.js" => ("text/javascript", include_str!("../web/preview.js")),
+        "usage.js" => ("text/javascript", include_str!("../web/usage.js")),
+        "usage-numbers.js" => ("text/javascript", include_str!("../web/usage-numbers.js")),
         "scripts.js" => ("text/javascript", include_str!("../web/scripts.js")),
         "code.js" => ("text/javascript", include_str!("../web/code.js")),
         "devices.js" => ("text/javascript", include_str!("../web/devices.js")),

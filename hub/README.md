@@ -82,6 +82,27 @@ A aba Código tem quatro visões da pasta da sessão:
 **Buscar**, **Receber** e **Enviar** são `git fetch`, `git pull --ff-only` e `git push`,
 nunca forçado. Se os dois lados divergiram, o git recusa e nada muda.
 
+## Uso, custo e saúde do PC
+
+**Uso e custo**, na tela inicial, soma o que as sessões do Claude deste PC gastaram,
+por dia, modelo e sessão, em 7 ou 30 dias. Sai das conversas em `~/.claude/projects`,
+então conversas apagadas não contam. O valor é o que custaria pela API, com os preços
+gravados em `src/usage.rs`; um modelo que não está lá aparece só em tokens.
+
+Os **limites do plano** (5 horas e 7 dias) o Claude Code só conta à barra de status.
+Para o hub saber:
+
+```sh
+tama-hub limits on    # desfaz com "off"
+```
+
+Isso muda o `statusLine` do seu `settings.json`, com backup: o hub recebe os limites e
+em seguida roda a sua barra, que continua igual. Eles aparecem depois da próxima
+resposta do Claude, e se perdem se o hub reiniciar.
+
+**Saúde do PC** mostra CPU, memória, disco, rede e os processos mais pesados, e só mede
+enquanto está aberta. Só no Linux.
+
 ## Preview
 
 **Servidores locais do PC**, na tela inicial, lista os servidores web que o seu
@@ -155,7 +176,7 @@ A aba Terminal manda teclas direto, inclusive para diálogos: ali você vê a te
 
 | Endereço | Rotas | Acesso |
 |---|---|---|
-| `127.0.0.1:8263` | `/`, `/hook` e `/api` | só esta máquina; `/hook`, só o seu usuário |
+| `127.0.0.1:8263` | `/`, `/hook`, `/statusline` e `/api` | só esta máquina; `/hook` e `/statusline`, só o seu usuário |
 | `<ip do Tailscale>:8263` | `/`, `/api` e `/download` | aparelhos do seu Tailscale |
 
 Cada preview aberto escuta também em `<ip do Tailscale>:<porta + 20000>`, e só atende
@@ -258,6 +279,9 @@ Rotas do seu tmux (o servidor padrão):
 | `GET /api/folders?path=` | o que há numa pasta |
 | `POST /api/folders/files?path=&name=` | grava o corpo como arquivo novo, de qualquer tamanho |
 | `POST /api/files/rename` `{"path": "…", "name": "…"}` | renomeia, sem sobrescrever |
+| `GET /api/usage?days=7&offset_secs=-10800` | gasto por dia e modelo, e as 15 sessões mais caras; até 30 dias, que viram à meia-noite de quem pede |
+| `GET /api/limits` | `five_hour` e `seven_day`, com `used_percentage` e `resets_at`; `null` se desconhecidos |
+| `GET /api/health` | CPU, memória, disco, rede e processos, medidos na hora |
 | `GET /api/servers` | servidores web do seu usuário, e `ports`, as portas permitidas |
 | `POST /api/servers/stop` `{"port": 5173, "pid": 123}` | encerra o processo, se ainda for ele naquela porta |
 | `POST /api/previews` `{"port": 5173}` | devolve `url`, um link que abre o servidor uma vez, por 2 min; `422` com `no_server` ou `port_not_allowed` |

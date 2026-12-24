@@ -20,7 +20,7 @@ mude só o estado. "Hub" é o `hub/`; "V1" é o app de terminal, que continua co
 | 3. tmux e outros multiplexadores | 4 | 1 | 9 | 14 |
 | 4. Barra lateral | 5 | 1 | 5 | 11 |
 | 5. Chat | 18 | 1 | 5 | 24 |
-| 6. Central de agentes | 10 | 1 | 4 | 15 |
+| 6. Central de agentes | 12 | 2 | 1 | 15 |
 | 7. Notificações | 9 | 3 | 1 | 13 |
 | 8. Código | 7 | 3 | 1 | 11 |
 | 9. Anexos e voz | 0 | 1 | 8 | 9 |
@@ -32,7 +32,7 @@ mude só o estado. "Hub" é o `hub/`; "V1" é o app de terminal, que continua co
 | 15. Segurança | 6 | 0 | 2 | 8 |
 | 16. App e aparência | 0 | 3 | 7 | 10 |
 | 17. Recursos do iPhone | 0 | 0 | 5 | 5 |
-| **Total** | **82** | **16** | **96** | **194** |
+| **Total** | **84** | **17** | **93** | **194** |
 
 ## 1. Conexão e rede
 
@@ -170,9 +170,9 @@ Fonte: [Agents & Usages](https://getmoshi.app/docs/agents-usages)
 | AGENT-09 | Resposta rápida | Mandar mensagem pela lista, sem abrir a sessão | ✅ | 3 |
 | AGENT-10 | Quadro em tela cheia | Uma coluna por estado, tela sempre ligada | ⬜ | 5 |
 | AGENT-11 | Contexto restante | Anel por sessão, com alerta quando está acabando | ✅ em porcentagem | 3 |
-| AGENT-12 | Limites de uso | Janelas de 5h e 7d, por modelo, com ritmo e horário de renovação | ⬜ | 5 |
-| AGENT-13 | Custo estimado | Por dia e modelo, 7 ou 30 dias, em dólar ou tokens | ⬜ | 5 |
-| AGENT-14 | Saúde do PC | CPU, memória, rede, disco e processos ao vivo | ⬜ | 5 |
+| AGENT-12 | Limites de uso | Janelas de 5h e 7d, por modelo, com ritmo e horário de renovação | 🟡 falta a semana por modelo, que o Claude Code não informa | 5 |
+| AGENT-13 | Custo estimado | Por dia e modelo, 7 ou 30 dias, em dólar ou tokens | ✅ | 5 |
+| AGENT-14 | Saúde do PC | CPU, memória, rede, disco e processos ao vivo | ✅ | 5 |
 | AGENT-15 | Fechar agente | Com confirmação | ✅ | 4 |
 
 ¹ Um comando aprovado no terminal só some quando termina de rodar: o Claude Code não avisa antes.

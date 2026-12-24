@@ -231,6 +231,42 @@
   </details>
   <h2>Terminais do tmux</h2>
   <div id="panes"></div>
+  <details id="usage">
+    <summary>Uso e custo</summary>
+    <h3>Limites do plano</h3>
+    <ul id="limits"></ul>
+    <p id="limits-status"></p>
+    <h3>Gasto estimado</h3>
+    <div class="row">
+      <select id="usage-period" aria-label="Período">
+        <option value="7">7 dias</option>
+        <option value="30">30 dias</option>
+      </select>
+      <select id="usage-unit" aria-label="Unidade">
+        <option value="cost">Em dólar</option>
+        <option value="tokens">Em tokens</option>
+      </select>
+      <button id="usage-refresh">Atualizar</button>
+    </div>
+    <p id="usage-status" role="status"></p>
+    <p><strong id="usage-total"></strong></p>
+    <p><small>Quanto custaria pela API. Com assinatura, não é a sua fatura.</small></p>
+    <h4>Por dia</h4>
+    <ul id="usage-days" class="amounts"></ul>
+    <h4>Por modelo</h4>
+    <ul id="usage-models" class="amounts"></ul>
+    <h4>Sessões mais caras</h4>
+    <ul id="usage-sessions" class="amounts"></ul>
+  </details>
+  <details id="health">
+    <summary>Saúde do PC</summary>
+    <p id="health-status" role="status"></p>
+    <ul id="health-now" class="amounts"></ul>
+    <h4>Mais CPU</h4>
+    <ul id="health-busiest" class="amounts"></ul>
+    <h4>Mais memória</h4>
+    <ul id="health-largest" class="amounts"></ul>
+  </details>
   <details id="servers">
     <summary>Servidores locais do PC</summary>
     <ul></ul>

@@ -41,8 +41,10 @@ use crate::review_api;
 use crate::scripts_api;
 use crate::event::Event;
 use crate::state::{self, Status};
+use crate::statusline;
 use crate::pane::TypeError;
 use crate::tmux::Terminal;
+use crate::usage_api::{self, Spending};
 
 // Tool events carry whole file contents.
 const HOOK_BODY_LIMIT_BYTES: usize = 64 * 1024 * 1024;
@@ -58,6 +60,7 @@ pub struct Hub {
     quiet_mark: PathBuf,
     pub tickets: Tickets,
     pub previews: Arc<Previews>,
+    pub spending: Spending,
     /// Two messages typed at once would mix.
     pub typing: tokio::sync::Mutex<()>,
 }
@@ -66,7 +69,7 @@ impl Hub {
     /// `quiet_mark` is a file that exists while this computer is silenced.
     pub fn new(devices: Arc<Devices>, previews: Arc<Previews>, quiet_mark: PathBuf) -> Arc<Self> {
         let state = state::State::new(quiet_mark.exists());
-        Arc::new(Hub { state: Mutex::new(state), quiet_mark, changed: watch::Sender::new(()), devices, previews, tickets: Default::default(), typing: Default::default() })
+        Arc::new(Hub { state: Mutex::new(state), quiet_mark, changed: watch::Sender::new(()), devices, previews, tickets: Default::default(), spending: Default::default(), typing: Default::default() })
     }
 
     pub fn read<T>(&self, look: impl FnOnce(&state::State) -> T) -> T {
@@ -152,6 +155,7 @@ pub fn api_routes(hub: Arc<Hub>) -> Router {
         .merge(review_api::routes())
         .merge(folders_api::routes())
         .merge(preview_api::routes())
+        .merge(usage_api::routes())
         .merge(devices_api::routes())
         .merge(scripts_api::routes())
         .route_layer(middleware::from_fn_with_state(hub.clone(), require_token))
@@ -164,6 +168,7 @@ pub fn api_routes(hub: Arc<Hub>) -> Router {
 pub fn local_routes(hub: Arc<Hub>) -> Router {
     Router::new()
         .route("/hook", post(hook))
+        .route(statusline::ROUTE, post(usage_api::learn_limits))
         .route_layer(middleware::from_fn(require_this_user))
         .layer(DefaultBodyLimit::max(HOOK_BODY_LIMIT_BYTES))
         .with_state(hub.clone())

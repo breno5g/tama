@@ -155,8 +155,8 @@ pre code { background: none; padding: 0; }
 #file-actions > button { display: block; width: 100%; margin-top: .5rem; }
 #file-actions h2 { flex: 1; margin: 0; overflow-wrap: anywhere; }
 #file-actions { box-sizing: border-box; width: min(30rem, calc(100vw - 1.5rem)); }
-#servers { margin-top: 1.5rem; }
-#servers > summary { padding: .75rem 0; font-weight: 600; }
+#servers, #usage, #health { margin-top: 1.5rem; }
+#servers > summary, #usage > summary, #health > summary { padding: .75rem 0; font-weight: 600; }
 #servers li { display: flex; gap: .5rem; align-items: start; }
 #servers li a { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 #other-port { margin-top: .75rem; }
@@ -166,3 +166,8 @@ pre code { background: none; padding: 0; }
 #preview > .row button { flex: 1; min-height: 2.75rem; padding: 0 .4rem; }
 #preview-comment select { flex: 1; min-width: 0; }
 #preview-element { font-size: .85rem; }
+#usage meter, #health meter { display: block; width: 100%; }
+#usage .row > * { flex: 1; min-width: 0; }
+.amounts li { display: grid; grid-template-columns: 1fr auto; gap: 0 .75rem; }
+.amounts li > span { min-width: 0; overflow-wrap: anywhere; }
+.amounts meter { grid-column: 1 / -1; }
