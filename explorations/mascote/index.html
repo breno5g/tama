@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mascote · exploração</title>
+<link rel="stylesheet" href="../../hub/web/graticule.css">
+<link rel="stylesheet" href="fonts.css">
+<style>
+  body { margin: 0; background: var(--color-bg); color: var(--color-text); font: var(--text-body); }
+  main { max-width: 1560px; margin: auto; padding: var(--space-6) var(--space-4) var(--space-12); }
+  h1 { margin: 0; font: var(--text-title); } h2 { margin: var(--space-8) 0 var(--space-3); font: var(--text-heading); } h3 { margin: 0; font: var(--text-heading); }
+  p { margin: var(--space-1) 0; max-width: 70ch; } .muted { color: var(--color-text-muted); font: var(--text-small); }
+  .controls { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); padding: var(--space-3) 0; background: var(--color-bg); border-bottom: 1px solid var(--color-divider); }
+  .controls div { display: flex; gap: 6px; overflow-x: auto; padding: 3px; }
+  .controls button { flex: none; min-height: 44px; padding: 0 14px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: none; color: var(--color-text); font: 600 .8125rem/1 var(--font-text); }
+  .controls button[aria-pressed=true] { border-color: var(--color-accent); background: var(--color-tint-selected); }
+  button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+  .phones { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: var(--space-6); margin-top: var(--space-6); }
+  .phones article { width: 100%; max-width: 360px; }
+  .phones p { min-height: 3.5em; }
+  iframe { box-sizing: border-box; width: 100%; height: 720px; border: 1px solid var(--color-border-hover); border-radius: var(--radius-lg); }
+  .poses { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: var(--space-3); }
+  .poses article, .notes > div { padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); }
+  .poses .pair { display: flex; gap: var(--space-6); margin-bottom: var(--space-3); }
+  .notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: var(--space-3); }
+  ul { margin: var(--space-2) 0 0; padding-left: 20px; } li + li { margin-top: 6px; }
+</style>
+<body><main>
+  <h1>Mascote: reagir, depois crescer</h1>
+  <p class="muted">Exploração temporária. Nada aqui mudou o app.</p>
+  <div class="controls"><div id="moments" role="group" aria-label="Momento"></div><div id="pets" role="group" aria-label="Mascote"></div><div id="themes" role="group" aria-label="Tema"></div></div>
+  <div class="phones">
+    <article><h3>Hoje</h3><p class="muted">Três poses. Falha e fim de turno têm a mesma cara: cochilando. Com algo ao vivo, um pedido não muda nada.</p><iframe src="phone.html?stage=now" title="Hoje"></iframe></article>
+    <article><h3>Etapa 1 · Ela reage</h3><p class="muted">Cinco poses novas, um pouco maior (64 px). Toque nela para fazer carinho.</p><iframe src="phone.html?stage=react" title="Etapa 1"></iframe></article>
+    <article><h3>Etapa 2 · Ela cresce</h3><p class="muted">Ganha nome e nível. Tocar no nome abre a casa; tocar nela continua sendo carinho.</p><iframe src="phone.html?stage=grow" title="Etapa 2, na lista"></iframe></article>
+    <article><h3>Etapa 2 · A casa</h3><p class="muted">Seu trabalho vira XP. Nada cai com o tempo e nada cobra cuidado.</p><iframe src="phone.html?stage=house" title="Etapa 2, a casa"></iframe></article>
+  </div>
+  <h2>Poses</h2>
+  <div class="poses" id="poses"></div>
+  <h2>Regras</h2>
+  <div class="notes">
+    <div><h3>Quando há mais de um motivo</h3><ul><li>Carinho passa na frente por 2 segundos.</li><li>Depois: pedido, falha, limite acabando, fim de turno, trabalhando, quieto.</li><li>A comemoração dura 4 segundos. As outras duram enquanto o motivo existir.</li></ul></div>
+    <div><h3>O que não muda</h3><ul><li>O texto continua direto. Só a cara reage.</li><li>A mascote não usa cor: cor é estado.</li><li>Com movimento reduzido, cada pose fica parada.</li></ul></div>
+    <div><h3>Para decidir na etapa 2</h3><ul><li>Seu pet do terminal é um sapo de nível 8, e o hub só tem coruja e gato. O sapo entra no hub, ou o nível passa para a mascote escolhida?</li></ul></div>
+  </div>
+</main>
+<script type="module">
+  import { choice, choose, MOMENTS, play } from './play.js'
+  const byId = id => document.getElementById(id)
+  const POSES = [
+    ['alert', 'Olha para você', 'Pedido esperando. Alterna entre você e o pedido.', 1], ['happy', 'Comemora', 'Um turno terminou bem.', 1],
+    ['worried', 'Preocupada', 'Uma conversa falhou.', 1], ['tired', 'Cansada', 'Contexto ou limite do plano acima de 90%.', 1], ['love', 'Carinho', 'Você tocou nela.', 1],
+    ['busy', 'Ocupada', 'Algo ao vivo.'], ['idle', 'Acordada', 'Nos minutos depois de um turno, antes de cochilar.'], ['nap', 'Cochilando', 'Nada ao vivo.'],
+  ]
+  byId('poses').innerHTML = POSES.map(([mood, name, why, isNew]) => `<article><div class="pair"><canvas data-pet="owl" data-mood="${mood}"></canvas><canvas data-pet="cat" data-mood="${mood}"></canvas></div><h3>${name}</h3><p class="muted">${why} ${isNew ? 'Nova.' : 'Já existe.'}</p></article>`).join('')
+  function buttons(id, key, options) {
+    byId(id).replaceChildren(...options.map(([value, label]) => {
+      const button = Object.assign(document.createElement('button'), { type: 'button', textContent: label, onclick: () => { choose({ [key]: value }); show() } })
+      button.setAttribute('aria-pressed', choice()[key] === value)
+      return button
+    }))
+  }
+  function show() {
+    document.documentElement.dataset.theme = choice().theme
+    buttons('moments', 'moment', MOMENTS)
+    buttons('pets', 'pet', [['owl', 'Coruja'], ['cat', 'Gato']])
+    buttons('themes', 'theme', [['dark', 'Escuro'], ['light', 'Claro']])
+    for (const canvas of document.querySelectorAll('.poses canvas')) play(canvas, canvas.dataset.pet, canvas.dataset.mood, 5)
+  }
+  show()
+</script>

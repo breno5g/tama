@@ -1,0 +1,4 @@
+@font-face { font-family: 'Hanken Grotesk'; font-weight: 400 700; src: url(../../hub/web/fonts/hanken-grotesk.woff2) format('woff2'); }
+@font-face { font-family: 'JetBrains Mono'; font-weight: 400 700; src: url(../../hub/web/fonts/jetbrains-mono.woff2) format('woff2'); }
+@font-face { font-family: 'Newsreader'; font-weight: 500; src: url(../../hub/web/fonts/newsreader.woff2) format('woff2'); }
+@font-face { font-family: 'Newsreader'; font-style: italic; font-weight: 500; src: url(../../hub/web/fonts/newsreader-italic.woff2) format('woff2'); }

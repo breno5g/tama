@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tela</title>
+<link rel="stylesheet" href="../../hub/web/graticule.css">
+<link rel="stylesheet" href="../../hub/web/style.css">
+<link rel="stylesheet" href="fonts.css">
+<style>
+  .app-bar h1 { flex: 1; }
+  #pulse.new, #pulse.new.quiet { grid-template-columns: 64px auto minmax(0, 1fr); }
+  #pulse.new.quiet { grid-template-columns: 64px minmax(0, 1fr); }
+  #pet { display: block; }
+  .pet-touch { width: 64px; height: 64px; min-height: 0; padding: 0; border: 0; background: none; }
+  .pet-touch:active { background: none !important; }
+  .to-house { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin-bottom: -12px; font: var(--text-small); font-weight: 600; text-decoration: none; }
+  .to-house svg { width: 12px; height: 12px; fill: var(--color-text-muted); }
+  .house { display: grid; justify-items: center; gap: var(--space-1); padding: var(--space-6) 0 var(--space-6); text-align: center; }
+  .house h2 { margin-top: var(--space-4); font: var(--text-title); }
+  .house p { margin: 0; color: var(--color-text-muted); font: var(--text-small); }
+  .house .pet-touch { width: 128px; height: 128px; }
+  .xp { padding: 14px; }
+  .xp p { display: flex; justify-content: space-between; margin: 0 0 10px; }
+  .xp span { text-align: right; color: var(--color-text-muted); font: var(--text-small); }
+  .gains > div { display: flex; justify-content: space-between; gap: var(--space-3); padding: 12px 14px; border-bottom: 1px solid var(--color-divider); }
+  .gains > :last-child { border: 0; }
+  .gains b { font-variant-numeric: tabular-nums; }
+  .care { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+</style>
+<body>
+<script type="module" src="phone.js"></script>
