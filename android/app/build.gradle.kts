@@ -13,6 +13,19 @@ android {
         versionCode = 17
         versionName = "0.17"
     }
+
+    // Only the release action has the key; without it, assembleRelease leaves the APK unsigned.
+    val keystore = System.getenv("TAMA_KEYSTORE")
+    if (keystore != null) {
+        val password = System.getenv("TAMA_KEYSTORE_PASSWORD")
+        val release = signingConfigs.create("release") {
+            storeFile = file(keystore)
+            storePassword = password
+            keyAlias = "tama"
+            keyPassword = password
+        }
+        buildTypes.getByName("release").signingConfig = release
+    }
 }
 
 dependencies {

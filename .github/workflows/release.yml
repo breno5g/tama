@@ -1,0 +1,48 @@
+name: Release
+
+# Releases are numbered and deliberate: only a version tag publishes one.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  app:
+    name: Android app
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check that the tag is the version of the app
+        run: |
+          version=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' android/app/build.gradle.kts)
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but versionName is $version. Change one of them."
+            exit 1
+          fi
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Test, build and sign
+        working-directory: android
+        env:
+          TAMA_KEYSTORE: ${{ runner.temp }}/release.keystore
+          TAMA_KEYSTORE_BASE64: ${{ secrets.TAMA_KEYSTORE_BASE64 }}
+          TAMA_KEYSTORE_PASSWORD: ${{ secrets.TAMA_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$TAMA_KEYSTORE_BASE64" ] || [ -z "$TAMA_KEYSTORE_PASSWORD" ]; then
+            echo "::error::The signing secrets are missing. See android/README.md."
+            exit 1
+          fi
+          echo "$TAMA_KEYSTORE_BASE64" | base64 -d > "$TAMA_KEYSTORE"
+          ./gradlew testDebugUnitTest lintDebug assembleRelease
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          apk="tama-${GITHUB_REF_NAME#v}.apk"
+          mv android/app/build/outputs/apk/release/app-release.apk "$apk"
+          gh release create "$GITHUB_REF_NAME" "$apk" --verify-tag --generate-notes --title "tama ${GITHUB_REF_NAME#v}"

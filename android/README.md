@@ -10,12 +10,9 @@ Fala direto com o PC pelo Tailscale. Não usa Firebase nem outro servidor.
 
 Requer Android 12 ou mais novo, o Tailscale ligado no aparelho e o hub rodando no PC.
 
-```bash
-./gradlew assembleDebug
-tailscale file cp app/build/outputs/apk/debug/app-debug.apk NOME-DO-APARELHO:
-```
+Baixe o `.apk` da [última release](https://github.com/breno5g/tama/releases/latest) no
+aparelho, abra-o e permita a instalação. As versões seguintes instalam por cima.
 
-O arquivo chega como uma notificação do Tailscale; abra-o e permita a instalação.
 Depois, abra a página do hub no navegador do aparelho e toque em **Usar no app
 tama, com notificações**. Aceite as notificações e a exceção de bateria: sem ela
 o Android corta a rede quando o aparelho dorme.
@@ -94,4 +91,30 @@ Um serviço mantém uma conexão aberta com `/api/notices`, que só fala quando 
 algo a avisar (e um sinal a cada 4 minutos). Ele reconecta quando a rede muda, e
 um alarme confere a conexão a cada 10 minutos. Volta sozinho depois de reiniciar o aparelho.
 
-Testes: `./gradlew testDebugUnitTest lintDebug`.
+## Compilando
+
+```bash
+./gradlew testDebugUnitTest lintDebug
+./gradlew assembleDebug
+tailscale file cp app/build/outputs/apk/debug/app-debug.apk NOME-DO-APARELHO:
+```
+
+O arquivo chega como uma notificação do Tailscale. Um APK compilado aqui e o da release
+têm assinaturas diferentes: para trocar um pelo outro, desinstale o app e pareie de novo.
+
+## Lançando uma versão
+
+Só sai release quando a versão muda. Por ora, só o patch sobe: `0.17` → `0.17.1` → `0.17.2`.
+
+1. Em `app/build.gradle.kts`, mude `versionName` e some 1 em `versionCode`.
+2. Faça o commit e envie a tag com o mesmo número:
+
+```bash
+git tag v0.17.1 && git push origin v0.17.1
+```
+
+A action [Release](../.github/workflows/release.yml) testa, compila, assina e publica o
+APK. Ela para se a tag e o `versionName` não baterem.
+
+A chave fica nos secrets `TAMA_KEYSTORE_BASE64` e `TAMA_KEYSTORE_PASSWORD`. Guarde uma cópia
+fora do GitHub, que não a devolve: sem ela, nenhuma versão nova instala por cima da atual.
