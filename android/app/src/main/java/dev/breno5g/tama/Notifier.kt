@@ -17,6 +17,9 @@ import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.Executors
 
+/** Undocumented: Samsung's (read in One UI 8.5) and Android's own. Where they are unknown, nothing changes. */
+private val SHOWS_OWN_ICON = listOf("android.showSmallIcon", "android.app.preferSmallIcon")
+
 /** Turns notices into notifications, and only alerts once for each. */
 class Notifier(private val context: Context) {
     private val manager = context.getSystemService(NotificationManager::class.java)
@@ -29,21 +32,47 @@ class Notifier(private val context: Context) {
     private val choices = Choices(context)
     private val pictures = Executors.newSingleThreadExecutor()
     private var latest: Notices? = null
+    private var icon = AppIcon.current(context)
 
     private fun isInApp(choice: Choices.InApp) = HubActivity.isOnScreen && choices.inApp == choice
 
     /** After leaving the app: a request that was not shown there still waits for an answer. */
     @Synchronized
     fun refresh() {
-        latest?.let(::show)
+        val notices = latest ?: return
+        show(notices)
+        val chosen = AppIcon.current(context)
+        if (chosen != icon) showAgain(notices)
+        icon = chosen
+    }
+
+    /** What is on screen keeps the icon it was posted with. Posted again, it makes no sound. */
+    private fun showAgain(notices: Notices) {
+        fun <T> onScreen(id: Int, all: List<T>, tagOf: (T) -> String): List<T> {
+            val tags = activeTags(id) - answeredTags
+            return all.filter { tagOf(it) in tags }
+        }
+        onScreen(REQUEST_ID, notices.requests) { it.id }.forEach { post(it) }
+        onScreen(WORKING_ID, notices.working) { it.sessionId }.forEach { post(it) }
+        onScreen(FINISHED_ID, notices.finished) { it.tag }.forEach { post(it) }
+        onScreen(JOB_ID, notices.jobs) { it.id }.forEach { post(it) }
+        onScreen(ALERT_ID, notices.alerts) { it.id }.forEach { post(it) }
     }
 
     fun close() {
         pictures.shutdown()
     }
 
-    fun connection(text: Int): Notification = Notification.Builder(context, CONNECTION)
-        .setSmallIcon(AppIcon.current(context).notification)
+    /** With the pet as its icon. */
+    private fun blank(channel: String): Notification.Builder {
+        val icon = AppIcon.current(context)
+        val builder = Notification.Builder(context, channel).setSmallIcon(icon.notification).setColor(context.getColor(R.color.live))
+        // Phones may show the icon of the package instead, which is always the owl.
+        if (icon != AppIcon.OWL) SHOWS_OWN_ICON.forEach { builder.extras.putBoolean(it, true) }
+        return builder
+    }
+
+    fun connection(text: Int): Notification = blank(CONNECTION)
         .setContentTitle(context.getString(text))
         .setContentIntent(open(null, null))
         .setOngoing(true)
@@ -237,8 +266,7 @@ class Notifier(private val context: Context) {
         button(Target(tag, id, "/api/sessions/$sessionId/mute"), R.string.mute, JSONObject().put("is_muted", true))
 
     private fun builder(channel: String, title: String, text: String, hidden: Int, tapped: PendingIntent, status: String?): Notification.Builder {
-        val base = { Notification.Builder(context, channel).setSmallIcon(AppIcon.current(context).notification) }
-        val builder = base()
+        val builder = blank(channel)
         // In a group whose summary would make the sound, and there is no summary: no sound and no pop-up.
         if (isInApp(Choices.InApp.QUIET)) builder.setGroup("quiet").setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)
         return builder
@@ -251,7 +279,7 @@ class Notifier(private val context: Context) {
             .setAutoCancel(channel != REQUESTS && channel != WORKING)
             .setCategory(if (channel == REQUESTS) Notification.CATEGORY_CALL else Notification.CATEGORY_STATUS)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
-            .setPublicVersion(base().setContentTitle(context.getString(hidden)).build())
+            .setPublicVersion(blank(channel).setContentTitle(context.getString(hidden)).build())
     }
 
     private data class Target(val tag: String, val id: Int, val path: String)
