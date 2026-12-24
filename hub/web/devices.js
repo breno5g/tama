@@ -1,4 +1,4 @@
-import { byId, confirmed, element, failureOf, isApp, request, send } from './hub.js'
+import { appVersion, byId, confirmed, element, failureOf, isApp, request, send } from './hub.js'
 
 const SHARED = 'shared'
 const box = byId('devices')
@@ -42,7 +42,7 @@ box.ontoggle = () => {
   status.textContent = ''
   if (box.open) show()
 }
-byId('app-lock').hidden = !/tama-app\/2/.test(navigator.userAgent)
+byId('app-lock').hidden = appVersion < 2
 
 const openApp = byId('open-app')
 openApp.hidden = isApp || !/Android/.test(navigator.userAgent)

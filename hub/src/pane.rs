@@ -3,9 +3,11 @@
 use std::io;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
+use std::process::Stdio;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
+use tokio::io::AsyncWriteExt;
 use tokio::process::Command;
 use tokio::time::sleep;
 
@@ -15,8 +17,10 @@ use crate::screen::{self, Screen};
 // the user's own words.
 const BURST_CHARS: usize = 200;
 const BURST_PAUSE: Duration = Duration::from_millis(20);
+const PASTE_BUFFER: &str = "tama-paste";
+const MAX_NAME_CHARS: usize = 60;
 const NEW_SESSION_SIZE: [&str; 4] = ["-x", "120", "-y", "40"];
-const FIELDS: &str = "#{pane_id}\t#{session_name}\t#{window_index}\t#{window_name}\t#{pane_current_command}\t#{pane_current_path}\t#{session_attached}";
+const FIELDS: &str = "#{pane_id}\t#{session_name}\t#{window_index}\t#{window_name}\t#{pane_current_command}\t#{pane_current_path}\t#{session_attached}\t#{pane_active}\t#{window_activity}";
 
 #[derive(Debug, PartialEq)]
 pub enum TypeError {
@@ -46,6 +50,10 @@ pub struct PaneView {
     pub cwd: String,
     /// Someone has this tmux session open on the computer.
     pub is_attached: bool,
+    /// The pane in use in its window.
+    pub is_active: bool,
+    /// When its window last showed something new, to the minute: the list is sent again when it changes.
+    pub active_at: u64,
     /// The Claude Code session running in it.
     pub claude: Option<String>,
 }
@@ -56,6 +64,23 @@ pub enum Program {
     Claude,
     Continue,
     Shell,
+}
+
+/// A change to where a pane is, or to the window and session it is in.
+#[derive(Debug, Deserialize)]
+#[serde(tag = "change", rename_all = "snake_case")]
+pub enum Arrange {
+    RenameWindow { name: String },
+    RenameSession { name: String },
+    /// Trades places with the window of another pane.
+    SwapWindow { with: u32 },
+    /// Into the window of another pane.
+    Join { to: u32 },
+    /// Into a window of its own.
+    Break,
+    Split,
+    CloseWindow,
+    CloseSession,
 }
 
 impl Program {
@@ -125,6 +150,42 @@ impl Pane {
         Ok(())
     }
 
+    /// Pasted whole, so that programs do not take each line as an Enter.
+    pub async fn paste(&self, text: &str) -> Result<(), TypeError> {
+        // An escape code could end the paste and type the rest.
+        if text.chars().any(|c| c.is_control() && !matches!(c, '\n' | '\t')) {
+            return Err(TypeError::Invalid("control characters are not text"));
+        }
+        let mut load = Command::new("tmux").args(["-S", &self.socket, "load-buffer", "-b", PASTE_BUFFER, "-"])
+            .stdin(Stdio::piped())
+            .spawn()
+            .map_err(|_| TypeError::Gone)?;
+        let mut stdin = load.stdin.take().expect("stdin is piped");
+        let written = stdin.write_all(text.as_bytes()).await;
+        drop(stdin);
+        let is_loaded = load.wait().await.is_ok_and(|status| status.success());
+        if written.is_err() || !is_loaded {
+            return Err(TypeError::Gone);
+        }
+        self.tmux(&["paste-buffer", "-p", "-d", "-b", PASTE_BUFFER, "-t", &self.id]).await.map(drop)
+    }
+
+    pub async fn arrange(&self, change: Arrange) -> Result<(), TypeError> {
+        let id = self.id.as_str();
+        let other = |pane: u32| format!("%{pane}");
+        let done = match change {
+            Arrange::RenameWindow { name } => self.tmux(&["rename-window", "-t", id, "--", &literal(&name)?]).await,
+            Arrange::RenameSession { name } => self.tmux(&["rename-session", "-t", id, "--", &literal(&name)?]).await,
+            Arrange::SwapWindow { with } => self.tmux(&["swap-window", "-d", "-s", id, "-t", &other(with)]).await,
+            Arrange::Join { to } => self.tmux(&["join-pane", "-d", "-s", id, "-t", &other(to)]).await,
+            Arrange::Break => self.tmux(&["break-pane", "-d", "-s", id]).await,
+            Arrange::Split => self.tmux(&["split-window", "-d", "-t", id, "-c", "#{pane_current_path}"]).await,
+            Arrange::CloseWindow => self.tmux(&["kill-window", "-t", id]).await,
+            Arrange::CloseSession => self.tmux(&["kill-session", "-t", id]).await,
+        };
+        done.map(drop)
+    }
+
     pub async fn close(&self) -> Result<(), TypeError> {
         self.tmux(&["kill-pane", "-t", &self.id]).await.map(drop)
     }
@@ -147,7 +208,7 @@ pub async fn list(claude_in: impl Fn(&Pane) -> Option<String>) -> Vec<PaneView> 
 }
 
 fn parse_pane(line: &str, claude_in: impl Fn(&str) -> Option<String>) -> Option<PaneView> {
-    let [id, session, window, window_name, command, cwd, attached] = line.split('\t').collect::<Vec<_>>()[..] else {
+    let [id, session, window, window_name, command, cwd, attached, active, active_at] = line.split('\t').collect::<Vec<_>>()[..] else {
         return None;
     };
     Some(PaneView {
@@ -158,20 +219,43 @@ fn parse_pane(line: &str, claude_in: impl Fn(&str) -> Option<String>) -> Option<
         command: command.into(),
         cwd: cwd.into(),
         is_attached: attached != "0",
+        is_active: active == "1",
+        active_at: active_at.parse::<u64>().ok()? / 60 * 60,
         claude: claude_in(id),
     })
 }
 
-/// Opens a window in the background and starts `program` in it.
-pub async fn open(cwd: &Path, program: Program) -> io::Result<u32> {
+/// A name that tmux takes as it is: it would expand "#" and end the command at a final ";".
+fn literal(name: &str) -> Result<String, TypeError> {
+    let name = name.trim();
+    if name.is_empty() || name.chars().count() > MAX_NAME_CHARS || name.chars().any(char::is_control) {
+        return Err(TypeError::Invalid("not a name"));
+    }
+    let name = name.replace('#', "##");
+    Ok(name.strip_suffix(';').map_or(name.clone(), |start| format!("{start}\\;")))
+}
+
+/// Opens a window in the background, in `session` or in the latest one, and starts `program` in it.
+/// A session that does not exist is created.
+pub async fn open(cwd: &Path, program: Program, session: Option<&str>) -> io::Result<u32> {
+    let new_name = session.map(literal).transpose().map_err(|_| io::Error::other("not a session name"))?;
+    let existing = match session {
+        Some(name) => session_id(name.trim()).await,
+        None => None,
+    };
+    let is_new = session.is_some() && existing.is_none();
     let place = ["-d", "-P", "-F", "#{pane_id}", "-c"];
-    let window = run(Command::new("tmux").args(["-u", "-S", &user_socket(), "new-window"]).args(place).arg(cwd)).await;
+    let target = existing.iter().flat_map(|id| ["-t".to_string(), format!("{id}:")]);
+    let mut new_window = Command::new("tmux");
+    new_window.args(["-u", "-S", &user_socket(), "new-window"]).args(place).arg(cwd).args(target);
+    let window = if is_new { None } else { run(&mut new_window).await.ok() };
     let id = match window {
-        Ok(id) => id,
-        // tmux is not running. In a scope of its own, it outlives the hub's service.
-        Err(_) => {
+        Some(id) => id,
+        // tmux, or that session, is not running. In a scope of its own, it outlives the hub's service.
+        None => {
             let mut tmux = Command::new("systemd-run");
             tmux.args(["--user", "--scope", "--quiet", "--collect", "tmux", "-u", "-L", "default", "new-session"]);
+            tmux.args(new_name.iter().flat_map(|name| ["-s", name]));
             run(tmux.args(NEW_SESSION_SIZE).args(place).arg(cwd).env_remove("TMUX")).await?
         }
     };
@@ -185,6 +269,12 @@ pub async fn open(cwd: &Path, program: Program) -> io::Result<u32> {
         typing.await.map_err(|_| io::Error::other("the new pane closed at once"))?;
     }
     id.trim().trim_start_matches('%').parse().map_err(io::Error::other)
+}
+
+/// How tmux names a session in commands: its own name may have characters that mean something else there.
+async fn session_id(name: &str) -> Option<String> {
+    let sessions = run(Command::new("tmux").args(["-u", "-S", &user_socket(), "list-sessions", "-F", "#{session_id}\t#{session_name}"])).await;
+    sessions.ok()?.lines().find_map(|line| line.split_once('\t').filter(|(_, each)| *each == name).map(|(id, _)| id.into()))
 }
 
 /// Where Claude Code has been used, the latest first.
@@ -240,6 +330,12 @@ mod tests {
     }
 
     #[test]
+    fn passes_names_to_tmux_as_they_are() {
+        assert_eq!(literal(" a #(b); c; ").unwrap(), "a ##(b); c\\;");
+        assert!(["", "  ", "a\nb"].into_iter().all(|name| literal(name).is_err()));
+    }
+
+    #[test]
     fn accepts_only_pane_ids() {
         assert!(Pane::new("/s", "%7").is_some());
         assert!(["7", "%", "%7; kill-server", "main"].iter().all(|id| Pane::new("/s", id).is_none()));
@@ -247,9 +343,10 @@ mod tests {
 
     #[test]
     fn reads_the_list_of_panes() {
-        let pane = parse_pane("%7\twork\t2\tmy tests\tzsh\t/work/a b\t1", |id| (id == "%7").then(|| "s1".into())).unwrap();
+        let pane = parse_pane("%7\twork\t2\tmy tests\tzsh\t/work/a b\t1\t1\t125", |id| (id == "%7").then(|| "s1".into())).unwrap();
         assert_eq!((pane.id, pane.session.as_str(), pane.window, pane.window_name.as_str()), (7, "work", 2, "my tests"));
         assert_eq!((pane.command.as_str(), pane.cwd.as_str(), pane.is_attached), ("zsh", "/work/a b", true));
+        assert_eq!((pane.is_active, pane.active_at), (true, 120));
         assert_eq!(pane.claude.as_deref(), Some("s1"));
         assert_eq!(parse_pane("no server running", |_| None), None);
     }

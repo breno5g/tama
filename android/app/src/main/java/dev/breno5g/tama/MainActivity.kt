@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.ActivityNotFoundException
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -28,6 +29,7 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import android.widget.Toast
 import org.json.JSONException
+import org.json.JSONObject
 import java.io.IOException
 import java.security.GeneralSecurityException
 
@@ -247,7 +249,7 @@ class MainActivity : Activity() {
         settings.domStorageEnabled = true
         settings.allowFileAccess = false
         settings.allowContentAccess = false
-        settings.userAgentString += " tama-app/2"
+        settings.userAgentString += " tama-app/3"
         webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(view: WebView, answer: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
                 chosenFiles?.onReceiveValue(null)
@@ -261,10 +263,21 @@ class MainActivity : Activity() {
         webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 if (request.url.scheme == "http" && request.url.authority == pairing.address) return false
-                if (request.url.toString() == LOCK_LINK) toggleLock() else openOutside(request.url)
+                when (request.url.toString()) {
+                    LOCK_LINK -> toggleLock()
+                    PASTE_LINK -> paste(view)
+                    else -> openOutside(request.url)
+                }
                 return true
             }
         }
+    }
+
+    /** Android only lets the page read the clipboard over HTTPS, so the app hands it over when asked. */
+    private fun paste(view: WebView) {
+        val clip = getSystemService(ClipboardManager::class.java).primaryClip
+        val text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty()
+        view.evaluateJavascript("pasteFromApp(${JSONObject.quote(text)})", null)
     }
 
     private fun openOutside(url: Uri) {
@@ -296,5 +309,6 @@ class MainActivity : Activity() {
         const val SESSION = "session"
         private const val CHOOSE_FILES = 1
         private const val LOCK_LINK = "tama-app:lock"
+        private const val PASTE_LINK = "tama-app:paste"
     }
 }

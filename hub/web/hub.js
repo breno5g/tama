@@ -1,6 +1,8 @@
 // The token travels in the fragment, which browsers never send to a server.
 // The app adds where to go: #<token>/s/<session>.
 const TOKEN_LINK = /^#([0-9a-f]{64})(\/s\/[\w-]+)?$/
+/** 0 in a browser. */
+export const appVersion = Number(navigator.userAgent.match(/tama-app(?:\/(\d+))?/)?.[1] ?? 0)
 export const isApp = /tama-app/.test(navigator.userAgent)
 // The app keeps the token encrypted and hands it over each time, so there it is never stored.
 let token = localStorage.token ?? ''

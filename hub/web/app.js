@@ -2,8 +2,9 @@ import { becomeDevice, byId, element, isApp, projectName, send, stream, takeToke
 import { holdComposer, openChat, showAgents, suggest } from './chat.js'
 import { openCode } from './code.js'
 import './devices.js'
-import { closePane, followPanes, paneById, paneOf } from './panes.js'
+import { closePane, followPanes, paneById, paneOf, showPanes } from './panes.js'
 import { showRequests } from './requests.js'
+import { matches, onSearch } from './search.js'
 import { showScripts } from './scripts.js'
 import { openTerminal } from './terminal.js'
 
@@ -16,6 +17,7 @@ const GROUPS = [
 ]
 const STATUS = Object.fromEntries(GROUPS)
 const RETRY_MS = 1_000
+const AUTO_ARCHIVE_SECS = 3 * 60 * 60
 
 let state = { sessions: [], requests: [] }
 /** 'chat', 'terminal' or 'code'. */
@@ -40,25 +42,60 @@ function about({ model, context_percent: percent }) {
     [model && modelName(model), isKnown && `contexto ${percent}% usado`].filter(Boolean).join(' · '))
 }
 
+const isBusy = ({ status }) => status === 'waiting' || status === 'working'
+const isOld = session => Date.now() / 1000 - session.updated_at > AUTO_ARCHIVE_SECS
+
+async function archive(session, isArchived) {
+  byId('scripts-status').textContent = await send(`/api/sessions/${session.id}/archive`, { is_archived: isArchived }) ?? ''
+}
+
 function sessionLink(session) {
+  const name = projectName(session.cwd)
+  // One that is only old goes back by itself, with its next prompt.
+  const canChange = session.is_archived || !(isBusy(session) || isOld(session))
+  const button = element('button', { type: 'button', onclick: () => archive(session, !session.is_archived) }, session.is_archived ? 'Desarquivar' : 'Arquivar')
+  button.setAttribute('aria-label', `${button.textContent} ${name}`)
   return element('li', {}, element('a', { href: `#/s/${session.id}` },
-    element('strong', {}, projectName(session.cwd)),
+    element('strong', {}, name),
     element('p', {}, (session.last_message ?? session.last_prompt ?? '').slice(0, 200)),
-    element('small', {}, about(session))))
+    element('small', {}, about(session))), ...(canChange ? [button] : []))
+}
+
+const byStatus = sessions => GROUPS.map(([status, title]) => [title, sessions.filter(session => session.status === status)])
+
+function byProject(sessions) {
+  const urgency = ({ status }) => GROUPS.findIndex(([each]) => each === status)
+  const sorted = sessions.toSorted((a, b) => urgency(a) - urgency(b))
+  return [...Map.groupBy(sorted, session => projectName(session.cwd))]
 }
 
 function showSessions() {
-  const groups = GROUPS
-    .map(([status, title]) => [title, state.sessions.filter(session => session.status === status)])
+  const found = state.sessions.filter(session => matches(session.cwd, session.last_prompt, session.last_message, session.model, STATUS[session.status]))
+  const isAway = session => !isBusy(session) && (session.is_archived || isOld(session))
+  const current = found.filter(session => !isAway(session))
+  const archived = found.filter(isAway)
+  const groups = (byId('grouping').value === 'project' ? byProject : byStatus)(current)
     .filter(([, sessions]) => sessions.length)
     .flatMap(([title, sessions]) => [
       element('h2', {}, `${title} (${sessions.length})`),
       element('ul', {}, ...sessions.map(sessionLink)),
     ])
-  byId('sessions').replaceChildren(...(groups.length
-    ? groups
-    : [element('p', {}, 'Nenhuma sessão ainda. Ela aparece aqui no primeiro prompt.')]))
+  const nothing = state.sessions.length ? 'Nenhuma sessão aqui.' : 'Nenhuma sessão ainda. Ela aparece aqui no primeiro prompt.'
+  byId('sessions').replaceChildren(...(groups.length ? groups : [element('p', {}, nothing)]))
+  byId('archived').hidden = !archived.length
+  byId('archived').querySelector('summary').textContent = `Arquivadas (${archived.length})`
+  byId('archived').querySelector('ul').replaceChildren(...archived.map(sessionLink))
 }
+
+byId('grouping').value = localStorage.getItem('grouping') ?? 'status'
+byId('grouping').onchange = () => {
+  localStorage.setItem('grouping', byId('grouping').value)
+  showSessions()
+}
+onSearch(() => {
+  showSessions()
+  showPanes()
+})
 
 function whyHeld(session) {
   if (!session) return 'Esta sessão terminou.'

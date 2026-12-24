@@ -44,6 +44,28 @@ Perdeu o celular? Use `revoke all`: quem usou o terminal por ele pode ter lido o
 acesso compartilhado. Este é o de `tama-hub token`, para scripts; aparelhos
 pareados antes desta versão o usam até abrirem o hub de novo, quando ganham o seu.
 
+## Terminal
+
+Na aba Terminal, os botões são seus: **Editar**, no fim da fila, muda a ordem, tira
+e cria outros, que apertam teclas em sequência (`Ctrl+X, Esc, g`) ou escrevem um
+texto. Ficam guardados em cada aparelho. As teclas vão para o programa do painel,
+não para o tmux: o prefixo dele (`Ctrl+B`) não funciona aqui.
+
+| Gesto | Faz | Botão |
+|---|---|---|
+| Deslizar um dedo para o lado | Troca de janela; se a tela rola para o lado, só na borda | ‹ Janela › |
+| Deslizar dois dedos para o lado | Troca de painel | Painel › |
+| Pinça | Muda o tamanho da letra | A− A+ |
+| Toque duplo | Cola | Colar |
+
+Um texto de várias linhas aparece antes de ser colado. Num navegador, cole nessa
+janela: sem HTTPS, só o app lê a área de transferência.
+
+**Organizar**, em cada sessão do tmux, renomeia, reordena, divide, move painéis e fecha.
+
+Na lista, **Arquivar** guarda a sessão até o próximo prompt ou pedido. Sessões
+paradas há 3 horas vão para as arquivadas sozinhas.
+
 ## Avisos de scripts
 
 Qualquer script deste PC fala com os seus aparelhos:
@@ -153,8 +175,9 @@ Rotas de uma sessão, em `/api/sessions/{id}`:
 | `POST /stop` | para o turno |
 | `GET /screen?cols=50&rows=30` | SSE da tela do painel: só as linhas que mudaram, com os códigos de cor. Com `cols` e `rows`, a janela do tmux fica desse tamanho enquanto a conexão durar, e volta 5 s depois |
 | `GET /history?from=<linha>` | até 2.000 linhas que já saíram da tela |
+| `POST /archive` `{"is_archived": true}` | guarda a sessão até algo novo, e tira o aviso de turno terminado |
 | `POST /mute` `{"is_muted": true}` | silencia a sessão, menos os pedidos |
-| `POST /keys` `{"text": "…"}` ou `{"key": "C-M-S-Up"}` | digita direto no terminal; as teclas têm os nomes do tmux |
+| `POST /keys` `{"text": "…"}` ou `{"key": "C-M-S-Up"}` | digita direto no terminal; as teclas têm os nomes do tmux. `{"paste": "…"}` cola, com quebras de linha |
 
 Rotas dos scripts:
 
@@ -172,8 +195,9 @@ Rotas do seu tmux (o servidor padrão):
 | Rota | Faz |
 |---|---|
 | `GET /api/panes` | SSE com todos os painéis; `claude` é a sessão que roda em cada um |
-| `POST /api/panes` `{"cwd": "~/projeto", "program": "claude"}` | abre uma janela; `program` é `claude`, `continue` ou `shell` |
+| `POST /api/panes` `{"cwd": "~/projeto", "program": "claude"}` | abre uma janela; `program` é `claude`, `continue` ou `shell`; `session`, se vier, é a sessão do tmux, criada se não existir |
 | `/api/panes/{id}/` com `screen`, `history` ou `keys` | como nas sessões, em qualquer painel |
+| `POST /api/panes/{id}/arrange` `{"change": "split"}` | reorganiza em torno do painel: `rename_window` e `rename_session` (com `name`), `swap_window` (`with`, outro painel), `join` (`to`, outro painel), `break`, `split`, `close_window` e `close_session` |
 | `POST /api/panes/{id}/close` | fecha o painel e encerra o que roda nele |
 | `GET /api/devices` | aparelhos com acesso |
 | `POST /api/devices` `{"name": "…"}` | troca um código, ou o acesso compartilhado, por um token próprio |

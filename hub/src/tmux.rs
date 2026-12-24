@@ -70,6 +70,11 @@ impl Terminal {
         self.pane.type_text(text).await
     }
 
+    pub async fn paste(&self, text: &str) -> Result<(), TypeError> {
+        self.check_foreground().await?;
+        self.pane.paste(text).await
+    }
+
     pub fn pane(&self) -> &Pane {
         &self.pane
     }

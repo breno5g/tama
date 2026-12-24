@@ -1,12 +1,13 @@
 import { parseLines, withCursor } from './ansi.js'
+import { watchGestures } from './gestures.js'
 import { byId, element, follow, request, send } from './hub.js'
+import { editButtons, followButtons } from './keys.js'
+import { goToNeighbour } from './panes.js'
+import { paste } from './paste.js'
+import { parseKeys } from './shortcut.js'
 
 const NEAR_END_PX = 40
-const KEYS = [
-  ['Esc', 'Escape'], ['Tab', 'Tab'], ['↑', 'Up', 'Seta para cima'], ['↓', 'Down', 'Seta para baixo'],
-  ['←', 'Left', 'Seta para a esquerda'], ['→', 'Right', 'Seta para a direita'], ['⏎', 'Enter', 'Enter'], ['⌫', 'BSpace', 'Apagar'],
-  ['PgUp', 'PPage', 'Página acima'], ['PgDn', 'NPage', 'Página abaixo'], ['Home', 'Home'], ['End', 'End'], ['Del', 'DC', 'Apagar à frente'],
-]
+const FONT_PX = { smallest: 7, usual: 12, biggest: 28 }
 const LINK = /https?:\/\/[^\s"'<>)\]]+/g
 
 const direct = byId('direct')
@@ -155,11 +156,75 @@ direct.onkeydown = event => {
   pressKey(isErasingNothing ? 'BSpace' : 'Enter')
 }
 
-byId('keys').append(...modifiers.map(({ button }) => button), ...KEYS.map(([label, key, name]) => {
-  const button = element('button', { type: 'button', onclick: () => pressKey(key) }, label)
-  if (name) button.setAttribute('aria-label', name)
-  return button
-}))
+function setFont(px) {
+  const size = Math.min(FONT_PX.biggest, Math.max(FONT_PX.smallest, Math.round(px)))
+  screen.style.fontSize = `${size}px`
+  return size
+}
+let font = setFont(Number(localStorage.getItem('terminalFont')) || FONT_PX.usual)
+
+function keepFont(px) {
+  const before = font
+  font = setFont(px)
+  localStorage.setItem('terminalFont', font)
+  if (fit.checked && font !== before) connect()
+}
+
+function move(what, step) {
+  const isMoved = current && goToNeighbour(current, what, step)
+  if (!isMoved) byId('keyboard-status').textContent = what === 'window' ? 'Não há outra janela nesta sessão do tmux.' : 'Não há outro painel nesta janela.'
+}
+
+function pasteHere() {
+  const path = current
+  paste(text => { if (current === path) press({ paste: text }) })
+}
+
+const ACTIONS = {
+  paste: pasteHere,
+  previousWindow: () => move('window', -1),
+  nextWindow: () => move('window', 1),
+  nextPane: () => move('pane', 1),
+  smaller: () => keepFont(font - 1),
+  bigger: () => keepFont(font + 1),
+}
+
+function run({ keys, text, enter, action }) {
+  if (action) {
+    ACTIONS[action]?.()
+    return
+  }
+  if (text) {
+    press({ text })
+    if (enter) press({ key: 'Enter' })
+    direct.value = typed = ''
+    return
+  }
+  const parsed = parseKeys(keys) ?? []
+  // The Ctrl, Alt and Shift buttons only join a single key that has none of them.
+  if (parsed.length === 1 && /^\w+$/.test(parsed[0].key)) pressKey(parsed[0].key)
+  else {
+    parsed.forEach(press)
+    direct.value = typed = ''
+  }
+}
+
+followButtons(buttons => {
+  const edit = element('button', { type: 'button', onclick: editButtons }, 'Editar')
+  edit.setAttribute('aria-label', 'Editar os botões')
+  byId('keys').replaceChildren(...modifiers.map(({ button }) => button), ...buttons.map(shortcut => {
+    const button = element('button', { type: 'button', onclick: () => run(shortcut) }, shortcut.label)
+    if (shortcut.name) button.setAttribute('aria-label', shortcut.name)
+    return button
+  }), edit)
+})
+
+watchGestures(screen, {
+  onSwipe: (fingers, step) => { if (!isSelecting()) move(fingers === 1 ? 'window' : 'pane', step) },
+  onPinch: scale => setFont(font * scale),
+  onPinchEnd: () => keepFont(parseFloat(screen.style.fontSize)),
+  onDoubleTap: pasteHere,
+})
 
 /** How many characters fit in the space the terminal has here. */
 function sizeHere() {

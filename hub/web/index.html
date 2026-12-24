@@ -85,6 +85,49 @@
   <div id="viewer-content" tabindex="0"></div>
 </dialog>
 
+<dialog id="organize" class="sheet" aria-labelledby="organize-title">
+  <header>
+    <h2 id="organize-title">Organizar o tmux</h2>
+    <button id="organize-close">Pronto</button>
+  </header>
+  <p id="organize-status" role="alert"></p>
+  <div id="organize-content"></div>
+</dialog>
+
+<dialog id="edit-keys" class="sheet" aria-labelledby="edit-keys-title">
+  <header>
+    <h2 id="edit-keys-title">Botões do terminal</h2>
+    <button id="edit-keys-close">Pronto</button>
+  </header>
+  <form id="new-key">
+    <label>Nome do botão <input name="label" required maxlength="12"></label>
+    <label>O que faz
+      <select name="kind">
+        <option value="keys">Aperta teclas, uma depois da outra</option>
+        <option value="text">Escreve um texto</option>
+      </select>
+    </label>
+    <label>Teclas ou texto <input name="value" required maxlength="500" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Ctrl+X, Esc, g"></label>
+    <label id="key-enter" hidden><input type="checkbox" name="enter"> Apertar Enter depois</label>
+    <button>Adicionar</button>
+    <p id="edit-keys-status" role="status"></p>
+  </form>
+  <ul id="key-list"></ul>
+  <button id="keys-default">Voltar aos botões originais</button>
+</dialog>
+
+<dialog id="paste" aria-labelledby="paste-title">
+  <form method="dialog">
+    <p id="paste-title">Colar no terminal</p>
+    <textarea id="paste-text" rows="6" aria-label="Texto a colar" placeholder="Toque e segure para colar aqui"></textarea>
+    <p>Num shell, cada linha pode rodar como um comando.</p>
+    <div class="buttons">
+      <button value="">Cancelar</button>
+      <button value="yes">Colar</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="confirm" aria-labelledby="confirm-question">
   <form method="dialog">
     <p id="confirm-question"></p>
@@ -96,7 +139,15 @@
 </dialog>
 
 <main id="home">
+  <div class="row">
+    <input type="search" id="search" aria-label="Buscar sessões e terminais" placeholder="Buscar" autocapitalize="off">
+    <select id="grouping" aria-label="Agrupar sessões">
+      <option value="status">Por estado</option>
+      <option value="project">Por projeto</option>
+    </select>
+  </div>
   <div id="sessions"></div>
+  <details id="archived" hidden><summary></summary><ul></ul></details>
   <section id="scripts" aria-labelledby="scripts-title" hidden>
     <h2 id="scripts-title">Avisos e tarefas</h2>
     <ul></ul>
@@ -121,6 +172,10 @@
           <option value="shell">Só o terminal</option>
         </select>
       </label>
+      <label>Sessão do tmux
+        <input name="session" list="tmux-sessions" maxlength="60" autocapitalize="off" placeholder="a última usada">
+      </label>
+      <datalist id="tmux-sessions"></datalist>
       <button>Abrir</button>
       <p id="new-pane-status" role="status"></p>
     </form>

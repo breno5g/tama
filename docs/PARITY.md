@@ -16,23 +16,23 @@ mude só o estado. "Hub" é o `hub/`; "V1" é o app de terminal, que continua co
 | Área | ✅ | 🟡 | ⬜ | Total |
 |---|---|---|---|---|
 | 1. Conexão e rede | 2 | 1 | 14 | 17 |
-| 2. Terminal | 7 | 1 | 10 | 18 |
-| 3. tmux e outros multiplexadores | 1 | 4 | 9 | 14 |
-| 4. Barra lateral | 2 | 1 | 8 | 11 |
+| 2. Terminal | 9 | 0 | 9 | 18 |
+| 3. tmux e outros multiplexadores | 4 | 1 | 9 | 14 |
+| 4. Barra lateral | 3 | 1 | 7 | 11 |
 | 5. Chat | 18 | 1 | 5 | 24 |
-| 6. Central de agentes | 9 | 0 | 6 | 15 |
+| 6. Central de agentes | 10 | 1 | 4 | 15 |
 | 7. Notificações | 9 | 3 | 1 | 13 |
 | 8. Código | 4 | 1 | 6 | 11 |
 | 9. Anexos e voz | 0 | 1 | 8 | 9 |
 | 10. Preview | 0 | 0 | 8 | 8 |
-| 11. Gestos e runas | 0 | 0 | 5 | 5 |
+| 11. Gestos e runas | 1 | 0 | 4 | 5 |
 | 12. Chief | 0 | 1 | 8 | 9 |
 | 13. Outros agentes | 2 | 0 | 3 | 5 |
 | 14. Hub no PC | 4 | 0 | 8 | 12 |
 | 15. Segurança | 6 | 0 | 2 | 8 |
 | 16. App e aparência | 0 | 3 | 7 | 10 |
 | 17. Recursos do iPhone | 0 | 0 | 5 | 5 |
-| **Total** | **64** | **17** | **113** | **194** |
+| **Total** | **72** | **14** | **108** | **194** |
 
 ## 1. Conexão e rede
 
@@ -68,10 +68,10 @@ Fontes: [sessões](https://getmoshi.app/docs/terminal-sessions), [rolagem](https
 | TERM-02 | Digitação direta | O que se digita no celular chega ao painel na hora | ✅ | 2 |
 | TERM-03 | Vários terminais abertos | Minimizar, voltar, reordenar, fechar um ou todos; prévia ao vivo | ⬜ | 3 |
 | TERM-04 | Rolagem | Arrastar rola o histórico do tmux; saída nova não tira você do lugar | ✅ no shell; programas em tela cheia rolam com PgUp e PgDn | 3 |
-| TERM-05 | Barra de teclas | Ctrl, Esc, Tab, direcional, colar e histórico; botões configuráveis | 🟡 falta configurar os botões e o de colar | 2 |
+| TERM-05 | Barra de teclas | Ctrl, Esc, Tab, direcional, colar e histórico; botões configuráveis | ✅ | 2 |
 | TERM-06 | Modificadores | Ctrl, Alt, Shift armados para a próxima tecla ou travados | ✅ | 3 |
 | TERM-07 | Direcional flutuante | Setas com cantos configuráveis (Backspace, Ctrl+C); mover, recolher, travar | ⬜ | 4 |
-| TERM-08 | Atalhos próprios | Sequências (`C-b, T`) e textos prontos, com Enter opcional | ⬜ | 4 |
+| TERM-08 | Atalhos próprios | Sequências (`C-b, T`) e textos prontos, com Enter opcional | ✅ só teclas do programa, não o prefixo do tmux | 4 |
 | TERM-09 | Painel de atalhos | Abas por multiplexador e por agente | ⬜ | 4 |
 | TERM-10 | Teclado físico | Atalhos do app, Alt como Meta, barra some sozinha | ⬜ | 5 |
 | TERM-11 | Selecionar e copiar | Toque longo, alças, abrir e copiar link | ✅ | 3 |
@@ -90,9 +90,9 @@ Fontes: [matriz](https://getmoshi.app/docs/multiplexer), [tmux](https://getmoshi
 | ID | Recurso | Pronto quando | tama | Etapa |
 |---|---|---|---|---|
 | MUX-01 | Ligar sessão do Claude ao painel | O hub sabe em qual painel do tmux cada sessão está | ✅ | 2 |
-| MUX-02 | Lista de sessões do tmux | Janelas, última atividade e se está em uso | 🟡 falta a última atividade | 3 |
-| MUX-03 | Trocar janela, painel e sessão | Por toque e por gesto | 🟡 por toque; falta por gesto | 3 |
-| MUX-04 | Criar, renomear, mover e fechar | Janela, painel e sessão, com confirmação ao fechar | 🟡 abre e fecha; falta renomear e mover | 4 |
+| MUX-02 | Lista de sessões do tmux | Janelas, última atividade e se está em uso | ✅ | 3 |
+| MUX-03 | Trocar janela, painel e sessão | Por toque e por gesto | ✅ | 3 |
+| MUX-04 | Criar, renomear, mover e fechar | Janela, painel e sessão, com confirmação ao fechar | ✅ | 4 |
 | MUX-05 | Voltar à mesma sessão | Ao reabrir o app, entra na sessão do tmux de antes | ⬜ | 3 |
 | MUX-06 | Zoom no painel e miniatura | Pinça foca um painel; mapa mostra a divisão | 🟡 zoom ao ajustar à tela; falta a miniatura | 4 |
 | MUX-07 | Opções do tmux | Aplicar título, mouse e barra ao conectar; prefixo configurável; sockets extras | ⬜ | 5 |
@@ -112,7 +112,7 @@ Fonte: [sidebar](https://getmoshi.app/docs/sidebar)
 |---|---|---|---|---|
 | SIDE-01 | Mapa do PC | Sessões, janelas, painéis e agentes numa árvore ao vivo; tocar leva até lá | ✅ | 3 |
 | SIDE-02 | Visão por agente | Agrupada em esperando, terminou, trabalhando e parado | ✅ | 3 |
-| SIDE-03 | Busca | Filtra por projeto, painel ou conversa; quem espera vem antes | ⬜ | 4 |
+| SIDE-03 | Busca | Filtra por projeto, painel ou conversa; quem espera vem antes | ✅ | 4 |
 | SIDE-04 | Fixar favoritos | Ficam no topo e avisam quando sumiram | ⬜ | 5 |
 | SIDE-05 | Iniciar agente | Escolher o agente e abrir em aba nova ou painel vazio | 🟡 Claude ou terminal, em janela nova | 4 |
 | SIDE-06 | Passar o trabalho (hand off) | Entregar a conversa a outro agente: assumir ou dar segunda opinião | ⬜ | 6 |
@@ -165,8 +165,8 @@ Fonte: [Agents & Usages](https://getmoshi.app/docs/agents-usages)
 | AGENT-04 | Lista por estado | Precisa de você, trabalhando, terminou, parado | ✅ | 2 |
 | AGENT-05 | Uma linha por sessão | Evento novo atualiza a linha em vez de empilhar | ✅ | 1 |
 | AGENT-06 | Limpar o pedido em todo lugar | Respondido num aparelho, some dos outros | ✅ ¹ | 1 |
-| AGENT-07 | Arquivar | Automático depois de um tempo, ou deslizando | ⬜ | 4 |
-| AGENT-08 | Busca, filtros e agrupamento | Por agente, PC e projeto | ⬜ | 4 |
+| AGENT-07 | Arquivar | Automático depois de um tempo, ou deslizando | ✅ depois de 3 h, ou por botão | 4 |
+| AGENT-08 | Busca, filtros e agrupamento | Por agente, PC e projeto | 🟡 busca, estado e projeto; agente e PC quando houver mais de um | 4 |
 | AGENT-09 | Resposta rápida | Mandar mensagem pela lista, sem abrir a sessão | ✅ | 3 |
 | AGENT-10 | Quadro em tela cheia | Uma coluna por estado, tela sempre ligada | ⬜ | 5 |
 | AGENT-11 | Contexto restante | Anel por sessão, com alerta quando está acabando | ✅ em porcentagem | 3 |
@@ -254,7 +254,7 @@ Fontes: [gestos](https://getmoshi.app/docs/gestures), [runas](https://getmoshi.a
 
 | ID | Recurso | Pronto quando | tama | Etapa |
 |---|---|---|---|---|
-| GEST-01 | Gestos padrão | Um dedo troca janela, dois trocam painel ou sessão, pinça muda a fonte, toque duplo cola | ⬜ | 4 |
+| GEST-01 | Gestos padrão | Um dedo troca janela, dois trocam painel ou sessão, pinça muda a fonte, toque duplo cola | ✅ | 4 |
 | GEST-02 | Gestos configuráveis | Toques, deslizes, pinça e botões da barra; restaurar padrão | ⬜ | 5 |
 | GEST-03 | Botões de volume | Armar Ctrl, atalho ou runa | ⬜ | 6 |
 | GEST-04 | Runas | Desenhar um traço executa uma ação | ⬜ | 6 |
@@ -363,7 +363,7 @@ Proponho não reproduzir. Se discordar de algum, ele vira item.
 ## Etapas
 
 1. **Responder de longe:** o que já funciona.
-2. **Conversar (feita, menos os botões configuráveis):** ler a sessão, mandar mensagem, parar e ver o terminal, na página web. O hub vira serviço.
+2. **Conversar (feita):** ler a sessão, mandar mensagem, parar e ver o terminal, na página web. O hub vira serviço.
 3. **App Android:** terminal completo, navegação pelo tmux e notificações com resposta.
 4. **Revisar o trabalho:** diff, anexos, subagentes, comentários e gestos.
 5. **Conforto:** vários PCs, arquivos, preview, uso e custo.
@@ -377,8 +377,8 @@ Proponho não reproduzir. Se discordar de algum, ele vira item.
 2. **Notificação sem Google (PUSH-01).** O app mantém uma conexão própria. No emulador ela
    resiste ao sono profundo; falta confirmar no S25 e no tablet, porque a Samsung encerra
    apps em segundo plano. Se falhar, a alternativa é o Firebase, que passa pelo Google.
-3. **V1 e hub (PUSH-09 a PUSH-12).** `say`, `ask` e progresso existem na V1. Falta decidir
-   se o hub os recebe também ou se repassa os da V1.
+3. **V1 e hub (PUSH-09 a PUSH-12).** O hub tem os seus próprios `notify`, `ask` e `job`. Falta
+   decidir se `say`, `ask` e progresso da V1 passam a chegar por ele também.
 4. **Lugar do pet.** O Moshi não tem um. É a primeira adaptação depois da paridade.
 
 ## Limites deste levantamento

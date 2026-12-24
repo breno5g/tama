@@ -139,6 +139,7 @@ pub fn api_routes(hub: Arc<Hub>) -> Router {
         .route("/api/sessions/{id}/message", post(send_message))
         .route("/api/sessions/{id}/stop", post(stop))
         .route("/api/sessions/{id}/mute", post(mute))
+        .route("/api/sessions/{id}/archive", post(archive))
         .route("/api/sessions/{id}/screen", get(live::screen))
         .route("/api/sessions/{id}/history", get(live::history))
         .route("/api/sessions/{id}/keys", post(press_keys))
@@ -293,6 +294,17 @@ async fn mute(State(hub): State<Arc<Hub>>, Path(id): Path<String>, Json(mute): J
 pub enum Keys {
     Text(String),
     Key(String),
+    Paste(String),
+}
+
+#[derive(Deserialize)]
+struct Archive {
+    is_archived: bool,
+}
+
+async fn archive(State(hub): State<Arc<Hub>>, Path(id): Path<String>, Json(archive): Json<Archive>) -> Result<StatusCode, Refusal> {
+    let exists = hub.update(|state| state.archive(&id, archive.is_archived));
+    if exists { Ok(StatusCode::NO_CONTENT) } else { Err(Refusal::NoSession) }
 }
 
 /// Unlike a message, keys may answer a dialog: the user is looking at the screen.
@@ -306,6 +318,7 @@ async fn press_keys(
     match keys {
         Keys::Text(text) => terminal.type_text(&text).await?,
         Keys::Key(key) => terminal.press(&key).await?,
+        Keys::Paste(text) => terminal.paste(&text).await?,
     }
     Ok(StatusCode::NO_CONTENT)
 }

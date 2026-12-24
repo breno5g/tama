@@ -14,7 +14,7 @@ use tokio::time::sleep;
 
 use crate::http::{Hub, Keys};
 use crate::live::{self, Fitting, HistoryStart, Updates};
-use crate::pane::{self, Pane, Program};
+use crate::pane::{self, Arrange, Pane, Program};
 use crate::refusal::Refusal;
 use crate::screen::{self, Fitted, History};
 
@@ -27,6 +27,7 @@ pub fn routes() -> Router<Arc<Hub>> {
         .route("/api/panes/{id}/history", get(history))
         .route("/api/panes/{id}/keys", post(press_keys))
         .route("/api/panes/{id}/close", post(close))
+        .route("/api/panes/{id}/arrange", post(arrange))
         .route("/api/projects", get(projects))
 }
 
@@ -71,6 +72,7 @@ async fn press_keys(State(hub): State<Arc<Hub>>, Path(id): Path<u32>, Json(keys)
     match keys {
         Keys::Text(text) => pane.type_text(&text).await?,
         Keys::Key(key) => pane.press(&key).await?,
+        Keys::Paste(text) => pane.paste(&text).await?,
     }
     Ok(StatusCode::NO_CONTENT)
 }
@@ -80,9 +82,17 @@ async fn close(Path(id): Path<u32>) -> Result<StatusCode, Refusal> {
     Ok(StatusCode::NO_CONTENT)
 }
 
+async fn arrange(State(hub): State<Arc<Hub>>, Path(id): Path<u32>, Json(change): Json<Arrange>) -> Result<StatusCode, Refusal> {
+    let _typing = hub.typing.lock().await;
+    Pane::of_user(id).arrange(change).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 #[derive(Deserialize)]
 struct NewPane {
     cwd: PathBuf,
+    /// The tmux session it goes to.
+    session: Option<String>,
     program: Program,
 }
 
@@ -94,7 +104,7 @@ async fn open(Json(new): Json<NewPane>) -> Result<Json<Value>, Refusal> {
     if !cwd.is_absolute() || !cwd.is_dir() {
         return Err(Refusal::NoFolder);
     }
-    let id = pane::open(&cwd, new.program).await.map_err(|e| {
+    let id = pane::open(&cwd, new.program, new.session.as_deref()).await.map_err(|e| {
         eprintln!("open a pane in {}: {e}", cwd.display());
         Refusal::NoTmux
     })?;

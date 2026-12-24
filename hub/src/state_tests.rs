@@ -284,3 +284,14 @@ fn a_script_asks_like_claude_does_even_when_quiet() {
     state.scripts.alert("a2".into(), alert("later"), 7);
     assert_eq!((state.notices().jobs.len(), state.notices().alerts.len(), state.snapshot().alerts.len()), (1, 1, 2));
 }
+
+#[test]
+fn an_archived_session_comes_back_with_something_new() {
+    let mut state = State::default();
+    send(&mut state, "Stop", json!({}));
+    assert!(state.archive("s1", true));
+    assert!(state.snapshot().sessions[0].is_archived && state.notices().finished.is_empty());
+    send(&mut state, "UserPromptSubmit", json!({ "prompt": "again" }));
+    assert!(!state.snapshot().sessions[0].is_archived);
+    assert!(!state.archive("other", true));
+}

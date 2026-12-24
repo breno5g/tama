@@ -49,6 +49,8 @@ struct Session {
     finished_at: Option<u64>,
     /// Only its requests are worth a notification.
     is_muted: bool,
+    /// Out of the way until it has something new.
+    is_archived: bool,
     /// The next prompt, as Claude Code suggests it after a turn.
     suggestion: Option<String>,
     writing: Option<Writing>,
@@ -124,6 +126,7 @@ impl State {
             started_at: None,
             finished_at: None,
             is_muted: false,
+            is_archived: false,
             suggestion: None,
             writing: None,
             model: None,
@@ -146,6 +149,7 @@ impl State {
         match kind {
             EventKind::UserPromptSubmit { prompt } => {
                 session.status = Status::Working;
+                session.is_archived = false;
                 session.last_prompt = Some(prompt);
                 session.last_message = None;
                 session.started_at = Some(now);
@@ -176,6 +180,7 @@ impl State {
                 session.status = Status::Working;
             }
             EventKind::PermissionRequest { tool_name, tool_input } => {
+                session.is_archived = false;
                 let (reply, decision) = oneshot::channel();
                 self.requests.insert(
                     request_id,
@@ -226,6 +231,16 @@ impl State {
     /// Returns whether the session exists.
     pub fn mute(&mut self, session_id: &str, is_muted: bool) -> bool {
         self.sessions.get_mut(session_id).map(|session| session.is_muted = is_muted).is_some()
+    }
+
+    /// Returns whether the session exists. What is archived was seen: its notification goes away.
+    pub fn archive(&mut self, session_id: &str, is_archived: bool) -> bool {
+        let Some(session) = self.sessions.get_mut(session_id) else { return false };
+        session.is_archived = is_archived;
+        if is_archived {
+            session.finished_at = None;
+        }
+        true
     }
 
     pub fn use_context(&mut self, session_id: &str, tokens: u64) {
@@ -292,6 +307,7 @@ impl State {
                 last_message: session.last_message.as_deref(),
                 has_terminal: session.terminal.is_some(),
                 is_muted: session.is_muted,
+                is_archived: session.is_archived,
                 suggestion: session.suggestion.as_deref(),
                 model: session.model.as_deref(),
                 context_percent: session.context_used.zip(session.context_size).and_then(|(used, size)| (used * 100).checked_div(size)),
