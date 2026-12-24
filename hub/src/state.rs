@@ -8,47 +8,18 @@
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use serde_json::Value;
 use tokio::sync::oneshot;
 
 use crate::decision::{AnswerError, Decision, hook_output};
+use crate::event::{Event, EventKind};
+use crate::pane::Pane;
 use crate::tmux::Terminal;
 use crate::views::{FinishedView, Notices, RequestView, SessionView, Snapshot, WorkingView};
 
 /// A session killed without `SessionEnd` leaves the list after this long.
 pub const SESSION_TTL_SECS: u64 = 12 * 60 * 60;
-
-#[derive(Debug, Clone, Deserialize)]
-pub struct Event {
-    session_id: String,
-    cwd: String,
-    transcript_path: PathBuf,
-    /// Set when a subagent, not the main conversation, fired the event.
-    agent_id: Option<String>,
-    #[serde(flatten)]
-    kind: EventKind,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(tag = "hook_event_name")]
-enum EventKind {
-    UserPromptSubmit { prompt: String },
-    PermissionRequest { tool_name: String, tool_input: Value },
-    PostToolUse { tool_name: String, tool_input: Value },
-    PostToolUseFailure { tool_name: String, tool_input: Value },
-    PostToolBatch,
-    SubagentStop,
-    /// A batch of lines of the message being written. The hooks run in the
-    /// background, so batches may arrive out of order.
-    MessageDisplay { message_id: String, index: u32, delta: String },
-    Stop { last_assistant_message: Option<String> },
-    StopFailure { last_assistant_message: Option<String> },
-    Interrupt,
-    SessionEnd,
-    #[serde(other)]
-    Unknown,
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -79,6 +50,10 @@ struct Session {
     /// The next prompt, as Claude Code suggests it after a turn.
     suggestion: Option<String>,
     writing: Option<Writing>,
+    model: Option<String>,
+    /// In tokens, like `context_used`.
+    context_size: Option<u64>,
+    context_used: Option<u64>,
     updated_at: u64,
 }
 
@@ -104,21 +79,6 @@ pub struct State {
     requests: HashMap<String, Request>,
 }
 
-impl Event {
-    /// These come many per second, and only matter to who is reading the chat.
-    pub fn is_display(&self) -> bool {
-        matches!(self.kind, EventKind::MessageDisplay { .. })
-    }
-
-    pub fn session_id(&self) -> &str {
-        &self.session_id
-    }
-
-    pub fn ends_turn(&self) -> bool {
-        self.agent_id.is_none() && matches!(self.kind, EventKind::Stop { .. } | EventKind::StopFailure { .. })
-    }
-}
-
 impl State {
     /// Records an event. A permission request also registers `request_id` and
     /// returns the channel its decision will arrive on; the channel closes
@@ -132,7 +92,7 @@ impl State {
         request_id: String,
         now: u64,
     ) -> Option<oneshot::Receiver<Value>> {
-        let Event { session_id, cwd, transcript_path, agent_id, kind } = event;
+        let Event { session_id, cwd, transcript_path, agent_id, model, context_window, kind } = event;
         self.drop_stale_sessions(now);
         self.withdraw_settled(&session_id, &agent_id, &kind);
 
@@ -153,6 +113,9 @@ impl State {
             is_muted: false,
             suggestion: None,
             writing: None,
+            model: None,
+            context_size: None,
+            context_used: None,
             updated_at: now,
         });
         session.cwd = cwd;
@@ -163,6 +126,10 @@ impl State {
         // A background subagent outlives the turn: it must not flip the
         // session's own status.
         let is_main = agent_id.is_none();
+        if is_main {
+            session.model = model.or(session.model.take());
+            session.context_size = context_window.map(|window| window.tokens).or(session.context_size);
+        }
         match kind {
             EventKind::UserPromptSubmit { prompt } => {
                 session.status = Status::Working;
@@ -225,6 +192,12 @@ impl State {
         self.sessions.get_mut(session_id).map(|session| session.is_muted = is_muted).is_some()
     }
 
+    pub fn use_context(&mut self, session_id: &str, tokens: u64) {
+        if let Some(session) = self.sessions.get_mut(session_id) {
+            session.context_used = Some(tokens);
+        }
+    }
+
     pub fn suggest(&mut self, session_id: &str, suggestion: String) {
         // The next turn may have started while the screen was being read.
         if let Some(session) = self.sessions.get_mut(session_id).filter(|session| session.status == Status::Done) {
@@ -256,6 +229,13 @@ impl State {
         Some((0..).map_while(|index| batches.get(&index)).map(String::as_str).collect())
     }
 
+    pub fn session_in(&self, pane: &Pane) -> Option<String> {
+        let is_there = |session: &Session| session.terminal.as_ref().is_some_and(|terminal| terminal.pane() == pane);
+        let sessions = self.sessions.iter().filter(|(_, session)| is_there(session));
+        // An ended session may not have said so: the latest is the one running.
+        sessions.max_by_key(|(_, session)| session.updated_at).map(|(id, _)| id.clone())
+    }
+
     pub fn transcript_path(&self, session_id: &str) -> Option<&PathBuf> {
         self.sessions.get(session_id).map(|session| &session.transcript_path)
     }
@@ -277,6 +257,8 @@ impl State {
                 has_terminal: session.terminal.is_some(),
                 is_muted: session.is_muted,
                 suggestion: session.suggestion.as_deref(),
+                model: session.model.as_deref(),
+                context_percent: session.context_used.zip(session.context_size).and_then(|(used, size)| (used * 100).checked_div(size)),
                 updated_at: session.updated_at,
             })
             .collect();

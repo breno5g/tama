@@ -13,11 +13,13 @@ const RETRY_MS = 1_000
 const REASONS = {
   waiting: 'Há um pedido aberto. Responda a ele antes.',
   dialog: 'O terminal está com um menu ou diálogo aberto. Resolva pela aba Terminal.',
-  gone: 'O Claude não está mais em primeiro plano nesse painel do tmux.',
+  gone: 'O terminal foi fechado, ou o Claude não está mais em primeiro plano nele.',
   no_terminal: 'Esta sessão não está no tmux. Se o setup é novo, reinicie-a.',
   no_session: 'O hub não encontrou a conversa desta sessão.',
   unconfirmed: 'Não consegui confirmar. Confira na aba Terminal antes de repetir.',
   still_working: 'O Claude ainda não parou. Confira na aba Terminal.',
+  no_folder: 'Essa pasta não existe no PC.',
+  no_tmux: 'Não consegui abrir o tmux no PC. Veja o log do hub.',
   not_working: 'O turno já tinha terminado.',
 }
 

@@ -1,0 +1,97 @@
+//! The user's tmux over HTTP: see every pane, type in it, open and close.
+
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Duration;
+
+use axum::extract::{Path, State};
+use axum::http::StatusCode;
+use axum::routing::{get, post};
+use axum::{Json, Router};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use tokio::time::sleep;
+
+use crate::http::{Hub, Keys};
+use crate::live::{self, Updates};
+use crate::pane::{self, Pane, Program};
+use crate::refusal::Refusal;
+
+const PANES_CHECK: Duration = Duration::from_secs(1);
+
+pub fn routes() -> Router<Arc<Hub>> {
+    Router::new()
+        .route("/api/panes", get(panes).post(open))
+        .route("/api/panes/{id}/screen", get(screen))
+        .route("/api/panes/{id}/keys", post(press_keys))
+        .route("/api/panes/{id}/close", post(close))
+        .route("/api/projects", get(projects))
+}
+
+async fn panes(State(hub): State<Arc<Hub>>) -> Updates {
+    live::updates(|sender| async move {
+        let mut shown = None;
+        while !sender.is_closed() {
+            let latest = pane::list(|pane| hub.read(|state| state.session_in(pane))).await;
+            if shown.as_ref() != Some(&latest) {
+                if !live::send(&sender, &latest).await {
+                    return;
+                }
+                shown = Some(latest);
+            }
+            sleep(PANES_CHECK).await;
+        }
+    })
+}
+
+async fn screen(Path(id): Path<u32>) -> Result<Updates, Refusal> {
+    let pane = Pane::of_user(id);
+    let (_, shown) = pane.capture().await?;
+    Ok(live::follow_screen(shown, move || {
+        let pane = pane.clone();
+        async move { Ok(pane.capture().await?.1) }
+    }))
+}
+
+/// Unlike in a Claude session, anything may be running there: the user is
+/// looking at the screen, and whoever has the token can already run commands.
+async fn press_keys(State(hub): State<Arc<Hub>>, Path(id): Path<u32>, Json(keys): Json<Keys>) -> Result<StatusCode, Refusal> {
+    let pane = Pane::of_user(id);
+    let _typing = hub.typing.lock().await;
+    match keys {
+        Keys::Text(text) => pane.type_text(&text).await?,
+        Keys::Key(key) => pane.press(&key).await?,
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn close(Path(id): Path<u32>) -> Result<StatusCode, Refusal> {
+    Pane::of_user(id).close().await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Deserialize)]
+struct NewPane {
+    cwd: PathBuf,
+    program: Program,
+}
+
+async fn open(Json(new): Json<NewPane>) -> Result<Json<Value>, Refusal> {
+    let cwd = match (new.cwd.strip_prefix("~"), std::env::home_dir()) {
+        (Ok(rest), Some(home)) => home.join(rest),
+        _ => new.cwd,
+    };
+    if !cwd.is_absolute() || !cwd.is_dir() {
+        return Err(Refusal::NoFolder);
+    }
+    let id = pane::open(&cwd, new.program).await.map_err(|e| {
+        eprintln!("open a pane in {}: {e}", cwd.display());
+        Refusal::NoTmux
+    })?;
+    Ok(Json(json!({ "id": id })))
+}
+
+async fn projects() -> Json<Vec<PathBuf>> {
+    let reading = tokio::task::spawn_blocking(|| pane::projects().inspect_err(|e| eprintln!("projects: {e}")));
+    Json(reading.await.ok().and_then(Result::ok).unwrap_or_default())
+}

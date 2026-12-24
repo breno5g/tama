@@ -1,7 +1,10 @@
 mod decision;
+mod event;
 mod http;
 mod live;
 mod page;
+mod pane;
+mod panes_api;
 mod presence;
 mod refusal;
 mod service;

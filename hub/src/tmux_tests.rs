@@ -45,12 +45,6 @@ fn keeps_enter_from_doing_something_else() {
 }
 
 #[test]
-fn accepts_only_known_keys() {
-    assert!(["Escape", "C-c", "Up"].into_iter().all(is_key));
-    assert!(!["C-", "C-B", "C-bb", "kill-server", "-X", ""].into_iter().any(is_key));
-}
-
-#[test]
 fn tells_whether_claude_holds_the_terminal() {
     assert_eq!(parse_foreground_tty("7 (my (odd) name) S 1 7 7 34819 7 0"), Some(34819));
     assert_eq!(parse_foreground_tty("7 (claude) S 1 7 7 34819 99 0"), None, "in the background");

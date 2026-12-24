@@ -1,0 +1,243 @@
+//! Any pane of the user's tmux, whatever runs in it, and opening new ones.
+
+use std::io;
+use std::os::unix::fs::MetadataExt;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use serde::{Deserialize, Serialize};
+use tokio::process::Command;
+use tokio::time::sleep;
+
+// Claude Code treats a longer burst as pasted text, which it does not read as
+// the user's own words.
+const BURST_CHARS: usize = 200;
+const BURST_PAUSE: Duration = Duration::from_millis(20);
+const NEW_SESSION_SIZE: [&str; 4] = ["-x", "120", "-y", "40"];
+const FIELDS: &str = "#{pane_id}\t#{session_name}\t#{window_index}\t#{window_name}\t#{pane_current_command}\t#{pane_current_path}\t#{session_attached}";
+
+#[derive(Debug, PartialEq)]
+pub enum TypeError {
+    /// The pane is closed, or Claude is no longer in its foreground.
+    Gone,
+    /// The input box is not on screen: a dialog or a menu is.
+    Dialog,
+    /// Typed, but the screen did not show the expected result.
+    Unconfirmed,
+    Invalid(&'static str),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Pane {
+    socket: String,
+    id: String,
+}
+
+#[derive(Debug, PartialEq, Serialize)]
+pub struct PaneView {
+    /// Without the "%" tmux writes before it.
+    pub id: u32,
+    pub session: String,
+    pub window: u32,
+    pub window_name: String,
+    pub command: String,
+    pub cwd: String,
+    /// Someone has this tmux session open on the computer.
+    pub is_attached: bool,
+    /// The Claude Code session running in it.
+    pub claude: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Program {
+    Claude,
+    Continue,
+    Shell,
+}
+
+impl Program {
+    fn command(self) -> Option<&'static str> {
+        match self {
+            Program::Claude => Some("claude"),
+            Program::Continue => Some("claude --continue"),
+            Program::Shell => None,
+        }
+    }
+}
+
+impl Pane {
+    /// `id` as tmux writes it, like "%7".
+    pub fn new(socket: &str, id: &str) -> Option<Self> {
+        id.strip_prefix('%')?.parse::<u32>().ok()?;
+        Some(Pane { socket: socket.into(), id: id.into() })
+    }
+
+    pub fn of_user(id: u32) -> Self {
+        Pane { socket: user_socket(), id: format!("%{id}") }
+    }
+
+    /// The tty of the pane and what is on its screen.
+    pub async fn capture(&self) -> Result<(String, String), TypeError> {
+        // One tmux call for both: this runs several times per second.
+        let output = self
+            .tmux(&["display-message", "-p", "-t", &self.id, "#{pane_tty}", ";", "capture-pane", "-p", "-t", &self.id])
+            .await?;
+        let (tty, screen) = output.split_once('\n').ok_or(TypeError::Gone)?;
+        Ok((tty.into(), screen.trim_end().into()))
+    }
+
+    pub async fn capture_styled(&self) -> Result<String, TypeError> {
+        self.tmux(&["capture-pane", "-p", "-e", "-t", &self.id]).await
+    }
+
+    pub async fn tty(&self) -> Result<String, TypeError> {
+        Ok(self.tmux(&["display-message", "-p", "-t", &self.id, "#{pane_tty}"]).await?.trim().into())
+    }
+
+    pub async fn press(&self, key: &str) -> Result<(), TypeError> {
+        if !is_key(key) {
+            return Err(TypeError::Invalid("unknown key"));
+        }
+        self.tmux(&["send-keys", "-t", &self.id, key]).await.map(drop)
+    }
+
+    pub async fn type_text(&self, text: &str) -> Result<(), TypeError> {
+        if text.chars().any(char::is_control) {
+            return Err(TypeError::Invalid("control characters are not text"));
+        }
+        let chars: Vec<char> = text.chars().collect();
+        for burst in chars.chunks(BURST_CHARS) {
+            let mut burst: String = burst.iter().collect();
+            // tmux takes a final ";" as the end of its own command.
+            if burst.ends_with(';') {
+                burst.insert(burst.len() - 1, '\\');
+            }
+            self.tmux(&["send-keys", "-t", &self.id, "-l", "--", &burst]).await?;
+            sleep(BURST_PAUSE).await;
+        }
+        Ok(())
+    }
+
+    pub async fn close(&self) -> Result<(), TypeError> {
+        self.tmux(&["kill-pane", "-t", &self.id]).await.map(drop)
+    }
+
+    async fn tmux(&self, args: &[&str]) -> Result<String, TypeError> {
+        run(Command::new("tmux").args(["-u", "-S", &self.socket]).args(args)).await.map_err(|failure| {
+            eprintln!("tmux {} on {}: {failure}", args[0], self.id);
+            TypeError::Gone
+        })
+    }
+}
+
+/// Every pane of the user's tmux; empty when it is not running. `claude_in`
+/// tells which Claude Code session runs in a pane.
+pub async fn list(claude_in: impl Fn(&Pane) -> Option<String>) -> Vec<PaneView> {
+    let socket = user_socket();
+    let output = run(Command::new("tmux").args(["-u", "-S", &socket, "list-panes", "-a", "-F", FIELDS])).await;
+    let panes = output.unwrap_or_default();
+    panes.lines().filter_map(|line| parse_pane(line, |id| claude_in(&Pane { socket: socket.clone(), id: id.into() }))).collect()
+}
+
+fn parse_pane(line: &str, claude_in: impl Fn(&str) -> Option<String>) -> Option<PaneView> {
+    let [id, session, window, window_name, command, cwd, attached] = line.split('\t').collect::<Vec<_>>()[..] else {
+        return None;
+    };
+    Some(PaneView {
+        id: id.strip_prefix('%')?.parse().ok()?,
+        session: session.into(),
+        window: window.parse().ok()?,
+        window_name: window_name.into(),
+        command: command.into(),
+        cwd: cwd.into(),
+        is_attached: attached != "0",
+        claude: claude_in(id),
+    })
+}
+
+/// Opens a window in the background and starts `program` in it.
+pub async fn open(cwd: &Path, program: Program) -> io::Result<u32> {
+    let place = ["-d", "-P", "-F", "#{pane_id}", "-c"];
+    let window = run(Command::new("tmux").args(["-u", "-S", &user_socket(), "new-window"]).args(place).arg(cwd)).await;
+    let id = match window {
+        Ok(id) => id,
+        // tmux is not running. In a scope of its own, it outlives the hub's service.
+        Err(_) => {
+            let mut tmux = Command::new("systemd-run");
+            tmux.args(["--user", "--scope", "--quiet", "--collect", "tmux", "-u", "-L", "default", "new-session"]);
+            run(tmux.args(NEW_SESSION_SIZE).args(place).arg(cwd).env_remove("TMUX")).await?
+        }
+    };
+    let pane = Pane::new(&user_socket(), id.trim()).ok_or_else(|| io::Error::other("tmux did not say which pane it opened"))?;
+    if let Some(command) = program.command() {
+        // Typed into the shell, so the user's own PATH and aliases apply, and the shell stays when it ends.
+        let typing = async {
+            pane.type_text(command).await?;
+            pane.press("Enter").await
+        };
+        typing.await.map_err(|_| io::Error::other("the new pane closed at once"))?;
+    }
+    id.trim().trim_start_matches('%').parse().map_err(io::Error::other)
+}
+
+/// Where Claude Code has been used, the latest first.
+pub fn projects() -> io::Result<Vec<PathBuf>> {
+    let home = std::env::home_dir().ok_or_else(|| io::Error::other("no home directory"))?;
+    let config: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(home.join(".claude.json"))?)?;
+    let known = config["projects"].as_object().map(|projects| projects.keys().map(PathBuf::from).collect::<Vec<_>>());
+    let used_at = |project: &Path| {
+        let folder: String = project.to_string_lossy().chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect();
+        std::fs::metadata(home.join(".claude/projects").join(folder)).and_then(|folder| folder.modified()).ok()
+    };
+    let mut projects = known.unwrap_or_default();
+    projects.retain(|project| !project.starts_with("/tmp") && project.is_dir());
+    projects.sort_by_cached_key(|project| std::cmp::Reverse(used_at(project)));
+    Ok(projects)
+}
+
+/// The server that a plain `tmux` uses.
+fn user_socket() -> String {
+    let dir = std::env::var("TMUX_TMPDIR").unwrap_or_else(|_| "/tmp".into());
+    let uid = std::fs::metadata("/proc/self").map_or(0, |process| process.uid());
+    format!("{dir}/tmux-{uid}/default")
+}
+
+async fn run(command: &mut Command) -> io::Result<String> {
+    let output = command.output().await?;
+    if output.status.success() {
+        return Ok(String::from_utf8_lossy(&output.stdout).into_owned());
+    }
+    Err(io::Error::other(String::from_utf8_lossy(&output.stderr).trim().to_string()))
+}
+
+fn is_key(key: &str) -> bool {
+    const NAMED: [&str; 9] = ["Escape", "Enter", "Tab", "BTab", "BSpace", "Up", "Down", "Left", "Right"];
+    NAMED.contains(&key) || matches!(key.as_bytes(), [b'C', b'-', b'a'..=b'z'])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn accepts_only_known_keys() {
+        assert!(["Escape", "C-c", "Up"].into_iter().all(is_key));
+        assert!(!["C-", "C-B", "C-bb", "kill-server", "-X", ""].into_iter().any(is_key));
+    }
+
+    #[test]
+    fn accepts_only_pane_ids() {
+        assert!(Pane::new("/s", "%7").is_some());
+        assert!(["7", "%", "%7; kill-server", "main"].iter().all(|id| Pane::new("/s", id).is_none()));
+    }
+
+    #[test]
+    fn reads_the_list_of_panes() {
+        let pane = parse_pane("%7\twork\t2\tmy tests\tzsh\t/work/a b\t1", |id| (id == "%7").then(|| "s1".into())).unwrap();
+        assert_eq!((pane.id, pane.session.as_str(), pane.window, pane.window_name.as_str()), (7, "work", 2, "my tests"));
+        assert_eq!((pane.command.as_str(), pane.cwd.as_str(), pane.is_attached), ("zsh", "/work/a b", true));
+        assert_eq!(pane.claude.as_deref(), Some("s1"));
+        assert_eq!(parse_pane("no server running", |_| None), None);
+    }
+}

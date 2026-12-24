@@ -252,3 +252,14 @@ fn keeps_the_suggestion_until_the_next_prompt() {
     state.suggest("s1", "read too late".into());
     assert_eq!(suggestion(&state), None);
 }
+
+#[test]
+fn tells_the_model_and_how_much_context_is_taken() {
+    let mut state = State::default();
+    let measured = |model: &str| json!({ "model": model, "context_window": { "context_window_size": 200_000 } });
+    send(&mut state, "PostToolBatch", measured("claude-opus-5-6"));
+    send(&mut state, "PostToolBatch", by_agent(measured("claude-haiku-5-5")));
+    state.use_context("s1", 50_000);
+    let snapshot = state.snapshot();
+    assert_eq!((snapshot.sessions[0].model, snapshot.sessions[0].context_percent), (Some("claude-opus-5-6"), Some(25)));
+}

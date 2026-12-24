@@ -5,18 +5,14 @@
 //! message is only written into its empty input box.
 
 use std::fs;
-use std::io;
 use std::os::unix::fs::MetadataExt;
 use std::path::Path;
 use std::time::Duration;
 
-use tokio::process::Command;
 use tokio::time::sleep;
 
-// Claude Code treats a longer burst as pasted text, which it does not read as
-// the user's own words.
-const BURST_CHARS: usize = 200;
-const BURST_PAUSE: Duration = Duration::from_millis(20);
+use crate::pane::{Pane, TypeError};
+
 const REDRAW_PAUSE: Duration = Duration::from_millis(50);
 const REDRAW_ATTEMPTS: usize = 40;
 // Long messages scroll inside the box: only their end is sure to be visible.
@@ -24,20 +20,8 @@ const VISIBLE_TAIL_CHARS: usize = 30;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Terminal {
-    socket: String,
-    pane: String,
+    pane: Pane,
     claude_pid: u32,
-}
-
-#[derive(Debug, PartialEq)]
-pub enum TypeError {
-    /// Claude is no longer in the foreground of that pane.
-    Gone,
-    /// The input box is not on screen: a dialog or a menu is.
-    Dialog,
-    /// Typed, but the screen did not show the expected result.
-    Unconfirmed,
-    Invalid(&'static str),
 }
 
 impl Terminal {
@@ -45,18 +29,14 @@ impl Terminal {
     /// Claude outside tmux, or one started by a script inside someone else's pane.
     pub fn from_hook(tmux: &str, pane: &str, claude_pid: &str) -> Option<Self> {
         let socket = tmux.rsplitn(3, ',').nth(2)?;
-        let is_pane = pane.strip_prefix('%').is_some_and(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()));
+        let pane = Pane::new(socket, pane)?;
         let claude_pid = claude_pid.parse().ok()?;
-        (is_pane && foreground_tty(claude_pid).is_some()).then(|| Terminal {
-            socket: socket.into(),
-            pane: pane.into(),
-            claude_pid,
-        })
+        foreground_tty(claude_pid).is_some().then_some(Terminal { pane, claude_pid })
     }
 
     #[cfg(test)]
     pub fn fake() -> Self {
-        Terminal { socket: String::new(), pane: "%0".into(), claude_pid: u32::MAX }
+        Terminal { pane: Pane::of_user(0), claude_pid: u32::MAX }
     }
 
     pub fn is_alive(&self) -> bool {
@@ -64,29 +44,23 @@ impl Terminal {
     }
 
     pub async fn screen(&self) -> Result<String, TypeError> {
-        // One tmux call for both: this runs several times per second.
-        let output = self
-            .tmux(&["display-message", "-p", "-t", &self.pane, "#{pane_tty}", ";", "capture-pane", "-p", "-t", &self.pane])
-            .await?;
-        let (pane_tty, screen) = output.split_once('\n').ok_or(TypeError::Gone)?;
-        self.check_tty(pane_tty)?;
-        Ok(screen.trim_end().into())
+        let (tty, screen) = self.pane.capture().await?;
+        self.check_tty(&tty)?;
+        Ok(screen)
     }
 
     pub async fn press(&self, key: &str) -> Result<(), TypeError> {
-        if !is_key(key) {
-            return Err(TypeError::Invalid("unknown key"));
-        }
         self.check_foreground().await?;
-        self.send_key(key).await
+        self.pane.press(key).await
     }
 
     pub async fn type_text(&self, text: &str) -> Result<(), TypeError> {
-        if text.chars().any(char::is_control) {
-            return Err(TypeError::Invalid("control characters are not text"));
-        }
         self.check_foreground().await?;
-        self.send_text(text).await
+        self.pane.type_text(text).await
+    }
+
+    pub fn pane(&self) -> &Pane {
+        &self.pane
     }
 
     pub async fn send_message(&self, message: &str) -> Result<(), TypeError> {
@@ -94,18 +68,18 @@ impl Terminal {
         self.check_foreground().await?;
         if !self.input_box().await?.ok_or(TypeError::Dialog)?.typed.is_empty() {
             // Claude Code puts the stashed draft back after the message is sent.
-            self.send_key("C-s").await?;
+            self.pane.press("C-s").await?;
             self.wait_for_box(|draft| draft.is_some_and(str::is_empty)).await?;
         }
         for (index, line) in message.split('\n').enumerate() {
             if index > 0 {
-                self.send_key("C-j").await?;
+                self.pane.press("C-j").await?;
             }
-            self.send_text(line).await?;
+            self.pane.type_text(line).await?;
         }
         let tail = visible_tail(&message);
         self.wait_for_box(|typed| typed.is_some_and(|typed| typed.ends_with(&tail))).await?;
-        self.send_key("Enter").await?;
+        self.pane.press("Enter").await?;
         self.wait_for_box(|left| !left.is_some_and(|left| left.ends_with(&tail))).await
     }
 
@@ -127,47 +101,16 @@ impl Terminal {
     }
 
     async fn input_box(&self) -> Result<Option<InputBox>, TypeError> {
-        let screen = self.tmux(&["capture-pane", "-p", "-e", "-t", &self.pane]).await?;
-        Ok(find_input_box(&screen))
-    }
-
-    async fn send_key(&self, key: &str) -> Result<(), TypeError> {
-        self.tmux(&["send-keys", "-t", &self.pane, key]).await.map(drop)
-    }
-
-    async fn send_text(&self, text: &str) -> Result<(), TypeError> {
-        let chars: Vec<char> = text.chars().collect();
-        for burst in chars.chunks(BURST_CHARS) {
-            let mut burst: String = burst.iter().collect();
-            // tmux takes a final ";" as the end of its own command.
-            if burst.ends_with(';') {
-                burst.insert(burst.len() - 1, '\\');
-            }
-            self.tmux(&["send-keys", "-t", &self.pane, "-l", "--", &burst]).await?;
-            sleep(BURST_PAUSE).await;
-        }
-        Ok(())
+        Ok(find_input_box(&self.pane.capture_styled().await?))
     }
 
     async fn check_foreground(&self) -> Result<(), TypeError> {
-        let pane_tty = self.tmux(&["display-message", "-p", "-t", &self.pane, "#{pane_tty}"]).await?;
-        self.check_tty(pane_tty.trim())
+        self.check_tty(&self.pane.tty().await?)
     }
 
     fn check_tty(&self, pane_tty: &str) -> Result<(), TypeError> {
         let pane_device = fs::metadata(pane_tty).map_err(|_| TypeError::Gone)?.rdev();
         if foreground_tty(self.claude_pid) == Some(pane_device) { Ok(()) } else { Err(TypeError::Gone) }
-    }
-
-    async fn tmux(&self, args: &[&str]) -> Result<String, TypeError> {
-        let output = Command::new("tmux").args(["-u", "-S"]).arg(&self.socket).args(args).output().await;
-        let failure = match output {
-            Ok(output) if output.status.success() => return Ok(String::from_utf8_lossy(&output.stdout).into_owned()),
-            Ok(output) => io::Error::other(String::from_utf8_lossy(&output.stderr).trim().to_string()),
-            Err(e) => e,
-        };
-        eprintln!("tmux {} on {}: {failure}", args[0], self.pane);
-        Err(TypeError::Gone)
     }
 }
 
@@ -183,11 +126,6 @@ fn parse_foreground_tty(stat: &str) -> Option<u64> {
         stat.rsplit_once(')')?.1.split_whitespace().skip(1).take(5).map_while(|field| field.parse().ok()).collect();
     let [_parent, group, _session, tty, foreground_group] = fields[..] else { return None };
     (tty != 0 && group == foreground_group).then_some(tty as u64)
-}
-
-fn is_key(key: &str) -> bool {
-    const NAMED: [&str; 9] = ["Escape", "Enter", "Tab", "BTab", "BSpace", "Up", "Down", "Left", "Right"];
-    NAMED.contains(&key) || matches!(key.as_bytes(), [b'C', b'-', b'a'..=b'z'])
 }
 
 fn typeable(message: &str) -> Result<String, TypeError> {

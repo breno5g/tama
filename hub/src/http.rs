@@ -23,11 +23,14 @@ use tokio_stream::{Stream, StreamExt};
 use crate::decision::{AnswerError, Decision};
 use crate::live;
 use crate::page::page_file;
+use crate::panes_api;
 use crate::presence;
 use crate::random_hex;
 use crate::refusal::Refusal;
-use crate::state::{self, Event, Status};
-use crate::tmux::{Terminal, TypeError};
+use crate::event::Event;
+use crate::state::{self, Status};
+use crate::pane::TypeError;
+use crate::tmux::Terminal;
 
 // Tool events carry whole file contents.
 const HOOK_BODY_LIMIT_BYTES: usize = 64 * 1024 * 1024;
@@ -41,7 +44,7 @@ pub struct Hub {
     changed: watch::Sender<()>,
     token: String,
     /// Two messages typed at once would mix.
-    typing: tokio::sync::Mutex<()>,
+    pub typing: tokio::sync::Mutex<()>,
 }
 
 impl Hub {
@@ -107,6 +110,7 @@ pub fn api_routes(hub: Arc<Hub>) -> Router {
         .route("/api/sessions/{id}/mute", post(mute))
         .route("/api/sessions/{id}/screen", get(live::screen))
         .route("/api/sessions/{id}/keys", post(press_keys))
+        .merge(panes_api::routes())
         .route_layer(middleware::from_fn_with_state(hub.clone(), require_token))
         .with_state(hub)
         .route("/", get(|| page_file(Path("index.html".into()))))
@@ -148,7 +152,10 @@ async fn hook(State(hub): State<Arc<Hub>>, headers: HeaderMap, Json(event): Json
         return Json(json!({}));
     }
     if event.ends_turn() {
-        tokio::spawn(live::watch_suggestion(hub.clone(), event.session_id().into()));
+        tokio::spawn(live::watch_suggestion(hub.clone(), event.session_id.clone()));
+    }
+    if event.agent_id.is_none() && event.context_window.is_some() {
+        tokio::spawn(live::measure_context(hub.clone(), event.session_id.clone()));
     }
     let is_user_here = event.ends_turn() && presence::is_in_use().await;
     let id = random_hex(8);
@@ -240,7 +247,7 @@ async fn mute(State(hub): State<Arc<Hub>>, Path(id): Path<String>, Json(mute): J
 
 #[derive(Deserialize)]
 #[serde(rename_all = "lowercase")]
-enum Keys {
+pub enum Keys {
     Text(String),
     Key(String),
 }

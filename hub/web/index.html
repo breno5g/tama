@@ -17,8 +17,20 @@
   <button id="show-chat" aria-pressed="true">Chat</button>
   <button id="show-terminal" aria-pressed="false">Terminal</button>
   <button id="mute">Silenciar</button>
+  <button id="close-pane">Fechar</button>
 </nav>
 
+<div id="about" hidden>
+  <span id="model"></span>
+  <label>Mostrar
+    <select id="detail">
+      <option value="open">tudo aberto</option>
+      <option value="summary" selected>resumido</option>
+      <option value="failures">só ações com erro</option>
+      <option value="messages">só mensagens</option>
+    </select>
+  </label>
+</div>
 <div id="chat" role="log" aria-label="Conversa" tabindex="0" hidden></div>
 <button id="to-end" hidden>↓ Ir para o fim</button>
 <pre id="screen" role="region" aria-label="Terminal" tabindex="0" hidden></pre>
@@ -41,7 +53,41 @@
     autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="enter">
 </div>
 
-<main id="sessions"></main>
+<dialog id="confirm-close" aria-labelledby="closing">
+  <form method="dialog">
+    <p id="closing"></p>
+    <div class="buttons">
+      <button value="">Cancelar</button>
+      <button value="close">Fechar</button>
+    </div>
+  </form>
+</dialog>
+
+<main id="home">
+  <div id="sessions"></div>
+  <details id="open-new">
+    <summary>Abrir no PC</summary>
+    <form id="new-pane">
+      <label>Pasta
+        <select id="projects"><option value="">Outra pasta…</option></select>
+      </label>
+      <label id="other-folder">Caminho da pasta
+        <input name="cwd" required autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="~/projeto">
+      </label>
+      <label>O quê
+        <select name="program">
+          <option value="claude">Claude, conversa nova</option>
+          <option value="continue">Claude, continuar a última conversa</option>
+          <option value="shell">Só o terminal</option>
+        </select>
+      </label>
+      <button>Abrir</button>
+      <p id="new-pane-status" role="status"></p>
+    </form>
+  </details>
+  <h2>Terminais do tmux</h2>
+  <div id="panes"></div>
+</main>
 <p id="open-app" hidden><a>Usar no app tama, com notificações</a></p>
 </body>
 </html>

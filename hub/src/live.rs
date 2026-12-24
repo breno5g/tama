@@ -12,6 +12,7 @@ use tokio::time::sleep;
 use tokio_stream::wrappers::ReceiverStream;
 
 use crate::http::Hub;
+use crate::pane::TypeError;
 use crate::refusal::Refusal;
 use crate::state::Status;
 use crate::transcript::{self, Entry};
@@ -23,8 +24,10 @@ const SUGGESTION_CHECK: Duration = Duration::from_millis(500);
 /// Claude Code asks the model for the suggestion after the turn, or skips it.
 const SUGGESTION_CHECKS: u32 = 40;
 
-type Updates = Sse<KeepAliveStream<ReceiverStream<Result<Event, Infallible>>>>;
-type Sender = mpsc::Sender<Result<Event, Infallible>>;
+const TRANSCRIPT_DELAY: Duration = Duration::from_millis(500);
+
+pub type Updates = Sse<KeepAliveStream<ReceiverStream<Result<Event, Infallible>>>>;
+pub type Sender = mpsc::Sender<Result<Event, Infallible>>;
 
 #[derive(Deserialize)]
 pub struct ChatPosition {
@@ -50,13 +53,23 @@ pub async fn chat(
 
 pub async fn screen(State(hub): State<Arc<Hub>>, Path(id): Path<String>) -> Result<Updates, Refusal> {
     let terminal = hub.read(|state| state.terminal(&id).cloned()).ok_or(Refusal::NoTerminal)?;
-    let mut shown = terminal.screen().await?;
-    Ok(updates(|sender| async move {
+    let shown = terminal.screen().await?;
+    Ok(follow_screen(shown, move || {
+        let terminal = terminal.clone();
+        async move { terminal.screen().await }
+    }))
+}
+
+pub fn follow_screen<F>(mut shown: String, capture: impl Fn() -> F + Send + 'static) -> Updates
+where
+    F: Future<Output = Result<String, TypeError>> + Send,
+{
+    updates(|sender| async move {
         while send(&sender, &shown).await {
             loop {
                 sleep(SCREEN_CHECK).await;
                 // The client asks again and is told why it ended.
-                let Ok(latest) = terminal.screen().await else { return };
+                let Ok(latest) = capture().await else { return };
                 if sender.is_closed() {
                     return;
                 }
@@ -66,7 +79,20 @@ pub async fn screen(State(hub): State<Arc<Hub>>, Path(id): Path<String>) -> Resu
                 }
             }
         }
-    }))
+    })
+}
+
+/// The hooks tell the size of the context, and the transcript how much is taken.
+pub async fn measure_context(hub: Arc<Hub>, id: String) {
+    // The transcript is written a moment after the hook runs.
+    sleep(TRANSCRIPT_DELAY).await;
+    let Some(path) = hub.read(|state| state.transcript_path(&id).cloned()) else { return };
+    let reading = tokio::task::spawn_blocking(move || {
+        transcript::read_context_used(&path).inspect_err(|e| eprintln!("context: {}: {e}", path.display()))
+    });
+    if let Ok(Ok(Some(tokens))) = reading.await {
+        hub.update(|state| state.use_context(&id, tokens));
+    }
 }
 
 /// No hook reports the suggestion: it is only on the screen.
@@ -85,13 +111,13 @@ pub async fn watch_suggestion(hub: Arc<Hub>, id: String) {
     }
 }
 
-fn updates<F: Future<Output = ()> + Send + 'static>(follow: impl FnOnce(Sender) -> F) -> Updates {
+pub fn updates<F: Future<Output = ()> + Send + 'static>(follow: impl FnOnce(Sender) -> F) -> Updates {
     let (sender, receiver) = mpsc::channel(1);
     tokio::spawn(follow(sender));
     Sse::new(ReceiverStream::new(receiver)).keep_alive(KeepAlive::default())
 }
 
-async fn send(sender: &Sender, update: &impl Serialize) -> bool {
+pub async fn send(sender: &Sender, update: &impl Serialize) -> bool {
     let event = Event::default().json_data(update).expect("updates are plain JSON");
     sender.send(Ok(event)).await.is_ok()
 }

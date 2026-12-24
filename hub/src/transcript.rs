@@ -1,7 +1,7 @@
 //! Reads a session's conversation from the JSONL file Claude Code keeps.
 
 use std::fs::File;
-use std::io::{self, BufRead, BufReader, Seek, SeekFrom};
+use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom};
 use std::path::Path;
 
 use serde::Serialize;
@@ -10,6 +10,8 @@ use serde_json::Value;
 /// How much of a long conversation is shown when it is opened.
 const OPENING_ENTRIES: usize = 300;
 const TOOL_TEXT_CHARS: usize = 4_000;
+/// Enough for the last answer, unless a huge file was read after it.
+const TAIL_BYTES: u64 = 512 * 1024;
 
 #[derive(Debug, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
@@ -17,10 +19,20 @@ pub enum Entry {
     User { text: String },
     Assistant { text: String },
     Tool { id: String, name: String, input: String },
-    Result { id: String, text: String, is_error: bool },
+    Result { id: String, text: String, is_error: bool, diff: Option<Diff> },
+    /// A change in Claude's task list; `subject` comes only when it is created.
+    Task { id: String, subject: Option<String>, status: String },
+    Thinking { text: String },
     Finished { duration_ms: u64 },
     Interrupted,
     Compacted,
+}
+
+#[derive(Debug, PartialEq, Serialize)]
+pub struct Diff {
+    added: usize,
+    removed: usize,
+    text: String,
 }
 
 impl Entry {
@@ -62,8 +74,29 @@ pub fn read_chat(path: &Path, after: Option<u64>) -> io::Result<Chat> {
         }
     }
     let excess = if after.is_none() { entries.len().saturating_sub(OPENING_ENTRIES) } else { 0 };
-    entries.drain(..excess);
-    Ok(Chat { entries, is_partial: excess > 0, next })
+    let is_kept = |index: usize, entry: &Entry| index >= excess || matches!(entry, Entry::Task { .. });
+    let entries = entries.into_iter().enumerate().filter(|(index, entry)| is_kept(*index, entry)).map(|(_, entry)| entry);
+    Ok(Chat { entries: entries.collect(), is_partial: excess > 0, next })
+}
+
+/// Tokens taken by the conversation, as of Claude's last answer.
+pub fn read_context_used(path: &Path) -> io::Result<Option<u64>> {
+    let mut file = File::open(path)?;
+    let start = file.metadata()?.len().saturating_sub(TAIL_BYTES);
+    file.seek(SeekFrom::Start(start))?;
+    let mut tail = Vec::new();
+    file.read_to_end(&mut tail)?;
+    Ok(tail.rsplit(|byte| *byte == b'\n').filter_map(|line| serde_json::from_slice(line).ok()).find_map(|record| context_used(&record)))
+}
+
+fn context_used(record: &Value) -> Option<u64> {
+    if record["type"] != "assistant" || record["isSidechain"] == true {
+        return None;
+    }
+    let usage = &record["message"]["usage"];
+    let tokens = ["input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens"];
+    // Notices that Claude Code writes itself, such as API errors, use none.
+    Some(tokens.iter().filter_map(|kind| usage[kind].as_u64()).sum()).filter(|used| *used > 0)
 }
 
 fn entries_of(record: &Value) -> Vec<Entry> {
@@ -73,7 +106,14 @@ fn entries_of(record: &Value) -> Vec<Entry> {
     }
     let content = &record["message"]["content"];
     match record["type"].as_str() {
-        Some("user") => blocks(content).iter().filter_map(user_entry).collect(),
+        Some("user") => {
+            let outcome = &record["toolUseResult"];
+            let entries = blocks(content).into_iter().filter_map(|block| user_entry(&block)).map(|entry| match entry {
+                Entry::Result { id, text, is_error, .. } => Entry::Result { id, text, is_error, diff: diff_of(outcome) },
+                other => other,
+            });
+            entries.chain(task_change(outcome)).collect()
+        }
         Some("assistant") => blocks(content).iter().filter_map(assistant_entry).collect(),
         Some("system") => match record["subtype"].as_str() {
             Some("turn_duration") => {
@@ -108,13 +148,45 @@ fn user_entry(block: &Value) -> Option<Entry> {
             id: block["tool_use_id"].as_str()?.into(),
             text: clip(&plain_text(&block["content"])),
             is_error: block["is_error"] == true,
+            diff: None,
         }),
         _ => None,
     }
 }
 
+/// What an edit changed, which Claude Code records with its result.
+fn diff_of(outcome: &Value) -> Option<Diff> {
+    let lines: Vec<String> = if outcome["type"] == "create" {
+        outcome["content"].as_str()?.lines().map(|line| format!("+{line}")).collect()
+    } else {
+        let hunk_lines = |hunk: &Value| {
+            let header = format!("@@ linha {}", hunk["newStart"]);
+            let lines = hunk["lines"].as_array().cloned().unwrap_or_default();
+            std::iter::once(header).chain(lines.iter().filter_map(Value::as_str).map(str::to_string)).collect::<Vec<_>>()
+        };
+        outcome["structuredPatch"].as_array()?.iter().flat_map(hunk_lines).collect()
+    };
+    let count = |sign: char| lines.iter().filter(|line| line.starts_with(sign)).count();
+    let (added, removed) = (count('+'), count('-'));
+    (added + removed > 0).then(|| Diff { added, removed, text: clip(&lines.join("\n")) })
+}
+
+fn task_change(outcome: &Value) -> Option<Entry> {
+    let text = |value: &Value| value.as_str().map(str::to_string);
+    if let Some(id) = text(&outcome["task"]["id"]) {
+        let status = text(&outcome["task"]["status"]).unwrap_or_else(|| "pending".into());
+        return Some(Entry::Task { id, subject: text(&outcome["task"]["subject"]), status });
+    }
+    Some(Entry::Task { id: text(&outcome["taskId"])?, subject: None, status: text(&outcome["statusChange"]["to"])? })
+}
+
 fn assistant_entry(block: &Value) -> Option<Entry> {
     match block["type"].as_str()? {
+        "thinking" => {
+            // Often empty: Claude Code only records that it happened.
+            let text = block["thinking"].as_str()?.trim();
+            (!text.is_empty()).then(|| Entry::Thinking { text: text.into() })
+        }
         "text" => {
             let text = block["text"].as_str()?.trim();
             (!text.is_empty()).then(|| Entry::Assistant { text: text.into() })

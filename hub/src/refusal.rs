@@ -3,12 +3,14 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use serde_json::json;
 
-use crate::tmux::TypeError;
+use crate::pane::TypeError;
 
 /// Why nothing was typed, or why it is not certain that it worked.
 pub enum Refusal {
     NoSession,
     NoTerminal,
+    NoFolder,
+    NoTmux,
     Waiting,
     NotWorking,
     StillWorking,
@@ -26,6 +28,8 @@ impl IntoResponse for Refusal {
         let (status, error) = match self {
             Refusal::NoSession => (StatusCode::NOT_FOUND, "no_session"),
             Refusal::NoTerminal => (StatusCode::CONFLICT, "no_terminal"),
+            Refusal::NoFolder => (StatusCode::UNPROCESSABLE_ENTITY, "no_folder"),
+            Refusal::NoTmux => (StatusCode::BAD_GATEWAY, "no_tmux"),
             Refusal::Waiting => (StatusCode::CONFLICT, "waiting"),
             Refusal::NotWorking => (StatusCode::CONFLICT, "not_working"),
             Refusal::StillWorking => (StatusCode::CONFLICT, "still_working"),

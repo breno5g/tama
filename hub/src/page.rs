@@ -11,6 +11,7 @@ pub async fn page_file(Path(file): Path<String>) -> Response {
         "style.css" => ("text/css", include_str!("../web/style.css")),
         "app.js" => ("text/javascript", include_str!("../web/app.js")),
         "hub.js" => ("text/javascript", include_str!("../web/hub.js")),
+        "panes.js" => ("text/javascript", include_str!("../web/panes.js")),
         "requests.js" => ("text/javascript", include_str!("../web/requests.js")),
         "chat.js" => ("text/javascript", include_str!("../web/chat.js")),
         "terminal.js" => ("text/javascript", include_str!("../web/terminal.js")),

@@ -17,22 +17,22 @@ mude só o estado. "Hub" é o `hub/`; "V1" é o app de terminal, que continua co
 |---|---|---|---|---|
 | 1. Conexão e rede | 2 | 1 | 14 | 17 |
 | 2. Terminal | 2 | 2 | 14 | 18 |
-| 3. tmux e outros multiplexadores | 1 | 0 | 13 | 14 |
-| 4. Barra lateral | 0 | 0 | 11 | 11 |
-| 5. Chat | 10 | 0 | 14 | 24 |
-| 6. Central de agentes | 7 | 0 | 8 | 15 |
+| 3. tmux e outros multiplexadores | 1 | 3 | 10 | 14 |
+| 4. Barra lateral | 2 | 1 | 8 | 11 |
+| 5. Chat | 14 | 1 | 9 | 24 |
+| 6. Central de agentes | 9 | 0 | 6 | 15 |
 | 7. Notificações | 5 | 7 | 1 | 13 |
 | 8. Código | 0 | 0 | 11 | 11 |
 | 9. Anexos e voz | 0 | 0 | 9 | 9 |
 | 10. Preview | 0 | 0 | 8 | 8 |
 | 11. Gestos e runas | 0 | 0 | 5 | 5 |
 | 12. Chief | 0 | 1 | 8 | 9 |
-| 13. Outros agentes | 1 | 0 | 4 | 5 |
+| 13. Outros agentes | 2 | 0 | 3 | 5 |
 | 14. Hub no PC | 3 | 0 | 9 | 12 |
 | 15. Segurança | 2 | 2 | 4 | 8 |
 | 16. App e aparência | 0 | 3 | 7 | 10 |
 | 17. Recursos do iPhone | 0 | 0 | 5 | 5 |
-| **Total** | **33** | **16** | **145** | **194** |
+| **Total** | **42** | **21** | **131** | **194** |
 
 ## 1. Conexão e rede
 
@@ -64,7 +64,7 @@ Fontes: [sessões](https://getmoshi.app/docs/terminal-sessions), [rolagem](https
 
 | ID | Recurso | Pronto quando | tama | Etapa |
 |---|---|---|---|---|
-| TERM-01 | Terminal completo | Roda TUIs (Claude, vim, htop) com cor, cursor e redimensionamento | 🟡 espelho sem cor, atualizado a cada 0,5 s | 3 |
+| TERM-01 | Terminal completo | Roda TUIs (Claude, vim, htop) com cor, cursor e redimensionamento | 🟡 espelho ao vivo, sem cor e na largura do PC | 3 |
 | TERM-02 | Digitação direta | O que se digita no celular chega ao painel na hora | ✅ | 2 |
 | TERM-03 | Vários terminais abertos | Minimizar, voltar, reordenar, fechar um ou todos; prévia ao vivo | ⬜ | 3 |
 | TERM-04 | Rolagem | Arrastar rola o histórico do tmux; saída nova não tira você do lugar | ⬜ | 3 |
@@ -90,9 +90,9 @@ Fontes: [matriz](https://getmoshi.app/docs/multiplexer), [tmux](https://getmoshi
 | ID | Recurso | Pronto quando | tama | Etapa |
 |---|---|---|---|---|
 | MUX-01 | Ligar sessão do Claude ao painel | O hub sabe em qual painel do tmux cada sessão está | ✅ | 2 |
-| MUX-02 | Lista de sessões do tmux | Janelas, última atividade e se está em uso | ⬜ | 3 |
-| MUX-03 | Trocar janela, painel e sessão | Por toque e por gesto | ⬜ | 3 |
-| MUX-04 | Criar, renomear, mover e fechar | Janela, painel e sessão, com confirmação ao fechar | ⬜ | 4 |
+| MUX-02 | Lista de sessões do tmux | Janelas, última atividade e se está em uso | 🟡 falta a última atividade | 3 |
+| MUX-03 | Trocar janela, painel e sessão | Por toque e por gesto | 🟡 por toque; falta por gesto | 3 |
+| MUX-04 | Criar, renomear, mover e fechar | Janela, painel e sessão, com confirmação ao fechar | 🟡 abre e fecha; falta renomear e mover | 4 |
 | MUX-05 | Voltar à mesma sessão | Ao reabrir o app, entra na sessão do tmux de antes | ⬜ | 3 |
 | MUX-06 | Zoom no painel e miniatura | Pinça foca um painel; mapa mostra a divisão | ⬜ | 4 |
 | MUX-07 | Opções do tmux | Aplicar título, mouse e barra ao conectar; prefixo configurável; sockets extras | ⬜ | 5 |
@@ -110,11 +110,11 @@ Fonte: [sidebar](https://getmoshi.app/docs/sidebar)
 
 | ID | Recurso | Pronto quando | tama | Etapa |
 |---|---|---|---|---|
-| SIDE-01 | Mapa do PC | Sessões, janelas, painéis e agentes numa árvore ao vivo; tocar leva até lá | ⬜ | 3 |
-| SIDE-02 | Visão por agente | Agrupada em esperando, terminou, trabalhando e parado | ⬜ | 3 |
+| SIDE-01 | Mapa do PC | Sessões, janelas, painéis e agentes numa árvore ao vivo; tocar leva até lá | ✅ | 3 |
+| SIDE-02 | Visão por agente | Agrupada em esperando, terminou, trabalhando e parado | ✅ | 3 |
 | SIDE-03 | Busca | Filtra por projeto, painel ou conversa; quem espera vem antes | ⬜ | 4 |
 | SIDE-04 | Fixar favoritos | Ficam no topo e avisam quando sumiram | ⬜ | 5 |
-| SIDE-05 | Iniciar agente | Escolher o agente e abrir em aba nova ou painel vazio | ⬜ | 4 |
+| SIDE-05 | Iniciar agente | Escolher o agente e abrir em aba nova ou painel vazio | 🟡 Claude ou terminal, em janela nova | 4 |
 | SIDE-06 | Passar o trabalho (hand off) | Entregar a conversa a outro agente: assumir ou dar segunda opinião | ⬜ | 6 |
 | SIDE-07 | Worktree | Criar branch em worktree e abrir como espaço novo | ⬜ | 5 |
 | SIDE-08 | Git rápido | Pull, push, fetch e copiar o nome da branch | ⬜ | 5 |
@@ -135,10 +135,10 @@ Fontes: [Chat View](https://getmoshi.app/docs/chat-view), [Claude Code](https://
 | CHAT-05 | Alternar chat e terminal | Um toque, a qualquer momento | ✅ | 2 |
 | CHAT-06 | Markdown | Títulos, listas, código e tabelas que rolam para o lado | ✅ | 2 |
 | CHAT-07 | Cartões de ferramenta | Comando e saída, leituras e falhas, agrupados e expansíveis | ✅ | 2 |
-| CHAT-08 | Mini diff nas edições | Edit e Write mostram o que mudou | ⬜ | 3 |
-| CHAT-09 | Lista de tarefas | O estado da lista a cada mudança | ⬜ | 3 |
-| CHAT-10 | Raciocínio | Recolhido, com opção de abrir sempre | ⬜ | 3 |
-| CHAT-11 | Nível de detalhe | Mostrar tudo, esconder o que deu certo, esconder tudo ou só respostas finais | ⬜ | 4 |
+| CHAT-08 | Mini diff nas edições | Edit e Write mostram o que mudou | ✅ | 3 |
+| CHAT-09 | Lista de tarefas | O estado da lista a cada mudança | ✅ quando o Claude usa a lista | 3 |
+| CHAT-10 | Raciocínio | Recolhido, com opção de abrir sempre | ✅ | 3 |
+| CHAT-11 | Nível de detalhe | Mostrar tudo, esconder o que deu certo, esconder tudo ou só respostas finais | 🟡 falta só respostas finais | 4 |
 | CHAT-12 | Status do turno | "Trabalhando", duração, resumo, interrompido e compactado | ✅ | 2 |
 | CHAT-13 | Seguir o fim | Acompanha a mensagem nova; ao subir, aparece um botão para voltar | ✅ | 2 |
 | CHAT-14 | Mapa dos prompts | Trilha lateral para pular entre suas mensagens | ⬜ | 5 |
@@ -149,7 +149,7 @@ Fontes: [Chat View](https://getmoshi.app/docs/chat-view), [Claude Code](https://
 | CHAT-19 | Comentar trecho | Sim, Não, Explique, Não sei ou texto próprio | ⬜ | 4 |
 | CHAT-20 | Abrir arquivo citado | Tocar num arquivo ou link abre a visualização | ⬜ | 4 |
 | CHAT-21 | Visuais na resposta | Gráfico ou diagrama em HTML, isolado e sem rede | ⬜ | 6 |
-| CHAT-22 | Modelo e contexto no cabeçalho | Nome do modelo e quanto resta de contexto | ⬜ | 3 |
+| CHAT-22 | Modelo e contexto no cabeçalho | Nome do modelo e quanto resta de contexto | ✅ | 3 |
 | CHAT-23 | Atalhos do campo | Skills, histórico, alterações, arquivos e preview | ⬜ | 4 |
 | CHAT-24 | Sugestão do Claude | O próximo prompt sugerido no terminal aparece no chat e no aviso; tocar preenche o campo (não é do Moshi) | ✅ | 3 |
 
@@ -169,11 +169,11 @@ Fonte: [Agents & Usages](https://getmoshi.app/docs/agents-usages)
 | AGENT-08 | Busca, filtros e agrupamento | Por agente, PC e projeto | ⬜ | 4 |
 | AGENT-09 | Resposta rápida | Mandar mensagem pela lista, sem abrir a sessão | ✅ | 3 |
 | AGENT-10 | Quadro em tela cheia | Uma coluna por estado, tela sempre ligada | ⬜ | 5 |
-| AGENT-11 | Contexto restante | Anel por sessão, com alerta quando está acabando | ⬜ | 3 |
+| AGENT-11 | Contexto restante | Anel por sessão, com alerta quando está acabando | ✅ em porcentagem | 3 |
 | AGENT-12 | Limites de uso | Janelas de 5h e 7d, por modelo, com ritmo e horário de renovação | ⬜ | 5 |
 | AGENT-13 | Custo estimado | Por dia e modelo, 7 ou 30 dias, em dólar ou tokens | ⬜ | 5 |
 | AGENT-14 | Saúde do PC | CPU, memória, rede, disco e processos ao vivo | ⬜ | 5 |
-| AGENT-15 | Fechar agente | Com confirmação | ⬜ | 4 |
+| AGENT-15 | Fechar agente | Com confirmação | ✅ | 4 |
 
 ¹ Um comando aprovado no terminal só some quando termina de rodar: o Claude Code não avisa antes.
 
@@ -286,7 +286,7 @@ Fontes: [níveis de suporte](https://getmoshi.app/docs/hooks), [outros agentes](
 | MULTI-02 | Codex | Idem | ⬜ | 6 |
 | MULTI-03 | OpenCode | Idem | ⬜ | 6 |
 | MULTI-04 | Demais agentes | Gemini CLI, Antigravity, Cursor, Kimi, Qwen, Grok, Pi, OMP, OmO, Hermes, Qoder, Droid, Copilot, Amp, Devin, jcode e Goose | ⬜ | 6 |
-| MULTI-05 | Qualquer agente de terminal | Funciona no terminal, sem integração | ⬜ | 3 |
+| MULTI-05 | Qualquer agente de terminal | Funciona no terminal, sem integração | ✅ | 3 |
 
 ## 14. Hub no PC
 

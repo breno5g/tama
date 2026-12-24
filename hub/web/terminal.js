@@ -26,10 +26,10 @@ function show(text) {
 
 // One at a time, so letters arrive in the order they were typed.
 function press(keys) {
-  const id = current
+  const path = current
   queue = queue.then(async () => {
-    const failure = await send(`/api/sessions/${id}/keys`, keys)
-    if (current !== id) return
+    const failure = await send(`${path}/keys`, keys)
+    if (current !== path) return
     byId('keyboard-status').textContent = failure ?? ''
   })
 }
@@ -69,14 +69,14 @@ byId('keys').append(ctrl, ...KEYS.map(([label, key, name]) => {
   return button
 }))
 
-/** Mirrors the terminal of a session until another one, or none, is opened. */
-export function openTerminal(id) {
-  if (current === id) return
+/** Mirrors the terminal at `path` of the API until another one, or none, is opened. */
+export function openTerminal(path) {
+  if (current === path) return
   close?.()
-  current = id
+  current = path
   typed = direct.value = ''
   armCtrl(false)
   byId('screen').textContent = ''
   byId('keyboard-status').textContent = ''
-  if (id) close = follow(() => `/api/sessions/${id}/screen`, show, show)
+  if (path) close = follow(() => `${path}/screen`, show, show)
 }

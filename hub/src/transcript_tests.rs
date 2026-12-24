@@ -40,7 +40,7 @@ fn shows_tools_with_their_results() {
     assert_eq!(entries_of(&call), [Entry::Tool { id: "t1".into(), name: "Bash".into(), input: "ls".into() }]);
     let output = "é".repeat(TOOL_TEXT_CHARS + 1);
     let result = user(json!([{ "type": "tool_result", "tool_use_id": "t1", "is_error": true, "content": [{ "type": "text", "text": output }] }]));
-    let [Entry::Result { id, text, is_error: true }] = &entries_of(&result)[..] else { panic!("not a failed result") };
+    let [Entry::Result { id, text, is_error: true, diff: None }] = &entries_of(&result)[..] else { panic!("not a failed result") };
     assert_eq!((id.as_str(), text.chars().count()), ("t1", TOOL_TEXT_CHARS + 1));
 }
 
@@ -62,4 +62,48 @@ fn continues_where_it_stopped_and_waits_for_whole_lines() {
     writeln!(file, "{end}").unwrap();
     assert_eq!(read_chat(&path, Some(waiting.next)).unwrap().entries, said("late"));
     std::fs::remove_file(&path).unwrap();
+}
+
+#[test]
+fn shows_what_an_edit_changed() {
+    let diff = |outcome: Value| {
+        let mut record = user(json!([{ "type": "tool_result", "tool_use_id": "t1", "content": "ok" }]));
+        record["toolUseResult"] = outcome;
+        let Some(Entry::Result { diff, .. }) = entries_of(&record).pop() else { panic!("not a result") };
+        diff
+    };
+    let edited = json!({ "structuredPatch": [{ "newStart": 5, "lines": [" a", "-b", "+c", "+d"] }] });
+    assert_eq!(diff(edited), Some(Diff { added: 2, removed: 1, text: "@@ linha 5\n a\n-b\n+c\n+d".into() }));
+    let created = json!({ "type": "create", "content": "x\ny", "structuredPatch": [] });
+    assert_eq!(diff(created), Some(Diff { added: 2, removed: 0, text: "+x\n+y".into() }));
+    assert_eq!(diff(json!("User rejected tool use")), None);
+}
+
+#[test]
+fn follows_the_task_list_from_the_start_of_the_conversation() {
+    let result = |outcome: Value| {
+        json!({ "type": "user", "toolUseResult": outcome, "message": { "content": [{ "type": "tool_result", "tool_use_id": "t", "content": "" }] } })
+    };
+    let path = std::env::temp_dir().join(format!("tama-tasks-{}.jsonl", std::process::id()));
+    let mut file = File::create(&path).unwrap();
+    writeln!(file, "{}", result(json!({ "task": { "id": "1", "subject": "Fix" } }))).unwrap();
+    for _ in 0..OPENING_ENTRIES {
+        writeln!(file, "{}", user(json!("later"))).unwrap();
+    }
+    writeln!(file, "{}", result(json!({ "taskId": "1", "statusChange": { "from": "pending", "to": "completed" } }))).unwrap();
+    let entries = read_chat(&path, None).unwrap().entries;
+    std::fs::remove_file(&path).unwrap();
+    let task = |subject: Option<&str>, status: &str| Entry::Task { id: "1".into(), subject: subject.map(Into::into), status: status.into() };
+    assert_eq!(entries.first(), Some(&task(Some("Fix"), "pending")));
+    assert_eq!(entries.last(), Some(&task(None, "completed")));
+}
+
+#[test]
+fn measures_the_context_by_the_last_answer() {
+    let mut answer = assistant(json!({ "type": "text", "text": "hi" }));
+    answer["message"]["usage"] = json!({ "input_tokens": 2, "cache_read_input_tokens": 90, "cache_creation_input_tokens": 5, "output_tokens": 3 });
+    assert_eq!(context_used(&answer), Some(100));
+    answer["isSidechain"] = json!(true);
+    assert_eq!(context_used(&answer), None);
+    assert_eq!(context_used(&assistant(json!({ "type": "text", "text": "API error" }))), None);
 }

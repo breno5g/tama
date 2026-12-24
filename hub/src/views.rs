@@ -47,6 +47,9 @@ pub struct SessionView<'a> {
     pub last_message: Option<&'a str>,
     pub has_terminal: bool,
     pub is_muted: bool,
+    pub model: Option<&'a str>,
+    /// How much of the model's context is taken.
+    pub context_percent: Option<u64>,
     pub suggestion: Option<&'a str>,
     pub updated_at: u64,
 }

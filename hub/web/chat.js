@@ -7,11 +7,24 @@ const log = byId('chat')
 const message = byId('message')
 const composer = byId('composer')
 const sendButton = composer.querySelector('button')
+const detail = byId('detail')
 const drafts = new Map()
 let current
 
 const isAtEnd = () => log.scrollHeight - log.scrollTop - log.clientHeight < NEAR_END_PX
 const goToEnd = () => { log.scrollTop = log.scrollHeight }
+
+function showDetail() {
+  log.dataset.detail = detail.value
+  goToEnd()
+}
+detail.value = localStorage.getItem('detail') ?? 'summary'
+log.dataset.detail = detail.value
+detail.onchange = () => {
+  localStorage.setItem('detail', detail.value)
+  for (const part of log.querySelectorAll('.tools, .tools details, .thinking')) part.open = detail.value === 'open'
+  showDetail()
+}
 
 function duration(ms) {
   const seconds = Math.round(ms / 1000)
@@ -30,6 +43,8 @@ function addTool(chat, entry) {
   const card = element('details', {},
     element('summary', {}, element('strong', {}, entry.name), ` ${firstLine(entry.input)}`),
     element('pre', { className: 'wrap', tabIndex: 0 }, entry.input))
+  card.open = detail.value === 'open'
+  group.node.open ||= card.open
   group.count += 1
   group.latest = `${entry.name} ${firstLine(entry.input)}`
   group.node.append(card)
@@ -46,20 +61,52 @@ function labelGroup({ node, count, failures, latest }) {
 function addResult(chat, entry) {
   const tool = chat.tools.get(entry.id)
   if (!tool) return
-  tool.card.append(element('pre', { className: 'wrap', tabIndex: 0 }, entry.text || '(sem saída)'))
+  if (entry.diff) showDiff(tool.card, entry.diff)
+  else tool.card.append(element('pre', { className: 'wrap', tabIndex: 0 }, entry.text || '(sem saída)'))
   if (!entry.is_error) return
   tool.card.classList.add('failed')
   tool.group.failures += 1
   labelGroup(tool.group)
 }
 
+const LINE_KIND = { '+': 'added', '-': 'removed', '@': 'hunk' }
+
+function showDiff(card, { added, removed, text }) {
+  card.firstChild.append(` +${added} −${removed}`)
+  // The summary already says which file it is.
+  card.lastChild.replaceWith(element('pre', { className: 'wrap diff', tabIndex: 0 },
+    ...text.split('\n').map(line => element('span', { className: LINE_KIND[line[0]] ?? '' }, line || ' '))))
+  card.open = true
+}
+
+const TASK_STATUS = { completed: ['✓', 'feita'], in_progress: ['▸', 'em andamento'], pending: ['○', 'pendente'] }
+
+/** One list, moved to where it last changed. */
+function showTask(chat, { id, subject, status }) {
+  chat.tasks ??= { all: new Map(), node: element('details', { className: 'tasks', open: true }, element('summary'), element('ul')) }
+  const { all, node } = chat.tasks
+  if (status === 'deleted') all.delete(id)
+  else all.set(id, { subject: subject ?? all.get(id)?.subject ?? `Tarefa ${id}`, status })
+  const tasks = [...all.values()]
+  node.firstChild.textContent = `Tarefas: ${tasks.filter(task => task.status === 'completed').length} de ${tasks.length}`
+  node.lastChild.replaceChildren(...tasks.map(task => {
+    const [mark, name] = TASK_STATUS[task.status] ?? TASK_STATUS.pending
+    return element('li', {}, element('span', { role: 'img', ariaLabel: name }, mark), ` ${task.subject}`)
+  }))
+  if (tasks.length) log.append(node)
+  else node.remove()
+}
+
 function add(chat, entry) {
   if (entry.kind === 'tool') return addTool(chat, entry)
   if (entry.kind === 'result') return addResult(chat, entry)
+  if (entry.kind === 'task') return showTask(chat, entry)
   chat.group = undefined
   switch (entry.kind) {
     case 'user': return log.append(element('div', { className: 'user' }, entry.text))
     case 'assistant': return log.append(element('div', { className: 'assistant' }, ...markdown(entry.text)))
+    case 'thinking': return log.append(element('details', { className: 'thinking', open: detail.value === 'open' },
+      element('summary', {}, 'Raciocínio'), element('div', {}, ...markdown(entry.text))))
     case 'finished': return log.append(marker(`Trabalhou por ${duration(entry.duration_ms)}`))
     case 'interrupted': return log.append(marker('Interrompido'))
     case 'compacted': return log.append(marker('Conversa compactada'))

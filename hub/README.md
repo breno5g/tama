@@ -103,6 +103,19 @@ Rotas de uma sessão, em `/api/sessions/{id}`:
 | `POST /mute` `{"is_muted": true}` | silencia a sessão, menos os pedidos |
 | `POST /keys` `{"text": "…"}` ou `{"key": "Escape"}` | digita direto no terminal |
 
+Rotas do seu tmux (o servidor padrão):
+
+| Rota | Faz |
+|---|---|
+| `GET /api/panes` | SSE com todos os painéis; `claude` é a sessão que roda em cada um |
+| `POST /api/panes` `{"cwd": "~/projeto", "program": "claude"}` | abre uma janela; `program` é `claude`, `continue` ou `shell` |
+| `GET /api/panes/{id}/screen`, `POST /api/panes/{id}/keys` | como nas sessões, em qualquer painel |
+| `POST /api/panes/{id}/close` | fecha o painel e encerra o que roda nele |
+| `GET /api/projects` | pastas onde você já usou o Claude |
+
+Aqui o hub digita em qualquer programa, inclusive no shell: quem tem o token roda
+comandos no PC.
+
 Quando não é seguro ou possível digitar, devolvem `409` com o motivo em `error`:
 `waiting`, `dialog`, `gone`, `no_terminal`, `not_working`, `still_working` ou
 `unconfirmed` (digitou, mas não viu o resultado; confira antes de repetir).
