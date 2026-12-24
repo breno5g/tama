@@ -3,15 +3,17 @@ import { holdComposer, openChat, showAgents, suggest } from './chat.js'
 import { openCode } from './code.js'
 import './devices.js'
 import './options.js'
-import { closePane, followPanes, paneById, paneOf, showPanes } from './panes.js'
+import { arePanesKnown, closePane, followPanes, hrefOf, paneById, paneNamed, paneOf, showPanes } from './panes.js'
 import { followSessions } from './preview.js'
 import { showShells } from './shells.js'
 import './shortcuts.js'
+import { followPlaces, openPlaces, showPinned, visit } from './places.js'
+import { onPrefs, pref } from './prefs.js'
 import { followPrompts } from './usage.js'
 import { showRequests } from './requests.js'
 import { matches, onSearch } from './search.js'
 import { showScripts } from './scripts.js'
-import { openTerminal } from './terminal.js'
+import { openTerminal, showMap } from './terminal.js'
 
 const GROUPS = [
   ['waiting', 'Esperando você'],
@@ -29,6 +31,7 @@ let state = { sessions: [], requests: [] }
 let view = 'chat'
 let isStopping = false
 let isItemShown = false
+let isStateKnown = false
 
 const openPaneId = () => location.hash.match(/^#\/p\/(\d+)$/)?.[1]
 const openSession = () => location.hash.match(/^#\/s\/([\w-]+)(?:\/a\/[\w-]+)?$/)?.[1]
@@ -64,7 +67,7 @@ function sessionLink(session) {
   const item = element('li', {}, element('a', { href: `#/s/${session.id}` },
     element('strong', {}, name),
     element('p', {}, (session.last_message ?? session.last_prompt ?? '').slice(0, 200)),
-    element('small', {}, about(session))), ...(canChange ? [button] : []))
+    ...(pref('details') === 'true' ? [element('small', {}, about(session))] : [])), ...(canChange ? [button] : []))
   item.dataset.id = session.id
   return item
 }
@@ -78,7 +81,8 @@ function byProject(sessions) {
 }
 
 function showSessions() {
-  const found = state.sessions.filter(session => matches(session.cwd, session.last_prompt, session.last_message, session.model, STATUS[session.status]))
+  const order = pref('sort') === 'name' ? (a, b) => projectName(a.cwd).localeCompare(projectName(b.cwd)) : (a, b) => b.updated_at - a.updated_at
+  const found = state.sessions.toSorted(order).filter(session => matches(session.cwd, session.last_prompt, session.last_message, session.model, STATUS[session.status]))
   const isAway = session => !isBusy(session) && (session.is_archived || isOld(session))
   const current = found.filter(session => !isAway(session))
   const archived = found.filter(isAway)
@@ -128,7 +132,49 @@ function showItem() {
   item.scrollIntoView({ block: 'center' })
 }
 
+// Wide enough for the list to stay beside what is open.
+const wide = matchMedia('(min-width: 60rem)')
+wide.onchange = () => render()
+
+/** The label and the pane of a place in the page, or nothing when it is gone. */
+function lookUp(hash) {
+  const [, kind, id] = hash.match(/^#\/([sp])\/([\w-]+)$/) ?? []
+  const session = kind === 's' ? state.sessions.find(each => each.id === id) : undefined
+  const pane = kind === 's' ? paneOf(id) : paneById(Number(id))
+  if (!session && !pane) return undefined
+  return { label: session ? `${projectName(session.cwd)} · Claude` : `${projectName(pane.cwd)} · ${pane.command}`, paneId: pane?.id }
+}
+followPlaces(lookUp)
+
+/** Goes on from where the user was. What is gone by now is not worth a page. */
+let isRestored = false
+function restore() {
+  if (/^#?\/?$/.test(location.hash) && pref('opening') === 'last' && localStorage.lastPlace) {
+    isRestored = true
+    view = localStorage.lastView ?? view
+    location.replace(localStorage.lastPlace)
+  }
+}
+restore()
+
+function leaveIfGone() {
+  const isKnown = openPaneId() ? arePanesKnown() : isStateKnown
+  if (!isRestored || !isKnown) return
+  isRestored = false
+  if (!lookUp(location.hash)) location.replace('#/')
+}
+
+/** A link to a tmux session, by name. */
+function followName() {
+  const [, session, window] = location.hash.match(/^#\/t\/([^/]+)(?:\/(\d+))?$/) ?? []
+  if (!session || !arePanesKnown()) return
+  const pane = paneNamed(decodeURIComponent(session), window)
+  location.replace(pane ? hrefOf(pane) : '#/')
+}
+
 function render() {
+  followName()
+  leaveIfGone()
   const paneId = openPaneId()
   const pane = paneId && paneById(Number(paneId))
   if (pane?.claude) {
@@ -138,12 +184,24 @@ function render() {
     return
   }
   document.body.classList.toggle('in-session', Boolean(openSession() || paneId))
-  byId('home').hidden = Boolean(openSession() || paneId)
+  const isInside = Boolean(openSession() || paneId)
+  document.body.classList.toggle('wide', wide.matches)
+  byId('home').hidden = isInside && !wide.matches
+  localStorage.lastPlace = isInside && !openAgent() ? location.hash : ''
+  localStorage.lastView = view
+  const here = isInside && !openAgent() && lookUp(location.hash)
+  if (here) visit(location.hash, here.label)
+  if (!byId('home').hidden) {
+    showPinned()
+    showSessions()
+    showScripts(state)
+  }
   for (const part of ['show-chat', 'mute']) byId(part).hidden = Boolean(paneId)
   byId('close-pane').hidden = !(paneId ? pane : paneOf(openSession()))
   if (paneId) renderPane(paneId, pane)
   else renderSession(openSession())
   showItem()
+  showMap()
 }
 
 function renderPane(id, pane) {
@@ -184,10 +242,6 @@ function renderSession(id) {
     suggest(session?.suggestion)
     // What is known is about the session, not about its subagents.
     byId('model').replaceChildren(...(session && !agent ? [about(session)] : []))
-  }
-  if (!id) {
-    showSessions()
-    showScripts(state)
   }
   if (agent) byId('title').textContent = 'Subagente'
   openTerminal(id && !agent && view === 'terminal' ? `/api/sessions/${id}` : undefined)
@@ -245,10 +299,25 @@ function setConnection(problem) {
 function update(latest) {
   setConnection('')
   state = latest
+  isStateKnown = true
   followSessions(latest.sessions)
   followPrompts(latest.sessions)
   render()
 }
+
+onPrefs(() => {
+  byId(pref('first') === 'terminals' ? 'pinned' : 'scripts').after(byId('terminals'))
+  showPanes()
+  render()
+})
+document.addEventListener('keydown', event => {
+  if (!event.ctrlKey || !event.shiftKey) return
+  const button = { Digit1: 'show-chat', Digit2: 'show-terminal', Digit3: 'show-code' }[event.code]
+  if (button && !byId('views').hidden) byId(button).click()
+  else if (event.code === 'KeyK') openPlaces()
+  else return
+  event.preventDefault()
+})
 
 await becomeDevice()
 followPanes(render)

@@ -20,7 +20,9 @@ const BURST_PAUSE: Duration = Duration::from_millis(20);
 const PASTE_BUFFER: &str = "tama-paste";
 const MAX_NAME_CHARS: usize = 60;
 const NEW_SESSION_SIZE: [&str; 4] = ["-x", "120", "-y", "40"];
-const FIELDS: &str = "#{pane_id}\t#{session_name}\t#{window_index}\t#{window_name}\t#{pane_current_command}\t#{pane_current_path}\t#{session_attached}\t#{pane_active}\t#{window_activity}";
+const FIELDS: &str = "#{pane_id}\t#{session_name}\t#{window_index}\t#{window_name}\t#{pane_current_command}\t#{pane_current_path}\t#{session_attached}\t#{pane_active}\t#{window_activity}\t#{pane_left},#{pane_top},#{pane_width},#{pane_height},#{window_width},#{window_height}";
+const PEEK_LINES: usize = 8;
+const COPIED_BYTES: usize = 100_000;
 
 #[derive(Debug, PartialEq)]
 pub enum TypeError {
@@ -54,6 +56,8 @@ pub struct PaneView {
     pub is_active: bool,
     /// When its window last showed something new, to the minute: the list is sent again when it changes.
     pub active_at: u64,
+    /// Left, top, width and height, and the width and height of its window.
+    pub place: [u32; 6],
     /// The Claude Code session running in it.
     pub claude: Option<String>,
 }
@@ -79,6 +83,9 @@ pub enum Arrange {
     /// Into a window of its own.
     Break,
     Split,
+    SplitBeside,
+    NewWindow,
+    Zoom,
     CloseWindow,
     CloseSession,
 }
@@ -180,10 +187,20 @@ impl Pane {
             Arrange::Join { to } => self.tmux(&["join-pane", "-d", "-s", id, "-t", &other(to)]).await,
             Arrange::Break => self.tmux(&["break-pane", "-d", "-s", id]).await,
             Arrange::Split => self.tmux(&["split-window", "-d", "-t", id, "-c", "#{pane_current_path}"]).await,
+            Arrange::SplitBeside => self.tmux(&["split-window", "-d", "-h", "-t", id, "-c", "#{pane_current_path}"]).await,
+            Arrange::NewWindow => self.tmux(&["new-window", "-d", "-a", "-t", id, "-c", "#{pane_current_path}"]).await,
+            Arrange::Zoom => self.tmux(&["resize-pane", "-Z", "-t", id]).await,
             Arrange::CloseWindow => self.tmux(&["kill-window", "-t", id]).await,
             Arrange::CloseSession => self.tmux(&["kill-session", "-t", id]).await,
         };
         done.map(drop)
+    }
+
+    /// The last lines with something on them, without colours.
+    pub async fn peek(&self) -> Result<String, TypeError> {
+        let screen = self.tmux(&["capture-pane", "-p", "-t", &self.id]).await?;
+        let lines: Vec<&str> = screen.lines().map(str::trim_end).filter(|line| !line.is_empty()).collect();
+        Ok(lines[lines.len().saturating_sub(PEEK_LINES)..].join("\n"))
     }
 
     pub async fn close(&self) -> Result<(), TypeError> {
@@ -208,7 +225,7 @@ pub async fn list(claude_in: impl Fn(&Pane) -> Option<String>) -> Vec<PaneView> 
 }
 
 fn parse_pane(line: &str, claude_in: impl Fn(&str) -> Option<String>) -> Option<PaneView> {
-    let [id, session, window, window_name, command, cwd, attached, active, active_at] = line.split('\t').collect::<Vec<_>>()[..] else {
+    let [id, session, window, window_name, command, cwd, attached, active, active_at, place] = line.split('\t').collect::<Vec<_>>()[..] else {
         return None;
     };
     Some(PaneView {
@@ -221,8 +238,22 @@ fn parse_pane(line: &str, claude_in: impl Fn(&str) -> Option<String>) -> Option<
         is_attached: attached != "0",
         is_active: active == "1",
         active_at: active_at.parse::<u64>().ok()? / 60 * 60,
+        place: place.split(',').map(|cells| cells.parse().ok()).collect::<Option<Vec<_>>>()?.try_into().ok()?,
         claude: claude_in(id),
     })
+}
+
+/// What was copied in tmux, latest first: when, and the name of its buffer.
+pub async fn copies() -> Vec<(u64, String)> {
+    let listing = run(Command::new("tmux").args(["-u", "-S", &user_socket(), "list-buffers", "-F", "#{buffer_created}\t#{buffer_name}"])).await;
+    let read = |line: &str| line.split_once('\t').and_then(|(at, name)| Some((at.parse().ok()?, name.to_string())));
+    listing.unwrap_or_default().lines().filter_map(read).filter(|(_, name)| name != PASTE_BUFFER).collect()
+}
+
+/// `None` when it is gone, or too long for a phone.
+pub async fn copied(name: &str) -> Option<String> {
+    let text = run(Command::new("tmux").args(["-u", "-S", &user_socket(), "show-buffer", "-b", name])).await.ok()?;
+    (text.len() <= COPIED_BYTES).then_some(text)
 }
 
 /// A name that tmux takes as it is: it would expand "#" and end the command at a final ";".
@@ -310,7 +341,8 @@ async fn run(command: &mut Command) -> io::Result<String> {
 
 /// A key as tmux names it, with its modifiers in this order: "C-M-S-Up", "M-x".
 fn is_key(key: &str) -> bool {
-    const NAMED: [&str; 15] = [
+    const NAMED: [&str; 27] = [
+        "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12",
         "Escape", "Enter", "Tab", "BTab", "BSpace", "Up", "Down", "Left", "Right", "PPage", "NPage", "Home", "End", "DC", "Space",
     ];
     let name = ["C-", "M-", "S-"].iter().fold(key, |rest, modifier| rest.strip_prefix(modifier).unwrap_or(rest));
@@ -344,11 +376,11 @@ mod tests {
 
     #[test]
     fn reads_the_list_of_panes() {
-        let pane = parse_pane("%7\twork\t2\tmy tests\tzsh\t/work/a b\t1\t1\t125", |id| (id == "%7").then(|| "s1".into())).unwrap();
+        let pane = parse_pane("%7\twork\t2\tmy tests\tzsh\t/work/a b\t1\t1\t125\t0,1,80,24,80,50", |id| (id == "%7").then(|| "s1".into())).unwrap();
         assert_eq!((pane.id, pane.session.as_str(), pane.window, pane.window_name.as_str()), (7, "work", 2, "my tests"));
         assert_eq!((pane.command.as_str(), pane.cwd.as_str(), pane.is_attached), ("zsh", "/work/a b", true));
         assert_eq!((pane.is_active, pane.active_at), (true, 120));
-        assert_eq!(pane.claude.as_deref(), Some("s1"));
+        assert_eq!((pane.claude.as_deref(), pane.place), (Some("s1"), [0, 1, 80, 24, 80, 50]));
         assert_eq!(parse_pane("no server running", |_| None), None);
     }
 }

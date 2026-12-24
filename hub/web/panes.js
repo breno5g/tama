@@ -1,28 +1,45 @@
 import { byId, confirmed, element, failureOf, follow, projectName, request, send } from './hub.js'
 
 import { updateOrganizer, organize } from './organize.js'
+import { pref } from './prefs.js'
 import { matches } from './search.js'
 
 let panes = []
 let close
 let onChange
+let isLoaded = false
 
 export const paneOf = sessionId => panes.find(pane => pane.claude === sessionId)
 export const paneById = id => panes.find(pane => pane.id === id)
 
-const hrefOf = pane => pane.claude ? `#/s/${pane.claude}` : `#/p/${pane.id}`
+/** The pane behind a path of the API, of a pane or of a session. */
+export function paneAt(path) {
+  const id = path.split('/').pop()
+  return path.startsWith('/api/panes/') ? paneById(Number(id)) : paneOf(id)
+}
+/** The pane in use in a window, or in the first one, of the tmux session with this name. */
+export function paneNamed(session, window) {
+  const inSession = panes.filter(pane => pane.session === session && (window === undefined || pane.window === Number(window)))
+  return inSession.find(pane => pane.is_active) ?? inSession[0]
+}
+export const windowOf = here => panes.filter(pane => pane.session === here.session && pane.window === here.window)
+export const arePanesKnown = () => isLoaded
+
+export const hrefOf = pane => pane.claude ? `#/s/${pane.claude}` : `#/p/${pane.id}`
 const clock = seconds => new Date(seconds * 1000).toLocaleString([], { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 
 function paneLink(pane) {
   const what = pane.claude ? 'Claude' : pane.command
   return element('li', {}, element('a', { href: hrefOf(pane) },
-    element('strong', {}, what), ` · ${projectName(pane.cwd)}`))
+    element('strong', {}, what), ` · ${projectName(pane.cwd)}`,
+    ...(pref('panes') === 'flat' ? [element('br'), element('small', {}, `${pane.session} · janela ${pane.window}: ${pane.window_name}`)] : [])))
 }
 
 export function showPanes() {
   const found = panes.filter(pane => matches(pane.session, pane.window_name, pane.command, pane.cwd, pane.claude && 'claude'))
   const sessions = Map.groupBy(found, pane => pane.session)
-  const parts = [...sessions].flatMap(([session, inSession]) => [
+  const flat = () => [element('ul', {}, ...found.toSorted((a, b) => b.active_at - a.active_at).map(paneLink))]
+  const parts = pref('panes') === 'flat' && found.length ? flat() : [...sessions].flatMap(([session, inSession]) => [
     element('div', { className: 'heading' },
       element('h3', {}, `Sessão ${session}${inSession[0].is_attached ? ' (aberta no PC)' : ''}`),
       element('button', { type: 'button', ariaLabel: `Organizar a sessão ${session}`, onclick: () => organize(session) }, 'Organizar')),
@@ -39,6 +56,7 @@ export function followPanes(changed) {
   close?.()
   close = follow(() => '/api/panes', latest => {
     panes = latest
+    isLoaded = true
     showPanes()
     updateOrganizer(latest)
     byId('tmux-sessions').replaceChildren(...new Set(latest.map(pane => pane.session)).values().map(value => element('option', { value })))
@@ -51,8 +69,7 @@ export function followPanes(changed) {
  * going around at the end. Returns whether there is another.
  */
 export function goToNeighbour(path, what, step) {
-  const id = path.split('/').pop()
-  const here = path.startsWith('/api/panes/') ? paneById(Number(id)) : paneOf(id)
+  const here = paneAt(path)
   if (!here) return false
   const inSession = panes.filter(pane => pane.session === here.session)
   const windows = [...Map.groupBy(inSession, pane => pane.window).values()]

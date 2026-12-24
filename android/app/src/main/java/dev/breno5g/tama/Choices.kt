@@ -23,6 +23,11 @@ class Choices(context: Context) {
 
 inline fun <reified T : Enum<T>> choiceOf(name: String?): T? = enumValues<T>().find { it.name.equals(name, ignoreCase = true) }
 
+private val LINKED = Regex("""tama://open(/[sp]/[\w-]+|/t/[^/?#]+(/\d+)?)""")
+
+/** From tama://open/s/<session>, /p/<pane> or /t/<tmux session>/<window>. It only shows something, so any app may ask. */
+fun linkedPlace(link: String) = LINKED.matchEntire(link)?.groupValues?.get(1)
+
 /** Where the page goes after a tap. What belongs to no session only exists in the list. */
 fun placeOf(tap: Choices.Tap, sessionId: String?, itemId: String?) = when {
     itemId != null && (tap == Choices.Tap.ITEM || sessionId == null) -> "/n/$itemId"

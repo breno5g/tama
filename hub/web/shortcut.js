@@ -26,6 +26,24 @@ function parseKey(typed) {
   return { key: prefix + (held.has('C-') ? rest.toLowerCase() : rest) }
 }
 
+const HARDWARE = {
+  ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right', Escape: 'Escape', Tab: 'Tab', Enter: 'Enter', Backspace: 'BSpace',
+  Home: 'Home', End: 'End', PageUp: 'PPage', PageDown: 'NPage', Delete: 'DC',
+}
+
+/** What a key of a real keyboard presses, with Alt as Meta. Undefined for what is not for the terminal. */
+export function keyFrom({ key, ctrlKey, altKey, shiftKey, metaKey, isAltGraph }) {
+  if (metaKey) return undefined
+  const isHeld = (ctrlKey || altKey) && !isAltGraph
+  const name = HARDWARE[key] ?? (/^F([1-9]|1[0-2])$/.test(key) ? key : undefined)
+  if (!name && [...key].length !== 1) return undefined
+  if (!name && !isHeld) return { text: key }
+  const prefix = `${ctrlKey ? 'C-' : ''}${altKey ? 'M-' : ''}${name && shiftKey ? 'S-' : ''}`
+  if (name) return { key: prefix + name === 'S-Tab' ? 'BTab' : prefix + name }
+  if (key === ' ') return { key: `${prefix}Space` }
+  return /^[!-~]$/.test(key) && key !== ';' ? { key: prefix + (ctrlKey ? key.toLowerCase() : key) } : undefined
+}
+
 /** Reads "Ctrl+X, Esc, g" into what the hub presses, one after the other. Undefined when a key is unknown. */
 export function parseKeys(typed) {
   const keys = typed.split(/[,\s]+/).filter(Boolean).map(parseKey)

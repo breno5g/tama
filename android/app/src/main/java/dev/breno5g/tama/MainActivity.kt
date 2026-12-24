@@ -178,21 +178,23 @@ class MainActivity : Activity() {
         val link = intent.data?.takeIf { it.scheme == "tama" }
         // Handled once: turning the screen or coming back must not ask again.
         setIntent(Intent())
-        if (link != null) return confirmPairing(link.toString())
+        if (link != null && link.host != "open") return confirmPairing(link.toString())
         val pairing = Pairing.load(this) ?: return showText(R.string.how_to_pair)
+        val place = link?.let { linkedPlace(it.toString()) }
+            ?: placeOf(Choices(this).tap, intent.getStringExtra(SESSION), intent.getStringExtra(ITEM))
         if (!Pairing.isDevice(this)) {
             return register(pairing) { failure ->
                 // The shared token still works, and is changed the next time.
                 if (failure != null) Log.w("tama", "still using the shared token", failure)
-                start(Pairing.load(this) ?: pairing, intent)
+                start(Pairing.load(this) ?: pairing, place)
             }
         }
-        start(pairing, intent)
+        start(pairing, place)
     }
 
-    private fun start(pairing: Pairing, intent: Intent) {
+    private fun start(pairing: Pairing, place: String?) {
         HubService.start(this)
-        open(pairing, placeOf(Choices(this).tap, intent.getStringExtra(SESSION), intent.getStringExtra(ITEM)))
+        open(pairing, place)
         askPermissions()
     }
 
@@ -272,7 +274,7 @@ class MainActivity : Activity() {
         settings.domStorageEnabled = true
         settings.allowFileAccess = false
         settings.allowContentAccess = false
-        settings.userAgentString += " tama-app/7"
+        settings.userAgentString += " tama-app/8"
         setDownloadListener { url, _, disposition, type, _ -> download(url, disposition, type) }
         webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(view: WebView, answer: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
@@ -300,6 +302,7 @@ class MainActivity : Activity() {
                     else -> when {
                         request.url.scheme != APP_SCHEME -> openOutside(request.url)
                         request.url.host == "choices" -> choose(view, request.url)
+                        request.url.host == "copy" -> copy(request.url.getQueryParameter("text").orEmpty())
                         else -> useVoice(request.url)
                     }
                 }
@@ -374,6 +377,9 @@ class MainActivity : Activity() {
             runOnUiThread { view.evaluateJavascript("imageFromApp(${JSONObject.quote(type.orEmpty())}, '$data')", null) }
         }.start()
     }
+
+    private fun copy(text: String) =
+        getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("tama", text))
 
     /** Saves what the page sent, if anything, and tells it what is chosen. */
     private fun choose(view: WebView, request: Uri) {

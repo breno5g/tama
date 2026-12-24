@@ -26,6 +26,8 @@ pub fn routes() -> Router<Arc<Hub>> {
         .route("/api/panes/{id}/screen", get(screen))
         .route("/api/panes/{id}/history", get(history))
         .route("/api/panes/{id}/keys", post(press_keys))
+        .route("/api/panes/{id}/peek", get(peek))
+        .route("/api/clipboard", get(copies))
         .route("/api/panes/{id}/close", post(close))
         .route("/api/panes/{id}/arrange", post(arrange))
         .route("/api/projects", get(projects))
@@ -75,6 +77,28 @@ async fn press_keys(State(hub): State<Arc<Hub>>, Path(id): Path<u32>, Json(keys)
         Keys::Paste(text) => pane.paste(&text).await?,
     }
     Ok(StatusCode::NO_CONTENT)
+}
+
+async fn peek(Path(id): Path<u32>) -> Result<Json<Value>, Refusal> {
+    Ok(Json(json!({ "text": Pane::of_user(id).peek().await? })))
+}
+
+/// What is copied in tmux from now on.
+async fn copies() -> Updates {
+    live::updates(|sender| async move {
+        let mut known = pane::copies().await;
+        while !sender.is_closed() {
+            sleep(PANES_CHECK).await;
+            let latest = pane::copies().await;
+            if let Some(copy) = latest.first().filter(|copy| !known.contains(copy))
+                && let Some(text) = pane::copied(&copy.1).await
+                && !live::send(&sender, &json!({ "text": text })).await
+            {
+                return;
+            }
+            known = latest;
+        }
+    })
 }
 
 async fn close(Path(id): Path<u32>) -> Result<StatusCode, Refusal> {

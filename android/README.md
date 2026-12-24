@@ -62,6 +62,12 @@ serviço online, que pode mandar o áudio ao Google ou ao fabricante. A escolha 
 **Ouvir** lê a resposta com a voz do sistema, sem código nem tabelas. O idioma dos
 dois se escolhe no **＋**.
 
+## Links
+
+`tama://open/t/<sessão do tmux>` abre a sessão no app; `/<número>` no fim escolhe a
+janela. Também há `tama://open/s/<sessão do Claude>` e `tama://open/p/<painel>`. Um link
+só mostra a tela, nunca digita nada.
+
 ## Segurança
 
 O app tem um acesso só dele, que você tira em **Aparelhos com acesso** ou com

@@ -1,4 +1,4 @@
-import { byId, confirmed, element, projectName, send } from './hub.js'
+import { byId, confirmed, copyText, element, projectName, send } from './hub.js'
 
 const dialog = byId('organize')
 const content = byId('organize-content')
@@ -77,6 +77,10 @@ function show() {
   content.replaceChildren(
     nameForm('Nome da sessão', session, name => arrange(first, { change: 'rename_session', name })),
     action('Fechar a sessão', `Fechar a sessão ${session}`, close),
+    action('Copiar o link do app', `Copiar o link da sessão ${session}`, () => {
+      const link = `tama://open/t/${encodeURIComponent(session)}`
+      status.textContent = copyText(link) ? 'Link copiado. Ele abre esta sessão no app; com /número no fim, uma janela.' : link
+    }),
     ...windows.map(windowPart))
 }
 

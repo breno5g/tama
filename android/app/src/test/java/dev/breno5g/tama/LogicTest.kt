@@ -57,6 +57,13 @@ class LogicTest {
     }
 
     @Test
+    fun opensLinksOnlyToPlaces() {
+        assertEquals("/t/my%20work/2", linkedPlace("tama://open/t/my%20work/2"))
+        assertEquals("/p/7", linkedPlace("tama://open/p/7"))
+        listOf("tama://open/x/1", "tama://open/s/a/../b", "tama://open", "tama://open/p/7#x").forEach { assertNull(it, linkedPlace(it)) }
+    }
+
+    @Test
     fun opensWhatWasChosen() {
         assertEquals("/s/s1", placeOf(Choices.Tap.CHAT, "s1", "r1"))
         assertEquals("/n/r1", placeOf(Choices.Tap.ITEM, "s1", "r1"))

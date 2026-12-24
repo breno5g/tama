@@ -79,7 +79,31 @@ não para o tmux: o prefixo dele (`Ctrl+B`) não funciona aqui.
 Um texto de várias linhas aparece antes de ser colado. Num navegador, cole nessa
 janela: sem HTTPS, só o app lê a área de transferência.
 
-**Organizar**, em cada sessão do tmux, renomeia, reordena, divide, move painéis e fecha.
+**Organizar**, em cada sessão do tmux, renomeia, reordena, divide, move painéis, copia
+o link do app e fecha.
+
+Acima das teclas ficam:
+
+- **o mapa dos painéis** da janela: um toque leva ao painel;
+- **Atalhos:** comandos prontos do Claude e do tmux, como dividir e dar zoom;
+- **Setas:** um direcional flutuante, que se arrasta, recolhe e trava;
+- **Tela cheia:** só o terminal e o campo de digitar.
+
+Os gestos e os cantos das setas se escolhem em **Editar**.
+
+Com um teclado físico, as teclas vão direto ao terminal, com Alt como Meta, e a fila de
+botões some até o próximo toque. `Ctrl+Shift+1`, `2` e `3` trocam entre Chat, Terminal
+e Código; `Ctrl+Shift+K` mostra os abertos.
+
+## Navegação
+
+**Abertos** mostra as conversas e os terminais que você abriu neste aparelho, com uma
+prévia ao vivo. Dá para reordenar, fixar no topo da lista e tirar; nada fecha no PC. Ao
+abrir de novo, a página volta para onde você estava. Em telas largas, a lista fica ao lado.
+
+**Aparência e lista** guarda, neste aparelho, tema, tamanho do texto, fontes, o que vem
+primeiro e a ordem. Ali também se liga a cópia: o que você copiar no tmux do PC, com um
+terminal aberto aqui, vem para a área de transferência do aparelho.
 
 Na lista, **Arquivar** guarda a sessão até o próximo prompt ou pedido. Sessões
 paradas há 3 horas vão para as arquivadas sozinhas.
@@ -314,7 +338,9 @@ Rotas do seu tmux (o servidor padrão):
 | `GET /api/panes` | SSE com todos os painéis; `claude` é a sessão que roda em cada um |
 | `POST /api/panes` `{"cwd": "~/projeto", "program": "claude"}` | abre uma janela; `program` é `claude`, `continue` ou `shell`; `session`, se vier, é a sessão do tmux, criada se não existir |
 | `/api/panes/{id}/` com `screen`, `history` ou `keys` | como nas sessões, em qualquer painel |
-| `POST /api/panes/{id}/arrange` `{"change": "split"}` | reorganiza em torno do painel: `rename_window` e `rename_session` (com `name`), `swap_window` (`with`, outro painel), `join` (`to`, outro painel), `break`, `split`, `close_window` e `close_session` |
+| `POST /api/panes/{id}/arrange` `{"change": "split"}` | reorganiza em torno do painel: `rename_window` e `rename_session` (com `name`), `swap_window` (`with`, outro painel), `join` (`to`, outro painel), `break`, `split`, `split_beside`, `new_window`, `zoom`, `close_window` e `close_session` |
+| `GET /api/panes/{id}/peek` | as últimas linhas escritas, sem cores |
+| `GET /api/clipboard` | SSE com o que for copiado no tmux a partir de agora |
 | `POST /api/panes/{id}/close` | fecha o painel e encerra o que roda nele |
 | `GET /api/devices` | aparelhos com acesso |
 | `POST /api/devices` `{"name": "…"}` | troca um código, ou o acesso compartilhado, por um token próprio |

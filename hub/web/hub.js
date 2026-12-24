@@ -1,6 +1,7 @@
 // The token travels in the fragment, which browsers never send to a server.
-// The app adds where to go: #<token>/s/<session>, or /n/<request, alert or session, in the list>.
-const TOKEN_LINK = /^#([0-9a-f]{64})(\/[sn]\/[\w-]+)?$/
+// The app adds where to go: #<token>/s/<session>, /p/<pane>,
+// /t/<tmux session>/<window>, or /n/<request, alert or session, in the list>.
+const TOKEN_LINK = /^#([0-9a-f]{64})(\/[snp]\/[\w-]+|\/t\/[^/]+(?:\/\d+)?)?$/
 /** 0 in a browser. */
 export const appVersion = Number(navigator.userAgent.match(/tama-app(?:\/(\d+))?/)?.[1] ?? 0)
 export const isApp = /tama-app/.test(navigator.userAgent)

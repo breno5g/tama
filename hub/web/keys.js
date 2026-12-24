@@ -1,4 +1,5 @@
 import { byId, element } from './hub.js'
+import { forgetPrefs } from './prefs.js'
 import { parseKeys } from './shortcut.js'
 
 /** What a button does: presses `keys`, types `text` (and Enter, if `enter`), or runs one of the page's own actions. */
@@ -80,6 +81,7 @@ form.onsubmit = event => {
 byId('keys-default').onclick = () => {
   status.textContent = ''
   change(DEFAULTS)
+  forgetPrefs(dialog)
 }
 byId('edit-keys-close').onclick = () => dialog.close()
 

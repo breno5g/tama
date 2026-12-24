@@ -1,0 +1,119 @@
+import { byId, element, request } from './hub.js'
+
+const PREVIEW_MS = 2_000
+const MOST = 12
+const dialog = byId('places')
+const list = dialog.querySelector('ul')
+const pinnedList = byId('pinned')
+
+const read = name => {
+  try {
+    return JSON.parse(localStorage.getItem(name)) ?? []
+  } catch {
+    return []
+  }
+}
+/** The terminals and sessions opened here, as `{ hash, label }`. */
+let opened = read('opened')
+let pinned = read('pinned')
+/** Says what is at a place now: `{ label, paneId }`, or nothing when it is gone. */
+let lookUp = () => undefined
+
+function save() {
+  localStorage.setItem('opened', JSON.stringify(opened))
+  localStorage.setItem('pinned', JSON.stringify(pinned))
+}
+
+export function followPlaces(look) { lookUp = look }
+
+/** Remembers the place on screen. A new one goes first; the others keep their order. */
+export function visit(hash, label) {
+  const known = opened.find(place => place.hash === hash)
+  if (known?.label === label) return
+  opened = known ? opened.map(place => place === known ? { hash, label } : place) : [{ hash, label }, ...opened].slice(0, MOST)
+  save()
+}
+
+const isPinned = hash => pinned.some(place => place.hash === hash)
+
+function togglePin(place) {
+  pinned = isPinned(place.hash) ? pinned.filter(({ hash }) => hash !== place.hash) : [...pinned, place]
+  save()
+  show()
+  showPinned()
+}
+
+function button(label, name, onclick, disabled = false) {
+  return element('button', { type: 'button', ariaLabel: name, onclick, disabled }, label)
+}
+
+/** What is pinned, at the top of the list; it says when something is gone. */
+export function showPinned() {
+  pinnedList.replaceChildren(...pinned.map(place => {
+    const now = lookUp(place.hash)
+    const label = now?.label ?? place.label
+    return now
+      ? element('li', {}, element('a', { href: place.hash }, element('strong', {}, `📌 ${label}`)))
+      : element('li', { className: 'gone' }, element('span', {}, `📌 ${label}: não está mais aberto.`), button('Desafixar', `Desafixar ${label}`, () => togglePin(place)))
+  }))
+}
+
+function item(place, index) {
+  const now = lookUp(place.hash)
+  const label = now?.label ?? place.label
+  const preview = element('pre', { className: 'peek' })
+  if (now?.paneId !== undefined) preview.dataset.pane = now.paneId
+  const move = () => {
+    opened = opened.toSpliced(index, 1).toSpliced(index - 1, 0, place)
+    save()
+    show()
+  }
+  const forget = () => {
+    opened = opened.filter(({ hash }) => hash !== place.hash)
+    save()
+    show()
+  }
+  const go = () => {
+    dialog.close()
+    location.hash = place.hash
+  }
+  return element('li', { className: 'place' },
+    element('button', { type: 'button', className: 'entry', onclick: go, disabled: !now },
+      element('strong', {}, label), element('small', {}, now ? '' : 'não está mais aberto'), preview),
+    element('div', { className: 'row' },
+      button('↑', `Mover ${label} para antes`, move, index === 0),
+      button(isPinned(place.hash) ? 'Desafixar' : 'Fixar', `${isPinned(place.hash) ? 'Desafixar' : 'Fixar'} ${label}`, () => togglePin(place)),
+      button('✕', `Tirar ${label} daqui; ele continua aberto no PC`, forget)))
+}
+
+function show() {
+  list.replaceChildren(...opened.map(item))
+  byId('places-empty').hidden = opened.length > 0
+  byId('places-clear').hidden = !opened.length
+  peek()
+}
+
+async function peek() {
+  await Promise.all([...list.querySelectorAll('[data-pane]')].map(async preview => {
+    const response = await request(`/api/panes/${preview.dataset.pane}/peek`).catch(() => undefined)
+    if (response?.ok) preview.textContent = (await response.json()).text
+  }))
+}
+
+export async function openPlaces() {
+  if (dialog.open) return
+  dialog.showModal()
+  show()
+  while (dialog.open) {
+    await new Promise(resolve => { setTimeout(resolve, PREVIEW_MS) })
+    if (dialog.open && !document.hidden) await peek()
+  }
+}
+
+byId('switch').onclick = openPlaces
+byId('places-close').onclick = () => dialog.close()
+byId('places-clear').onclick = () => {
+  opened = []
+  save()
+  show()
+}

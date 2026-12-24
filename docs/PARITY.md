@@ -15,24 +15,24 @@ mude só o estado. "Hub" é o `hub/`; "V1" é o app de terminal, que continua co
 
 | Área | ✅ | 🟡 | ⬜ | ➖ | Total |
 |---|---|---|---|---|---|
-| 1. Conexão e rede | 2 | 1 | 14 | 0 | 17 |
-| 2. Terminal | 10 | 0 | 8 | 0 | 18 |
-| 3. tmux e outros multiplexadores | 5 | 1 | 8 | 0 | 14 |
-| 4. Barra lateral | 5 | 1 | 5 | 0 | 11 |
+| 1. Conexão e rede | 4 | 0 | 13 | 0 | 17 |
+| 2. Terminal | 15 | 0 | 3 | 0 | 18 |
+| 3. tmux e outros multiplexadores | 8 | 0 | 6 | 0 | 14 |
+| 4. Barra lateral | 9 | 0 | 2 | 0 | 11 |
 | 5. Chat | 22 | 1 | 1 | 0 | 24 |
-| 6. Central de agentes | 12 | 2 | 1 | 0 | 15 |
+| 6. Central de agentes | 13 | 1 | 1 | 0 | 15 |
 | 7. Notificações | 13 | 0 | 0 | 0 | 13 |
 | 8. Código | 7 | 3 | 1 | 0 | 11 |
 | 9. Anexos e voz | 5 | 1 | 3 | 0 | 9 |
 | 10. Preview | 5 | 0 | 3 | 0 | 8 |
-| 11. Gestos e runas | 1 | 0 | 4 | 0 | 5 |
+| 11. Gestos e runas | 2 | 0 | 3 | 0 | 5 |
 | 12. Chief | 0 | 1 | 8 | 0 | 9 |
 | 13. Outros agentes | 2 | 0 | 3 | 0 | 5 |
 | 14. Hub no PC | 9 | 0 | 3 | 0 | 12 |
 | 15. Segurança | 6 | 0 | 2 | 0 | 8 |
-| 16. App e aparência | 0 | 3 | 7 | 0 | 10 |
+| 16. App e aparência | 3 | 1 | 6 | 0 | 10 |
 | 17. Recursos do iPhone | 0 | 0 | 5 | 0 | 5 |
-| **Total** | **104** | **14** | **76** | **0** | **194** |
+| **Total** | **123** | **8** | **63** | **0** | **194** |
 
 ## 1. Conexão e rede
 
@@ -42,7 +42,7 @@ Fontes: [conexões](https://getmoshi.app/docs/connections), [redes](https://getm
 |---|---|---|---|---|
 | NET-01 | Acesso sem IP público | O celular alcança o PC de qualquer rede | ✅ Tailscale (app do sistema) | 1 |
 | NET-02 | Pareamento por QR | Ler um QR no PC basta para conectar | ✅ `tama-hub pair` | 1 |
-| NET-03 | Reconexão automática | Volta sozinho depois de sono ou troca de rede, com o estado em dia | 🟡 na página e nos avisos; falta no terminal nativo | 3 |
+| NET-03 | Reconexão automática | Volta sozinho depois de sono ou troca de rede, com o estado em dia | ✅ a página e os avisos voltam sozinhos | 3 |
 | NET-04 | Vários PCs | Salvar, editar, duplicar, reordenar e excluir; nome e ícone por PC | ⬜ | 5 |
 | NET-05 | Estado de cada PC | Conectado, desatualizado, parado ou inacessível, com a correção sugerida | ⬜ | 5 |
 | NET-06 | Rotas por PC | Vários endereços para o mesmo PC; tenta a rede local, depois as outras | ⬜ | 6 |
@@ -56,7 +56,7 @@ Fontes: [conexões](https://getmoshi.app/docs/connections), [redes](https://getm
 | NET-14 | Osewa (QUIC com TLS de reserva) | Sessão persistente com histórico no host | ⬜ | 6 |
 | NET-15 | Tailscale/Headscale embutido | Entra na rede sem VPN no aparelho | ⬜ | 6 |
 | NET-16 | Túnel sem conta (Tailcat) | Alcança um PC pareado sem Tailscale nem porta aberta | ⬜ | 6 |
-| NET-17 | Manter vivo em segundo plano | Segura a conexão ao trocar de app e reabre o último terminal | ⬜ | 3 |
+| NET-17 | Manter vivo em segundo plano | Segura a conexão ao trocar de app e reabre o último terminal | ✅ | 3 |
 
 ## 2. Terminal
 
@@ -66,17 +66,17 @@ Fontes: [sessões](https://getmoshi.app/docs/terminal-sessions), [rolagem](https
 |---|---|---|---|---|
 | TERM-01 | Terminal completo | Roda TUIs (Claude, vim, htop) com cor, cursor e redimensionamento | ✅ | 3 |
 | TERM-02 | Digitação direta | O que se digita no celular chega ao painel na hora | ✅ | 2 |
-| TERM-03 | Vários terminais abertos | Minimizar, voltar, reordenar, fechar um ou todos; prévia ao vivo | ⬜ | 3 |
+| TERM-03 | Vários terminais abertos | Minimizar, voltar, reordenar, fechar um ou todos; prévia ao vivo | ✅ em Abertos | 3 |
 | TERM-04 | Rolagem | Arrastar rola o histórico do tmux; saída nova não tira você do lugar | ✅ no shell; programas em tela cheia rolam com PgUp e PgDn | 3 |
 | TERM-05 | Barra de teclas | Ctrl, Esc, Tab, direcional, colar e histórico; botões configuráveis | ✅ | 2 |
 | TERM-06 | Modificadores | Ctrl, Alt, Shift armados para a próxima tecla ou travados | ✅ | 3 |
-| TERM-07 | Direcional flutuante | Setas com cantos configuráveis (Backspace, Ctrl+C); mover, recolher, travar | ⬜ | 4 |
+| TERM-07 | Direcional flutuante | Setas com cantos configuráveis (Backspace, Ctrl+C); mover, recolher, travar | ✅ | 4 |
 | TERM-08 | Atalhos próprios | Sequências (`C-b, T`) e textos prontos, com Enter opcional | ✅ só teclas do programa, não o prefixo do tmux | 4 |
-| TERM-09 | Painel de atalhos | Abas por multiplexador e por agente | ⬜ | 4 |
-| TERM-10 | Teclado físico | Atalhos do app, Alt como Meta, barra some sozinha | ⬜ | 5 |
+| TERM-09 | Painel de atalhos | Abas por multiplexador e por agente | ✅ Claude e tmux | 4 |
+| TERM-10 | Teclado físico | Atalhos do app, Alt como Meta, barra some sozinha | ✅ | 5 |
 | TERM-11 | Selecionar e copiar | Toque longo, alças, abrir e copiar link | ✅ | 3 |
 | TERM-12 | Comentar seleção | O trecho vira citação na próxima mensagem | ✅ | 4 |
-| TERM-13 | Clipboard remoto (OSC 52) | Copiar no PC cai no clipboard do celular | ⬜ | 4 |
+| TERM-13 | Clipboard remoto (OSC 52) | Copiar no PC cai no clipboard do celular | ✅ pelo buffer do tmux; ligar em Aparência e lista | 4 |
 | TERM-14 | Modo zen | Só o terminal; botões num anel ao tocar e segurar | ⬜ | 6 |
 | TERM-15 | Mouse por toque | Arrastar e clique direito chegam ao programa, com lupa | ⬜ | 6 |
 | TERM-16 | Campo de composição | Escrever e revisar antes de enviar; Enter opcional; correção automática configurável | ✅ | 2 |
@@ -93,11 +93,11 @@ Fontes: [matriz](https://getmoshi.app/docs/multiplexer), [tmux](https://getmoshi
 | MUX-02 | Lista de sessões do tmux | Janelas, última atividade e se está em uso | ✅ | 3 |
 | MUX-03 | Trocar janela, painel e sessão | Por toque e por gesto | ✅ | 3 |
 | MUX-04 | Criar, renomear, mover e fechar | Janela, painel e sessão, com confirmação ao fechar | ✅ | 4 |
-| MUX-05 | Voltar à mesma sessão | Ao reabrir o app, entra na sessão do tmux de antes | ⬜ | 3 |
-| MUX-06 | Zoom no painel e miniatura | Pinça foca um painel; mapa mostra a divisão | 🟡 zoom ao ajustar à tela; falta a miniatura | 4 |
+| MUX-05 | Voltar à mesma sessão | Ao reabrir o app, entra na sessão do tmux de antes | ✅ | 3 |
+| MUX-06 | Zoom no painel e miniatura | Pinça foca um painel; mapa mostra a divisão | ✅ | 4 |
 | MUX-07 | Opções do tmux | Aplicar título, mouse e barra ao conectar; prefixo configurável; sockets extras | ⬜ | 5 |
 | MUX-08 | Lançador de projeto | `tama-hub <pasta>` abre ou retoma o tmux do projeto | ✅ `tama-hub <pasta>` | 4 |
-| MUX-09 | Links diretos | Abrir sessão, janela ou painel por URL (`tama://`) | ⬜ | 5 |
+| MUX-09 | Links diretos | Abrir sessão, janela ou painel por URL (`tama://`) | ✅ `tama://open/…` | 5 |
 | MUX-10 | Salvar e restaurar | Layout e conversas voltam depois de reiniciar o PC | ⬜ | 6 |
 | MUX-11 | Zellij | Detectar, listar, trocar abas, aprovar | ⬜ | 6 |
 | MUX-12 | Herdr e Herdr Core | Idem, com o estado dos agentes | ⬜ | 6 |
@@ -113,14 +113,14 @@ Fonte: [sidebar](https://getmoshi.app/docs/sidebar)
 | SIDE-01 | Mapa do PC | Sessões, janelas, painéis e agentes numa árvore ao vivo; tocar leva até lá | ✅ | 3 |
 | SIDE-02 | Visão por agente | Agrupada em esperando, terminou, trabalhando e parado | ✅ | 3 |
 | SIDE-03 | Busca | Filtra por projeto, painel ou conversa; quem espera vem antes | ✅ | 4 |
-| SIDE-04 | Fixar favoritos | Ficam no topo e avisam quando sumiram | ⬜ | 5 |
-| SIDE-05 | Iniciar agente | Escolher o agente e abrir em aba nova ou painel vazio | 🟡 Claude ou terminal, em janela nova | 4 |
+| SIDE-04 | Fixar favoritos | Ficam no topo e avisam quando sumiram | ✅ | 5 |
+| SIDE-05 | Iniciar agente | Escolher o agente e abrir em aba nova ou painel vazio | ✅ Claude ou terminal, em janela nova; ou divide em Atalhos e inicia ali | 4 |
 | SIDE-06 | Passar o trabalho (hand off) | Entregar a conversa a outro agente: assumir ou dar segunda opinião | ⬜ | 6 |
 | SIDE-07 | Worktree | Criar branch em worktree e abrir como espaço novo | ✅ | 5 |
 | SIDE-08 | Git rápido | Pull, push, fetch e copiar o nome da branch | ✅ | 5 |
 | SIDE-09 | Vários PCs lado a lado | Trocar de PC sem perder a sessão atual | ⬜ | 5 |
-| SIDE-10 | Tela larga | Em tablet, a barra vira coluna fixa | ⬜ | 5 |
-| SIDE-11 | Opções da lista | Ordenar, achatar painéis, mostrar modelo e contexto | ⬜ | 5 |
+| SIDE-10 | Tela larga | Em tablet, a barra vira coluna fixa | ✅ | 5 |
+| SIDE-11 | Opções da lista | Ordenar, achatar painéis, mostrar modelo e contexto | ✅ | 5 |
 
 ## 5. Chat
 
@@ -166,7 +166,7 @@ Fonte: [Agents & Usages](https://getmoshi.app/docs/agents-usages)
 | AGENT-05 | Uma linha por sessão | Evento novo atualiza a linha em vez de empilhar | ✅ | 1 |
 | AGENT-06 | Limpar o pedido em todo lugar | Respondido num aparelho, some dos outros | ✅ ¹ | 1 |
 | AGENT-07 | Arquivar | Automático depois de um tempo, ou deslizando | ✅ depois de 3 h, ou por botão | 4 |
-| AGENT-08 | Busca, filtros e agrupamento | Por agente, PC e projeto | 🟡 busca, estado e projeto; agente e PC quando houver mais de um | 4 |
+| AGENT-08 | Busca, filtros e agrupamento | Por agente, PC e projeto | ✅ busca, estado e projeto; só há um agente e um PC | 4 |
 | AGENT-09 | Resposta rápida | Mandar mensagem pela lista, sem abrir a sessão | ✅ | 3 |
 | AGENT-10 | Quadro em tela cheia | Uma coluna por estado, tela sempre ligada | ⬜ | 5 |
 | AGENT-11 | Contexto restante | Anel por sessão, com alerta quando está acabando | ✅ em porcentagem | 3 |
@@ -255,7 +255,7 @@ Fontes: [gestos](https://getmoshi.app/docs/gestures), [runas](https://getmoshi.a
 | ID | Recurso | Pronto quando | tama | Etapa |
 |---|---|---|---|---|
 | GEST-01 | Gestos padrão | Um dedo troca janela, dois trocam painel ou sessão, pinça muda a fonte, toque duplo cola | ✅ | 4 |
-| GEST-02 | Gestos configuráveis | Toques, deslizes, pinça e botões da barra; restaurar padrão | ⬜ | 5 |
+| GEST-02 | Gestos configuráveis | Toques, deslizes, pinça e botões da barra; restaurar padrão | ✅ deslizes, toque duplo e botões; a pinça só muda a letra | 5 |
 | GEST-03 | Botões de volume | Armar Ctrl, atalho ou runa | ⬜ | 6 |
 | GEST-04 | Runas | Desenhar um traço executa uma ação | ⬜ | 6 |
 | GEST-05 | Ensinar runas | Três amostras, teste e aviso de formas parecidas | ⬜ | 6 |
@@ -328,9 +328,9 @@ Fontes: [personalização](https://getmoshi.app/docs/personalization), [desktop]
 
 | ID | Recurso | Pronto quando | tama | Etapa |
 |---|---|---|---|---|
-| APP-01 | App Android | Celular e tablet | 🟡 notificações nativas; telas ainda são a página | 3 |
-| APP-02 | Tela inicial | Focada em agentes ou em terminais, à escolha | ⬜ | 3 |
-| APP-03 | Temas | Claros e escuros, no app inteiro, seguindo o sistema | 🟡 página segue o sistema | 4 |
+| APP-01 | App Android | Celular e tablet | ✅ a tela é a página, dentro do app; avisos, câmera e voz são nativos | 3 |
+| APP-02 | Tela inicial | Focada em agentes ou em terminais, à escolha | ✅ | 3 |
+| APP-03 | Temas | Claros e escuros, no app inteiro, seguindo o sistema | ✅ | 4 |
 | APP-04 | Importar tema | QR, clipboard, link, arquivo ou JSON; paletas do iTerm2 | ⬜ | 6 |
 | APP-05 | Fontes | Tamanho e família separados para terminal e chat; importar; CJK de reserva | ⬜ | 5 |
 | APP-06 | Cursor e ícone do app | Estilo, piscar e ícones alternativos | ⬜ | 6 |

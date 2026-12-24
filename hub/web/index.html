@@ -9,6 +9,7 @@
 <header>
   <a id="back" href="#/" hidden>‹ Sessões</a>
   <h1 id="title">tama</h1>
+  <button id="switch" aria-label="Terminais e sessões abertos aqui">Abertos</button>
   <button id="stop" hidden>Parar</button>
 </header>
 <p id="connection" role="status">Conectando…</p>
@@ -84,11 +85,60 @@
 
 <div id="keyboard" hidden>
   <p id="keyboard-status" role="alert"></p>
-  <label><input type="checkbox" id="fit"> Ajustar a janela do PC a esta tela</label>
+  <div id="tools">
+    <div id="pane-map" role="group" aria-label="Painéis desta janela" hidden></div>
+    <label><input type="checkbox" id="fit"> Ajustar o PC a esta tela</label>
+    <button type="button" id="open-panel">Atalhos</button>
+    <button type="button" id="open-pad">Setas</button>
+    <button type="button" id="zen">Tela cheia</button>
+  </div>
   <div id="keys"></div>
   <input id="direct" aria-label="Digitar no terminal" placeholder="Digite direto no terminal"
     autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="enter">
 </div>
+
+<button id="zen-exit" hidden>Sair da tela cheia</button>
+<div id="pad" role="group" aria-label="Setas" hidden>
+  <div class="row">
+    <button id="pad-handle" aria-expanded="true" aria-label="Setas: tocar recolhe, arrastar move">⠿</button>
+    <button id="pad-lock" aria-pressed="false" aria-label="Travar no lugar">🔒</button>
+    <button id="pad-close" aria-label="Fechar as setas">✕</button>
+  </div>
+  <div id="pad-keys">
+    <button data-corner="padTopLeft"></button>
+    <button data-key="Up" aria-label="Seta para cima">↑</button>
+    <button data-corner="padTopRight"></button>
+    <button data-key="Left" aria-label="Seta para a esquerda">←</button>
+    <button data-corner="padCenter"></button>
+    <button data-key="Right" aria-label="Seta para a direita">→</button>
+    <button data-corner="padBottomLeft"></button>
+    <button data-key="Down" aria-label="Seta para baixo">↓</button>
+    <button data-corner="padBottomRight"></button>
+  </div>
+</div>
+
+<dialog id="places" class="sheet" aria-labelledby="places-title">
+  <header>
+    <h2 id="places-title">Abertos aqui</h2>
+    <button id="places-close">Fechar</button>
+  </header>
+  <p id="places-empty">Nada ainda. As conversas e os terminais que você abrir aparecem aqui.</p>
+  <ul></ul>
+  <button id="places-clear">Limpar a lista (nada fecha no PC)</button>
+</dialog>
+
+<dialog id="panel" class="sheet" aria-labelledby="panel-title">
+  <header>
+    <h2 id="panel-title">Atalhos</h2>
+    <button id="panel-close">Fechar</button>
+  </header>
+  <div class="row">
+    <label><input type="radio" name="panel-tab" value="claude" checked> Claude</label>
+    <label><input type="radio" name="panel-tab" value="tmux"> tmux</label>
+  </div>
+  <p id="panel-status" role="status"></p>
+  <div class="choices"></div>
+</dialog>
 
 <dialog id="attach-menu" aria-labelledby="attach-title">
   <header>
@@ -239,7 +289,41 @@
     <p id="edit-keys-status" role="status"></p>
   </form>
   <ul id="key-list"></ul>
-  <button id="keys-default">Voltar aos botões originais</button>
+  <section>
+    <h3>Gestos</h3>
+    <label>Deslizar com um dedo
+      <select data-pref="swipeOne">
+        <option value="window">Troca de janela</option>
+        <option value="pane">Troca de painel</option>
+        <option value="page">Página acima e abaixo</option>
+        <option value="none">Nada</option>
+      </select>
+    </label>
+    <label>Deslizar com dois dedos
+      <select data-pref="swipeTwo">
+        <option value="window">Troca de janela</option>
+        <option value="pane">Troca de painel</option>
+        <option value="page">Página acima e abaixo</option>
+        <option value="none">Nada</option>
+      </select>
+    </label>
+    <label>Tocar duas vezes
+      <select data-pref="doubleTap">
+        <option value="paste">Cola</option>
+        <option value="panel">Abre os atalhos</option>
+        <option value="places">Mostra o que está aberto</option>
+        <option value="zen">Tela cheia</option>
+        <option value="none">Nada</option>
+      </select>
+    </label>
+    <h3>Setas flutuantes</h3>
+    <label>Canto de cima, à esquerda <input data-pref="padTopLeft" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+    <label>Canto de cima, à direita <input data-pref="padTopRight" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+    <label>Centro <input data-pref="padCenter" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+    <label>Canto de baixo, à esquerda <input data-pref="padBottomLeft" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+    <label>Canto de baixo, à direita <input data-pref="padBottomRight" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+  </section>
+  <button id="keys-default">Voltar tudo ao original</button>
 </dialog>
 
 <dialog id="paste" aria-labelledby="paste-title">
@@ -272,6 +356,7 @@
       <option value="project">Por projeto</option>
     </select>
   </div>
+  <ul id="pinned"></ul>
   <div id="sessions"></div>
   <details id="archived" hidden><summary></summary><ul></ul></details>
   <section id="scripts" aria-labelledby="scripts-title" hidden>
@@ -306,8 +391,10 @@
       <p id="new-pane-status" role="status"></p>
     </form>
   </details>
-  <h2>Terminais do tmux</h2>
-  <div id="panes"></div>
+  <section id="terminals" aria-labelledby="terminals-title">
+    <h2 id="terminals-title">Terminais do tmux</h2>
+    <div id="panes"></div>
+  </section>
   <details id="usage">
     <summary>Uso e custo</summary>
     <h3>Limites do plano</h3>
@@ -353,6 +440,66 @@
       <input name="port" type="number" min="1" max="65535" required inputmode="numeric" aria-label="Outra porta" placeholder="Outra porta (Docker, por exemplo)">
       <button>Abrir</button>
     </form>
+  </details>
+  <details id="look">
+    <summary>Aparência e lista</summary>
+    <label>Tema
+      <select data-pref="theme">
+        <option value="">Como o sistema</option>
+        <option value="light">Claro</option>
+        <option value="dark">Escuro</option>
+      </select>
+    </label>
+    <label>Tamanho do texto
+      <select data-pref="textSize">
+        <option value="87.5%">Pequeno</option>
+        <option value="100%">Normal</option>
+        <option value="118.75%">Grande</option>
+        <option value="137.5%">Muito grande</option>
+      </select>
+    </label>
+    <label>Fonte do chat
+      <select data-pref="chatFont">
+        <option value="">Do sistema</option>
+        <option value="serif">Com serifa</option>
+        <option value="monospace">Monoespaçada</option>
+        <option value="Importada">Importada</option>
+      </select>
+    </label>
+    <label>Fonte do terminal
+      <select data-pref="terminalFontName">
+        <option value="monospace">Do sistema</option>
+        <option value="Importada">Importada</option>
+      </select>
+    </label>
+    <label class="button upload"><input type="file" id="import-font" accept=".ttf,.otf,.woff,.woff2">Importar uma fonte</label>
+    <label>Ao abrir o app
+      <select data-pref="opening">
+        <option value="last">Voltar para onde eu estava</option>
+        <option value="list">Mostrar a lista</option>
+      </select>
+    </label>
+    <label>Primeiro na lista
+      <select data-pref="first">
+        <option value="sessions">Sessões do Claude</option>
+        <option value="terminals">Terminais do tmux</option>
+      </select>
+    </label>
+    <label>Ordem das sessões
+      <select data-pref="sort">
+        <option value="recent">Mais recentes primeiro</option>
+        <option value="name">Pelo nome do projeto</option>
+      </select>
+    </label>
+    <label>Terminais do tmux
+      <select data-pref="panes">
+        <option value="tree">Por sessão e janela</option>
+        <option value="flat">Numa lista só, os ativos primeiro</option>
+      </select>
+    </label>
+    <label><input type="checkbox" data-pref="details"> Mostrar modelo e contexto na lista</label>
+    <label><input type="checkbox" data-pref="clipboard"> O que eu copiar no tmux do PC vem para cá, com um terminal aberto</label>
+    <p id="look-status" role="status"></p>
   </details>
   <details id="options">
     <summary>Opções do hub</summary>

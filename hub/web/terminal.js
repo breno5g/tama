@@ -1,10 +1,14 @@
 import { parseLines, withCursor } from './ansi.js'
 import { watchGestures } from './gestures.js'
-import { byId, element, follow, request, send } from './hub.js'
+import { appVersion, byId, copyText, element, follow, request, send } from './hub.js'
 import { editButtons, followButtons } from './keys.js'
-import { goToNeighbour } from './panes.js'
+import { followPad, labelPad, showPad, togglePad } from './pad.js'
+import { openPanel } from './panel.js'
+import { goToNeighbour, hrefOf, paneAt, windowOf } from './panes.js'
 import { paste } from './paste.js'
-import { parseKeys } from './shortcut.js'
+import { openPlaces } from './places.js'
+import { onPrefs, pref } from './prefs.js'
+import { keyFrom, parseKeys } from './shortcut.js'
 
 const NEAR_END_PX = 40
 const FONT_PX = { smallest: 7, usual: 12, biggest: 28 }
@@ -83,7 +87,9 @@ function draw() {
   if (!latest || isSelecting()) return
   const follows = !live.firstChild || isAtEnd()
   const [column, row] = latest.cursor ?? []
-  live.replaceChildren(...parseLines(lines).map((pieces, index) => lineNode(index === row ? withCursor(pieces, column) : pieces)))
+  // Empty lines below would push the text off this smaller screen.
+  const end = Math.max(row ?? 0, lines.findLastIndex(line => line.replace(/\x1b\[[\d;:]*m/g, '').trim())) + 1
+  live.replaceChildren(...parseLines(lines.slice(0, end)).map((pieces, index) => lineNode(index === row ? withCursor(pieces, column) : pieces)))
   if (follows) screen.scrollTop = screen.scrollHeight
   // The first time too: without it there may be nothing to scroll.
   if (!follows || !loaded) loadPast()
@@ -187,7 +193,84 @@ const ACTIONS = {
   nextPane: () => move('pane', 1),
   smaller: () => keepFont(font - 1),
   bigger: () => keepFont(font + 1),
+  panel: () => openPanel(current, press),
+  zen: () => setZen(true),
+  places: openPlaces,
 }
+
+/** Only the terminal and what is typed. */
+function setZen(isOn) {
+  document.body.classList.toggle('zen', isOn)
+  byId('zen-exit').hidden = !isOn
+}
+byId('zen-exit').onclick = () => setZen(false)
+byId('open-panel').onclick = ACTIONS.panel
+byId('open-pad').onclick = togglePad
+byId('zen').onclick = ACTIONS.zen
+followPad(press)
+onPrefs(labelPad)
+
+/** What a sideways gesture does, by the user's choice. */
+function swipeTo(what, step) {
+  if (what === 'page') press({ key: step > 0 ? 'NPage' : 'PPage' })
+  else if (what !== 'none') move(what, step)
+}
+
+function onHardwareKey(event) {
+  if (!current || !byId('screen').checkVisibility() || document.querySelector('dialog[open]')) return
+  // 229: a keyboard on the screen, which changes the field instead.
+  if (event.isComposing || event.keyCode === 229) return
+  const isDirect = event.target === direct
+  if (!isDirect && event.target.matches('input, textarea, select')) return
+  const isChord = event.ctrlKey || event.altKey
+  const isLocalCopy = event.ctrlKey && event.key.toLowerCase() === 'c' && isSelecting()
+  const isAppShortcut = event.ctrlKey && event.shiftKey
+  if (isLocalCopy || isAppShortcut) return
+  const pressed = keyFrom({ key: event.key, ctrlKey: event.ctrlKey, altKey: event.altKey, shiftKey: event.shiftKey, metaKey: event.metaKey, isAltGraph: event.getModifierState('AltGraph') })
+  if (!pressed) return
+  // The field handles these by itself, and buttons their own Enter and Space.
+  if (isDirect && !isChord && (pressed.text || ['Enter', 'BSpace'].includes(pressed.key))) return
+  if (event.target.matches('button, a, summary') && !isChord && (event.key === 'Enter' || event.key === ' ' || event.key === 'Tab')) return
+  event.preventDefault()
+  // With real keys the row of buttons is only in the way, until a touch.
+  document.body.classList.add('has-keyboard')
+  press(pressed)
+  direct.value = typed = ''
+}
+document.addEventListener('keydown', onHardwareKey)
+document.addEventListener('touchstart', () => document.body.classList.remove('has-keyboard'), { passive: true })
+
+/** The panes of this window, where they are: a tap goes to one. */
+export function showMap() {
+  const here = current && paneAt(current)
+  const panes = here ? windowOf(here) : []
+  const map = byId('pane-map')
+  map.hidden = panes.length < 2
+  map.replaceChildren(...(map.hidden ? [] : panes).map((pane, index) => {
+    const [left, top, width, height, cols, rows] = pane.place
+    const button = element('button', { type: 'button', ariaLabel: `Painel ${index + 1}: ${pane.claude ? 'Claude' : pane.command}`, onclick: () => location.replace(hrefOf(pane)) })
+    if (pane === here) button.setAttribute('aria-current', 'true')
+    Object.assign(button.style, { left: `${100 * left / cols}%`, top: `${100 * top / rows}%`, width: `${100 * width / cols}%`, height: `${100 * height / rows}%` })
+    return button
+  }))
+}
+
+/** What is copied on the computer while a terminal is open here. */
+let closeClipboard
+function followClipboard() {
+  const isWanted = current && pref('clipboard') === 'true'
+  if (!isWanted) {
+    closeClipboard?.()
+    closeClipboard = undefined
+  } else {
+    closeClipboard ??= follow(() => '/api/clipboard', ({ text }) => {
+      if (appVersion >= 8) location.href = `tama-app://copy?${new URLSearchParams({ text })}`
+      const isCopied = appVersion >= 8 || copyText(text)
+      byId('keyboard-status').textContent = isCopied ? 'O que você copiou no PC está aqui também.' : 'O navegador não deixou copiar sozinho.'
+    }, () => {})
+  }
+}
+onPrefs(followClipboard)
 
 function run({ keys, text, enter, action }) {
   if (action) {
@@ -220,10 +303,10 @@ followButtons(buttons => {
 })
 
 watchGestures(screen, {
-  onSwipe: (fingers, step) => { if (!isSelecting()) move(fingers === 1 ? 'window' : 'pane', step) },
+  onSwipe: (fingers, step) => { if (!isSelecting()) swipeTo(pref(fingers === 1 ? 'swipeOne' : 'swipeTwo'), step) },
   onPinch: scale => setFont(font * scale),
   onPinchEnd: () => keepFont(parseFloat(screen.style.fontSize)),
-  onDoubleTap: pasteHere,
+  onDoubleTap: () => ACTIONS[pref('doubleTap')]?.(),
 })
 
 /** How many characters fit in the space the terminal has here. */
@@ -274,5 +357,9 @@ export function openTerminal(path) {
   typed = direct.value = ''
   modifiers.forEach(modifier => setModifier(modifier, 'off'))
   byId('keyboard-status').textContent = ''
+  showPad(Boolean(path))
+  if (!path) setZen(false)
+  showMap()
+  followClipboard()
   connect()
 }

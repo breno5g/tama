@@ -201,3 +201,34 @@ pre code { background: none; padding: 0; }
 #shell-output { flex: 1; min-height: 0; overflow: auto; }
 .marked { outline: 3px solid var(--alert); outline-offset: 2px; }
 #app-notices label { display: block; margin: .5rem 0; }
+#chat { font-family: var(--chat-font); }
+#screen { font-family: var(--terminal-font); }
+#switch { min-height: 2.75rem; padding: 0 .6rem; }
+#look { margin-top: 1.5rem; }
+#look > summary { padding: .75rem 0; font-weight: 600; }
+#look .upload { min-height: 3rem; position: relative; }
+#pinned .gone { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: .75rem; }
+#tools { display: flex; align-items: center; gap: .4rem; overflow-x: auto; margin-bottom: .4rem; }
+#tools > * { flex: none; }
+#tools button { min-height: 2.5rem; padding: 0 .6rem; }
+#pane-map { position: relative; width: 5rem; height: 2.75rem; border: 1px solid var(--line); }
+#pane-map button { position: absolute; min-height: 0; padding: 0; border: 1px solid; background: var(--soft); }
+#pane-map [aria-current] { background: var(--alert); }
+.has-keyboard #keys, .zen :is(header, nav, #tools, #keys, #requests:empty) { display: none; }
+#zen-exit { position: fixed; top: .5rem; right: .5rem; z-index: 2; min-height: 2.75rem; opacity: .75; }
+#pad { position: fixed; z-index: 2; width: 11rem; padding: .3rem; border: 1px solid var(--line); border-radius: .5rem; background: Canvas; opacity: .92; touch-action: none; user-select: none; }
+#pad .row { gap: .3rem; }
+#pad .row button { flex: 1; min-height: 2.5rem; padding: 0; }
+#pad-keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: .3rem; margin-top: .3rem; }
+#pad-keys button { min-height: 3rem; padding: 0; font-size: .65rem; overflow: hidden; }
+#pad-keys [data-key] { font-size: 1.2rem; }
+.choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: .5rem; }
+#places { overflow: auto; }
+.sheet li.place { display: block; }
+.peek { margin: .4rem 0; max-height: 7rem; overflow: hidden; font-size: .6rem; white-space: pre; }
+.peek:empty { display: none; }
+.place .row button { min-height: 2.75rem; flex: 1; }
+@media (min-width: 60rem) {
+  body.in-session.wide { max-width: none; padding-left: 23.5rem; }
+  body.in-session.wide #home { position: fixed; inset: 0 auto 0 0; box-sizing: border-box; width: 22.5rem; padding: 1rem; overflow: auto; border-right: 1px solid var(--line); }
+}
