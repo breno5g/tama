@@ -62,7 +62,7 @@ dá para deixar em segundo plano continua lá, e uma resposta pela metade é int
 
 **Imagens**, nas opções da conversa, junta todas as dela: as do Claude, as que você mandou e as das
 ferramentas. Tocar em uma, ali ou na conversa, abre-a; deslizar passa para a vizinha, e **Ver na
-conversa** leva a onde ela apareceu. O hub não guarda cópias: a que saiu do PC não aparece mais.
+conversa** leva a onde ela apareceu. A pinça ou um toque aumentam a imagem, e um dedo a move. O hub não guarda cópias: a que saiu do PC não aparece mais.
 
 **Em segundo plano** lista os comandos que o Claude deixou rodando, com a saída e o
 código de saída. **Parar** encerra os processos daquele comando.

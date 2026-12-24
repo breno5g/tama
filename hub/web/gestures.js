@@ -13,11 +13,11 @@ export function swipe(start, end) {
 /** Down, and not on the way sideways. */
 export const isDown = (start, end) => end.y - start.y >= SWIPE_PX && end.y - start.y > 2 * Math.abs(end.x - start.x)
 
-function middle(touches) {
+export function middle(touches) {
   const [first, second = first] = touches
   return { x: (first.clientX + second.clientX) / 2, y: (first.clientY + second.clientY) / 2 }
 }
-const spread = ([first, second]) => Math.hypot(first.clientX - second.clientX, first.clientY - second.clientY)
+export const spread = ([first, second]) => Math.hypot(first.clientX - second.clientX, first.clientY - second.clientY)
 
 /**
  * Sideways with one finger or two, down with two, pinch, and taps. One finger

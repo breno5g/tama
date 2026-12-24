@@ -1,4 +1,5 @@
 import { byId, element } from './hub.js'
+import { zoomable } from './zoom.js'
 
 const KINDS = [['claude', 'Do Claude'], ['sent', 'Enviadas'], ['tool', 'Ferramentas']]
 const dialog = byId('gallery')
@@ -60,18 +61,14 @@ function follow(at) {
   byId('gallery-place').textContent = `${at + 1} de ${list.length}`
   for (const [each, button] of [...strip.children].entries()) button.setAttribute('aria-pressed', each === at)
   strip.children[at].scrollIntoView({ block: 'nearest', inline: 'center' })
-  slides.querySelector('.full')?.classList.remove('full')
+  slides.querySelector('.is-zoomed')?.reset()
 }
 const slideTo = at => { slides.scrollLeft = at * slides.clientWidth }
 
 function showOne(at) {
   grid.hidden = kinds.hidden = true
   byId('gallery-one').hidden = false
-  slides.replaceChildren(...list.map(picture => {
-    // From fitting the screen to its own size, and back.
-    const zoom = lazy(picture, element('button', { type: 'button', className: 'zoom', ariaLabel: `Alternar o tamanho: ${picture.title}`, onclick: () => zoom.classList.toggle('full') }))
-    return element('div', { className: 'slide' }, zoom)
-  }))
+  slides.replaceChildren(...list.map(picture => zoomable(lazy(picture, element('button', { type: 'button', className: 'zoom', ariaLabel: `Alternar o tamanho: ${picture.title}` })))))
   strip.replaceChildren(...list.map((picture, each) => {
     const button = thumb(picture)
     return element('button', { type: 'button', ariaLabel: `${each + 1}: ${picture.title}`, onclick: () => slideTo(each) }, button)

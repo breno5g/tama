@@ -18,6 +18,7 @@ pub async fn page_file(Path(file): Path<String>) -> Response {
         "back.js" => ("text/javascript", include_str!("../web/back.js")),
         "gallery.js" => ("text/javascript", include_str!("../web/gallery.js")),
         "pictures.js" => ("text/javascript", include_str!("../web/pictures.js")),
+        "zoom.js" => ("text/javascript", include_str!("../web/zoom.js")),
         "queue.js" => ("text/javascript", include_str!("../web/queue.js")),
         "doctor.js" => ("text/javascript", include_str!("../web/doctor.js")),
         "file-kind.js" => ("text/javascript", include_str!("../web/file-kind.js")),

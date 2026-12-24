@@ -1,6 +1,7 @@
 import { highlight } from './highlight.js'
 import { byId, element, failureOf, request } from './hub.js'
 import { colouredLine, markdown } from './markdown.js'
+import { zoomable } from './zoom.js'
 
 const viewer = byId('viewer')
 const content = byId('viewer-content')
@@ -25,9 +26,7 @@ byId('viewer-close').onclick = () => history.back()
 
 export function openImage(src, title) {
   const image = element('img', { src, alt: title })
-  // From fitting the screen to its own size, and back.
-  const zoom = element('button', { type: 'button', className: 'zoom', ariaLabel: 'Alternar o tamanho', onclick: () => zoom.classList.toggle('full') }, image)
-  open(title, zoom)
+  open(title, zoomable(element('button', { type: 'button', className: 'zoom', ariaLabel: 'Alternar o tamanho' }, image)))
 }
 
 /** HTML that Claude wrote, where it reaches neither this page nor the network. */
