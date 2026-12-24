@@ -1,0 +1,4 @@
+<!-- A simpler cat: the details of the other one blur in a single colour. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M30,30h4v4h-4zM74,30h4v4h-4zM30,34h8v4h-8zM70,34h8v4h-8zM30,38h12v4h-12zM66,38h12v4h-12zM30,42h48v4h-48zM30,46h48v4h-48zM30,50h8v4h-8zM46,50h16v4h-16zM70,50h8v4h-8zM30,54h8v4h-8zM46,54h16v4h-16zM70,54h8v4h-8zM30,58h48v4h-48zM30,62h16v4h-16zM50,62h8v4h-8zM62,62h16v4h-16zM30,66h20v4h-20zM58,66h20v4h-20zM34,70h40v4h-40zM38,74h32v4h-32z" />
+</vector>

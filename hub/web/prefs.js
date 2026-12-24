@@ -1,7 +1,7 @@
 // What the user chose about this device's page. Any field with data-pref in the page changes one.
 const DEFAULTS = {
   theme: '', textSize: '100%', chatFont: '', terminalFontName: '',
-  opening: 'last', clipboard: 'false', tabNames: 'false', pet: 'owl',
+  opening: 'last', clipboard: 'false', tabNames: 'false', pet: 'owl', petIcon: 'false',
   swipeOne: 'window', swipeTwo: 'pane', swipeDown: 'keyboard', tap: 'keyboard', doubleTap: 'paste', tripleTap: 'none',
 }
 const FONT_STORE = 'fonts'

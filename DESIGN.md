@@ -108,6 +108,8 @@ cores e fontes próprias, claro e escuro. As peças móveis entraram lá em 2026
 - 2026-12-24 — Pedidos e fins de turno vibram, além de tocar: com o celular no modo Vibrar, um pedido passava despercebido.
 - 2026-12-24 — Mascotes da V2: a coruja, que é o padrão e o ícone, e o gato, o original da V1. Os outros bichos da V1 e os dois
   esboços guardados no Graticule não entram. Cada aparelho guarda a sua escolha.
+- 2026-12-24 — A mascote escolhida também pode ir para o ícone e os avisos, com um interruptor à parte: ao trocar o ícone, o Android
+  pode tirá-lo da tela inicial.
 - 2026-12-24 — O que o Claude quer mostrar fica na conversa, com uma prévia grande (`tama-hub show`): vê-se sem tocar. A primeira
   versão, uma linha com "Abrir" acima da mensagem, foi recusada pelo autor. O aviso abre direto; com o autor no PC, chega sem som.
 

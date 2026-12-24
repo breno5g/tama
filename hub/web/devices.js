@@ -66,6 +66,17 @@ window.choicesFromApp = choices => {
 }
 inApp.onchange = tap.onchange = () => tellApp({ in_app: inApp.value, tap: tap.value })
 
+// Only on a change: the launcher may move an icon that changes.
+const petIcon = byId('pet-icon')
+petIcon.hidden = appVersion < 9
+for (const field of [petIcon.querySelector('input'), document.querySelector('[data-pref=pet]')]) {
+  field.addEventListener('change', () => {
+    if (petIcon.hidden) return
+    const pet = petIcon.querySelector('input').checked ? document.querySelector('[data-pref=pet]').value : 'owl'
+    location.href = `tama-app://icon?${new URLSearchParams({ pet })}`
+  })
+}
+
 const openApp = byId('open-app')
 openApp.hidden = isApp || !/Android/.test(navigator.userAgent)
 openApp.firstElementChild.onclick = async () => {

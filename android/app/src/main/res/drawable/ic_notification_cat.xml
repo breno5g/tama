@@ -1,0 +1,4 @@
+<!-- A simpler cat, on whole pixels: the one of the launcher blurs at this size. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M0,0h2v2h-2zM22,0h2v2h-2zM0,2h4v2h-4zM20,2h4v2h-4zM0,4h6v2h-6zM18,4h6v2h-6zM0,6h24v2h-24zM0,8h24v2h-24zM0,10h4v2h-4zM8,10h8v2h-8zM20,10h4v2h-4zM0,12h4v2h-4zM8,12h8v2h-8zM20,12h4v2h-4zM0,14h24v2h-24zM0,16h8v2h-8zM10,16h4v2h-4zM16,16h8v2h-8zM0,18h10v2h-10zM14,18h10v2h-10zM2,20h20v2h-20zM4,22h16v2h-16z" />
+</vector>

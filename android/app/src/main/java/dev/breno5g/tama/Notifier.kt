@@ -30,7 +30,7 @@ class Notifier(private val context: Context) {
     private val pictures = Executors.newSingleThreadExecutor()
     private var latest: Notices? = null
 
-    private fun isInApp(choice: Choices.InApp) = MainActivity.isOnScreen && choices.inApp == choice
+    private fun isInApp(choice: Choices.InApp) = HubActivity.isOnScreen && choices.inApp == choice
 
     /** After leaving the app: a request that was not shown there still waits for an answer. */
     @Synchronized
@@ -43,7 +43,7 @@ class Notifier(private val context: Context) {
     }
 
     fun connection(text: Int): Notification = Notification.Builder(context, CONNECTION)
-        .setSmallIcon(R.drawable.ic_notification)
+        .setSmallIcon(AppIcon.current(context).notification)
         .setContentTitle(context.getString(text))
         .setContentIntent(open(null, null))
         .setOngoing(true)
@@ -237,7 +237,7 @@ class Notifier(private val context: Context) {
         button(Target(tag, id, "/api/sessions/$sessionId/mute"), R.string.mute, JSONObject().put("is_muted", true))
 
     private fun builder(channel: String, title: String, text: String, hidden: Int, tapped: PendingIntent, status: String?): Notification.Builder {
-        val base = { Notification.Builder(context, channel).setSmallIcon(R.drawable.ic_notification) }
+        val base = { Notification.Builder(context, channel).setSmallIcon(AppIcon.current(context).notification) }
         val builder = base()
         // In a group whose summary would make the sound, and there is no summary: no sound and no pop-up.
         if (isInApp(Choices.InApp.QUIET)) builder.setGroup("quiet").setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)
@@ -301,10 +301,10 @@ class Notifier(private val context: Context) {
         .putExtra(HubService.ID, target.id)
 
     private fun open(sessionId: String?, itemId: String?): PendingIntent {
-        val intent = Intent(context, MainActivity::class.java)
+        val intent = Intent(context, HubActivity::class.java)
             .setData(itemId?.let { Uri.fromParts("item", it, null) })
-            .putExtra(MainActivity.SESSION, sessionId)
-            .putExtra(MainActivity.ITEM, itemId)
+            .putExtra(HubActivity.SESSION, sessionId)
+            .putExtra(HubActivity.ITEM, itemId)
         return PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 

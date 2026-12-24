@@ -42,7 +42,7 @@ import java.io.IOException
 import java.security.GeneralSecurityException
 
 /** Pairs the phone and shows the hub's page until the native screens exist. */
-class MainActivity : Activity() {
+class HubActivity : Activity() {
     private lateinit var frame: FrameLayout
     private var page: WebView? = null
     private lateinit var unlock: Button
@@ -279,7 +279,7 @@ class MainActivity : Activity() {
         settings.domStorageEnabled = true
         settings.allowFileAccess = false
         settings.allowContentAccess = false
-        settings.userAgentString += " tama-app/8"
+        settings.userAgentString += " tama-app/9"
         setDownloadListener { url, _, disposition, type, _ -> download(url, disposition, type) }
         webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(view: WebView, answer: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
@@ -307,6 +307,7 @@ class MainActivity : Activity() {
                     else -> when {
                         request.url.scheme != APP_SCHEME -> openOutside(request.url)
                         request.url.host == "choices" -> choose(view, request.url)
+                        request.url.host == "icon" -> choiceOf<AppIcon>(request.url.getQueryParameter("pet"))?.let(::useIcon)
                         request.url.host == "awake" -> stayAwake(request.url.getQueryParameter("on") == "true")
                         request.url.host == "copy" -> copy(request.url.getQueryParameter("text").orEmpty())
                         else -> useVoice(request.url)
@@ -397,6 +398,12 @@ class MainActivity : Activity() {
         choiceOf<Choices.Tap>(request.getQueryParameter("tap"))?.let { choices.tap = it }
         val chosen = JSONObject().put("in_app", choices.inApp.name.lowercase()).put("tap", choices.tap.name.lowercase())
         view.evaluateJavascript("choicesFromApp($chosen)", null)
+    }
+
+    private fun useIcon(icon: AppIcon) {
+        AppIcon.use(this, icon)
+        // Shows its lasting notification again, with the new icon.
+        HubService.start(this)
     }
 
     private fun useVoice(request: Uri) {
