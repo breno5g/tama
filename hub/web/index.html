@@ -16,6 +16,7 @@
 <nav id="views" hidden>
   <button id="show-chat" aria-pressed="true">Chat</button>
   <button id="show-terminal" aria-pressed="false">Terminal</button>
+  <button id="show-code" aria-pressed="false">Código</button>
   <button id="mute">Silenciar</button>
   <button id="close-pane">Fechar</button>
 </nav>
@@ -35,12 +36,24 @@
 <button id="to-end" hidden>↓ Ir para o fim</button>
 <div id="screen" role="region" aria-label="Terminal" tabindex="0" hidden><div id="past"></div><div id="live"></div></div>
 
+<section id="code" aria-label="Código" hidden>
+  <p id="branch"></p>
+  <div class="row">
+    <select id="source" aria-label="O que mostrar"></select>
+    <button id="refresh">Atualizar</button>
+  </div>
+  <p id="code-status" role="status"></p>
+  <div id="changes"></div>
+</section>
+
 <div id="requests" aria-live="polite"></div>
 
 <form id="composer" hidden>
   <p id="composer-status" role="status"></p>
   <button type="button" id="suggestion" hidden></button>
+  <ul id="attachments"></ul>
   <div class="row">
+    <label id="attach" class="button"><input type="file" id="files" multiple aria-label="Anexar arquivos">＋</label>
     <textarea id="message" rows="1" aria-label="Mensagem" placeholder="Mensagem para o Claude"></textarea>
     <button>Enviar</button>
   </div>

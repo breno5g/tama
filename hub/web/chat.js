@@ -1,4 +1,4 @@
-import { byId, element, follow, send } from './hub.js'
+import { byId, element, failureOf, follow, request, send } from './hub.js'
 import { markdown } from './markdown.js'
 
 const NEAR_END_PX = 80
@@ -9,6 +9,8 @@ const composer = byId('composer')
 const sendButton = composer.querySelector('button')
 const detail = byId('detail')
 const drafts = new Map()
+/** Files already on the computer, by session: `{ name, path }`. */
+const attachments = new Map()
 let current
 
 const isAtEnd = () => log.scrollHeight - log.scrollTop - log.clientHeight < NEAR_END_PX
@@ -136,6 +138,7 @@ export function openChat(id) {
   byId('to-end').hidden = true
   byId('composer-status').textContent = composer.dataset.held = ''
   message.value = drafts.get(id) ?? ''
+  showAttachments(id)
   if (!id) {
     current = undefined
     return
@@ -168,6 +171,45 @@ byId('suggestion').onclick = () => {
   message.focus()
 }
 
+/** Adds a paragraph to the message of a session that is not on screen. */
+export function addToDraft(id, text) {
+  drafts.set(id, [drafts.get(id), text].filter(Boolean).join('\n\n'))
+}
+
+function showAttachments(id) {
+  const files = attachments.get(id) ?? []
+  byId('attachments').replaceChildren(...files.map(file => element('li', {}, file.name, element('button', {
+    type: 'button',
+    ariaLabel: `Tirar ${file.name}`,
+    onclick: () => {
+      attachments.set(id, attachments.get(id).filter(each => each !== file))
+      showAttachments(id)
+    },
+  }, '✕'))))
+}
+
+byId('files').onchange = async event => {
+  const { id } = current
+  const status = byId('composer-status')
+  const files = [...event.target.files]
+  event.target.value = ''
+  for (const file of files) {
+    status.textContent = `Mandando ${file.name}…`
+    let failure = 'Sem conexão com o hub.'
+    try {
+      const response = await request(`/api/uploads?${new URLSearchParams({ name: file.name })}`, { method: 'POST', body: file })
+      failure = response.ok ? undefined : response.status === 413 ? 'O limite é 30 MB.' : await failureOf(response)
+      if (response.ok) attachments.set(id, [...attachments.get(id) ?? [], { name: file.name, ...await response.json() }])
+    } catch (error) {
+      console.warn('upload', error)
+    }
+    if (current?.id !== id) continue
+    showAttachments(id)
+    status.textContent = failure ? `${file.name} não foi: ${failure}` : ''
+    if (failure) return
+  }
+}
+
 /** Why the composer is closed, or nothing when a message can be sent. */
 export function holdComposer(reason) {
   sendButton.disabled = Boolean(reason) || composer.dataset.sending === 'true'
@@ -179,7 +221,10 @@ export function holdComposer(reason) {
 composer.onsubmit = async event => {
   event.preventDefault()
   const chat = current
-  const text = message.value.trim()
+  const typed = message.value.trim()
+  const files = attachments.get(chat.id) ?? []
+  // Claude Code reads what comes after an "@".
+  const text = [typed, files.map(({ path }) => `@${path}`).join(' ')].filter(Boolean).join('\n')
   if (!text || sendButton.disabled) return
   composer.dataset.sending = 'true'
   sendButton.disabled = true
@@ -187,6 +232,7 @@ composer.onsubmit = async event => {
   const failure = await send(`/api/sessions/${chat.id}/message`, { text })
   composer.dataset.sending = 'false'
   sendButton.disabled = Boolean(composer.dataset.held)
+  if (!failure) attachments.set(chat.id, (attachments.get(chat.id) ?? []).filter(file => !files.includes(file)))
   if (current !== chat) {
     // Another session is open: its draft is not this message.
     if (!failure) drafts.delete(chat.id)
@@ -194,7 +240,8 @@ composer.onsubmit = async event => {
   }
   byId('composer-status').textContent = failure ?? 'Enviado. Se o Claude estiver ocupado, ele lê em seguida.'
   if (failure) return
-  if (message.value.trim() === text) message.value = ''
+  if (message.value.trim() === typed) message.value = ''
+  showAttachments(chat.id)
   goToEnd()
 }
 

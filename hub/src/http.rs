@@ -27,6 +27,7 @@ use crate::panes_api;
 use crate::presence;
 use crate::random_hex;
 use crate::refusal::Refusal;
+use crate::review_api;
 use crate::event::Event;
 use crate::state::{self, Status};
 use crate::pane::TypeError;
@@ -112,6 +113,7 @@ pub fn api_routes(hub: Arc<Hub>) -> Router {
         .route("/api/sessions/{id}/history", get(live::history))
         .route("/api/sessions/{id}/keys", post(press_keys))
         .merge(panes_api::routes())
+        .merge(review_api::routes())
         .route_layer(middleware::from_fn_with_state(hub.clone(), require_token))
         .with_state(hub)
         .route("/", get(|| page_file(Path("index.html".into()))))

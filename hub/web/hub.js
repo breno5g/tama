@@ -20,6 +20,7 @@ const REASONS = {
   still_working: 'O Claude ainda não parou. Confira na aba Terminal.',
   no_folder: 'Essa pasta não existe no PC.',
   no_tmux: 'Não consegui abrir o tmux no PC. Veja o log do hub.',
+  no_repository: 'Esta pasta não está num repositório git.',
   not_working: 'O turno já tinha terminado.',
 }
 

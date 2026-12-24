@@ -22,8 +22,8 @@ mude só o estado. "Hub" é o `hub/`; "V1" é o app de terminal, que continua co
 | 5. Chat | 14 | 1 | 9 | 24 |
 | 6. Central de agentes | 9 | 0 | 6 | 15 |
 | 7. Notificações | 5 | 7 | 1 | 13 |
-| 8. Código | 0 | 0 | 11 | 11 |
-| 9. Anexos e voz | 0 | 0 | 9 | 9 |
+| 8. Código | 4 | 1 | 6 | 11 |
+| 9. Anexos e voz | 0 | 1 | 8 | 9 |
 | 10. Preview | 0 | 0 | 8 | 8 |
 | 11. Gestos e runas | 0 | 0 | 5 | 5 |
 | 12. Chief | 0 | 1 | 8 | 9 |
@@ -32,7 +32,7 @@ mude só o estado. "Hub" é o `hub/`; "V1" é o app de terminal, que continua co
 | 15. Segurança | 2 | 2 | 4 | 8 |
 | 16. App e aparência | 0 | 3 | 7 | 10 |
 | 17. Recursos do iPhone | 0 | 0 | 5 | 5 |
-| **Total** | **46** | **21** | **127** | **194** |
+| **Total** | **50** | **23** | **121** | **194** |
 
 ## 1. Conexão e rede
 
@@ -203,11 +203,11 @@ Fontes: [diff](https://getmoshi.app/docs/diff-viewer), [arquivos](https://getmos
 
 | ID | Recurso | Pronto quando | tama | Etapa |
 |---|---|---|---|---|
-| CODE-01 | Ver alterações | Staged, unstaged e novos, com contagem de linhas | ⬜ | 4 |
-| CODE-02 | Diff no celular | Todos os arquivos numa rolagem, quebra de linha, marcar como visto | ⬜ | 4 |
-| CODE-03 | Stage e unstage | Por arquivo | ⬜ | 4 |
-| CODE-04 | Comentar linha | Arquivo, linha e trecho vão para a próxima mensagem | ⬜ | 4 |
-| CODE-05 | Histórico | Commits da branch, com arquivos e diff | ⬜ | 5 |
+| CODE-01 | Ver alterações | Staged, unstaged e novos, com contagem de linhas | ✅ | 4 |
+| CODE-02 | Diff no celular | Todos os arquivos numa rolagem, quebra de linha, marcar como visto | ✅ | 4 |
+| CODE-03 | Stage e unstage | Por arquivo | ✅ | 4 |
+| CODE-04 | Comentar linha | Arquivo, linha e trecho vão para a próxima mensagem | ✅ | 4 |
+| CODE-05 | Histórico | Commits da branch, com arquivos e diff | 🟡 só os 50 últimos, sem busca | 5 |
 | CODE-06 | Branches, PR e CI | Branches locais, com PR e checks pelo `gh` | ⬜ | 5 |
 | CODE-07 | Navegar arquivos | Árvore ao vivo, com sintaxe colorida, também em commits antigos | ⬜ | 5 |
 | CODE-08 | Prévia de imagem, vídeo e PDF | Alternando com o código-fonte | ⬜ | 5 |
@@ -221,7 +221,7 @@ Fontes: [imagens](https://getmoshi.app/docs/image-paste), [voz](https://getmoshi
 
 | ID | Recurso | Pronto quando | tama | Etapa |
 |---|---|---|---|---|
-| INPUT-01 | Anexar imagem ou arquivo | Câmera, galeria, arquivo ou clipboard, no mesmo envio do texto | ⬜ | 4 |
+| INPUT-01 | Anexar imagem ou arquivo | Câmera, galeria, arquivo ou clipboard, no mesmo envio do texto | 🟡 galeria e arquivos; falta câmera e clipboard | 4 |
 | INPUT-02 | Marcar imagem | Recortar e desenhar, com desfazer | ⬜ | 5 |
 | INPUT-03 | Ditado | Fala vira texto no campo, revisável antes de enviar | ⬜ ² | 4 |
 | INPUT-04 | Ditado no aparelho | Modelo offline (Whisper ou Parakeet), sem mandar áudio para fora | ⬜ | 5 |

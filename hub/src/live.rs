@@ -1,6 +1,7 @@
 //! Streams a session to a client that is looking at it.
 
 use std::convert::Infallible;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -17,7 +18,7 @@ use crate::pane::TypeError;
 use crate::refusal::Refusal;
 use crate::screen::{Fit, Fitted, History, Screen};
 use crate::state::Status;
-use crate::transcript::{self, Entry};
+use crate::transcript::{self, Chat, Entry};
 
 const CHAT_CHECK: Duration = Duration::from_millis(100);
 const SCREEN_CHECK: Duration = Duration::from_millis(150);
@@ -166,19 +167,17 @@ pub async fn send(sender: &Sender, update: &impl Serialize) -> bool {
 
 async fn follow_chat(hub: Arc<Hub>, id: String, mut after: Option<u64>, sender: Sender) {
     let mut is_first = true;
-    let mut last_message = String::new();
+    // A page that comes back does not get the last message again: find it here.
+    let mut last_message = if after.is_some() { saved_message(&hub, &id).await } else { String::new() };
     let mut shown_writing = None;
     while !sender.is_closed() {
         let Some((path, writing)) = hub.read(|state| Some((state.transcript_path(&id)?.clone(), state.writing(&id)))) else {
             return;
         };
-        let reading = tokio::task::spawn_blocking(move || {
-            transcript::read_chat(&path, after).inspect_err(|e| eprintln!("chat: {}: {e}", path.display()))
-        });
-        let Ok(Ok(chat)) = reading.await else { return };
+        let Some(chat) = read_chat(path, after).await else { return };
         after = Some(chat.next);
-        if let Some(text) = chat.entries.iter().rev().find_map(Entry::assistant_text) {
-            last_message = text.into();
+        if let Some(text) = last_text(&chat) {
+            last_message = text;
         }
         let writing = writing.filter(|writing| !is_written(writing, &last_message));
         if is_first || !chat.entries.is_empty() || writing != shown_writing {
@@ -190,6 +189,22 @@ async fn follow_chat(hub: Arc<Hub>, id: String, mut after: Option<u64>, sender: 
         is_first = false;
         sleep(CHAT_CHECK).await;
     }
+}
+
+async fn saved_message(hub: &Hub, id: &str) -> String {
+    let Some(path) = hub.read(|state| state.transcript_path(id).cloned()) else { return String::new() };
+    read_chat(path, None).await.and_then(|chat| last_text(&chat)).unwrap_or_default()
+}
+
+async fn read_chat(path: PathBuf, after: Option<u64>) -> Option<Chat> {
+    let reading = tokio::task::spawn_blocking(move || {
+        transcript::read_chat(&path, after).inspect_err(|e| eprintln!("chat: {}: {e}", path.display()))
+    });
+    reading.await.ok()?.ok()
+}
+
+fn last_text(chat: &Chat) -> Option<String> {
+    chat.entries.iter().rev().find_map(Entry::assistant_text).map(Into::into)
 }
 
 /// The transcript and the display hooks race: the last lines may arrive after

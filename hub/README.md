@@ -113,6 +113,11 @@ Rotas do seu tmux (o servidor padrão):
 | `/api/panes/{id}/` com `screen`, `history` ou `keys` | como nas sessões, em qualquer painel |
 | `POST /api/panes/{id}/close` | fecha o painel e encerra o que roda nele |
 | `GET /api/projects` | pastas onde você já usou o Claude |
+| `GET /api/git/changes?dir=<pasta>` | branch e arquivos alterados do repositório que contém a pasta |
+| `GET /api/git/diff?dir=&path=&area=` | diff de um arquivo; `area` é `staged`, `unstaged` ou `untracked` |
+| `POST /api/git/stage` `{"dir": "…", "path": "…", "is_staged": true}` | põe o arquivo no stage ou tira |
+| `GET /api/git/commits?dir=` e `/api/git/commit?dir=&hash=` | os 50 últimos commits; o diff de um |
+| `POST /api/uploads?name=foto.png` | guarda o corpo (até 30 MB) em `~/.cache/tama-hub/uploads` e devolve `path`, que vai na mensagem como `@path`. Apagado depois de uma semana, quando o hub inicia |
 
 Aqui o hub digita em qualquer programa, inclusive no shell: quem tem o token roda
 comandos no PC.

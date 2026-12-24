@@ -16,6 +16,8 @@ import android.util.Log
 import android.view.Gravity
 import android.view.WindowInsets
 import android.view.WindowInsetsController
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -27,6 +29,7 @@ import android.widget.Toast
 class MainActivity : Activity() {
     private lateinit var frame: FrameLayout
     private var page: WebView? = null
+    private var chosenFiles: ValueCallback<Array<Uri>>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -54,6 +57,15 @@ class MainActivity : Activity() {
     override fun onBackPressed() {
         val page = page
         if (page?.canGoBack() == true) page.goBack() else moveTaskToBack(true)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode != CHOOSE_FILES) return
+        val several = data?.clipData?.let { clip -> List(clip.itemCount) { clip.getItemAt(it).uri } }
+        // The page waits for an answer, also when nothing was chosen.
+        chosenFiles?.onReceiveValue((several ?: listOfNotNull(data?.data)).toTypedArray())
+        chosenFiles = null
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, results: IntArray) {
@@ -122,6 +134,16 @@ class MainActivity : Activity() {
         settings.allowFileAccess = false
         settings.allowContentAccess = false
         settings.userAgentString += " tama-app"
+        webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(view: WebView, answer: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
+                chosenFiles?.onReceiveValue(null)
+                chosenFiles = answer
+                val chooser = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                    .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                startActivityForResult(chooser, CHOOSE_FILES)
+                return true
+            }
+        }
         webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 if (request.url.scheme == "http" && request.url.authority == pairing.address) return false
@@ -158,5 +180,6 @@ class MainActivity : Activity() {
 
     companion object {
         const val SESSION = "session"
+        private const val CHOOSE_FILES = 1
     }
 }

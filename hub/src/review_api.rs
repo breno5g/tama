@@ -1,0 +1,152 @@
+//! Reviewing the work over HTTP: git changes, and files sent from the phone.
+
+use std::io;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Duration;
+
+use axum::body::Bytes;
+use axum::extract::{DefaultBodyLimit, Query};
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
+use axum::routing::{get, post};
+use axum::{Json, Router};
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+use crate::git::{Area, Changes, Commit, Diff, Repository};
+use crate::http::Hub;
+use crate::random_hex;
+
+const UPLOAD_LIMIT_BYTES: usize = 30 * 1024 * 1024;
+const UPLOAD_TTL: Duration = Duration::from_secs(7 * 24 * 60 * 60);
+const NAME_CHARS: usize = 80;
+
+pub fn routes() -> Router<Arc<Hub>> {
+    Router::new()
+        .route("/api/git/changes", get(changes))
+        .route("/api/git/diff", get(diff))
+        .route("/api/git/stage", post(stage))
+        .route("/api/git/commits", get(commits))
+        .route("/api/git/commit", get(commit))
+        .route("/api/uploads", post(upload).layer(DefaultBodyLimit::max(UPLOAD_LIMIT_BYTES)))
+}
+
+/// What git, or the disk, said.
+struct Failure(io::Error);
+
+impl From<io::Error> for Failure {
+    fn from(error: io::Error) -> Self {
+        Failure(error)
+    }
+}
+
+impl IntoResponse for Failure {
+    fn into_response(self) -> Response {
+        let message = self.0.to_string();
+        let error = if message.contains("not a git repository") { "no_repository" } else { &message };
+        (StatusCode::UNPROCESSABLE_ENTITY, Json(json!({ "error": error }))).into_response()
+    }
+}
+
+#[derive(Deserialize)]
+struct Folder {
+    dir: PathBuf,
+}
+
+#[derive(Deserialize)]
+struct ChangedFile {
+    dir: PathBuf,
+    path: String,
+    area: Area,
+}
+
+#[derive(Deserialize)]
+struct Staging {
+    dir: PathBuf,
+    path: String,
+    is_staged: bool,
+}
+
+#[derive(Deserialize)]
+struct OneCommit {
+    dir: PathBuf,
+    hash: String,
+}
+
+async fn changes(Query(folder): Query<Folder>) -> Result<Json<Changes>, Failure> {
+    Ok(Json(Repository::containing(&folder.dir).await?.changes().await?))
+}
+
+async fn diff(Query(file): Query<ChangedFile>) -> Result<Json<Diff>, Failure> {
+    Ok(Json(Repository::containing(&file.dir).await?.diff(&file.path, file.area).await?))
+}
+
+async fn stage(Json(staging): Json<Staging>) -> Result<StatusCode, Failure> {
+    Repository::containing(&staging.dir).await?.stage(&staging.path, staging.is_staged).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn commits(Query(folder): Query<Folder>) -> Result<Json<Vec<Commit>>, Failure> {
+    Ok(Json(Repository::containing(&folder.dir).await?.commits().await?))
+}
+
+async fn commit(Query(commit): Query<OneCommit>) -> Result<Json<Diff>, Failure> {
+    Ok(Json(Repository::containing(&commit.dir).await?.commit_diff(&commit.hash).await?))
+}
+
+#[derive(Deserialize)]
+struct Upload {
+    name: String,
+}
+
+/// Keeps the file on this computer and returns where, for Claude to read it.
+async fn upload(Query(upload): Query<Upload>, content: Bytes) -> Result<Json<Value>, Failure> {
+    let folder = uploads_dir()?.join(random_hex(4));
+    let path = folder.join(safe_name(&upload.name));
+    tokio::fs::create_dir_all(&folder).await?;
+    tokio::fs::write(&path, content).await?;
+    Ok(Json(json!({ "path": path })))
+}
+
+fn uploads_dir() -> io::Result<PathBuf> {
+    let home = std::env::home_dir().ok_or_else(|| io::Error::other("no home directory"))?;
+    Ok(home.join(".cache/tama-hub/uploads"))
+}
+
+/// The path goes into a prompt as "@path": no spaces, and nothing that leaves the folder.
+fn safe_name(name: &str) -> String {
+    let is_plain = |c: char| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_');
+    let plain: Vec<char> = name.chars().map(|c| if is_plain(c) { c } else { '_' }).collect();
+    // The end, so that the extension stays.
+    let end: String = plain[plain.len().saturating_sub(NAME_CHARS)..].iter().collect();
+    let name = end.trim_start_matches('.');
+    if name.is_empty() { "arquivo".into() } else { name.into() }
+}
+
+/// Deletes what was sent more than a week ago.
+pub fn drop_old_uploads() {
+    let is_old = |folder: &std::fs::DirEntry| {
+        let sent_at = folder.metadata().and_then(|folder| folder.modified()).ok();
+        sent_at.and_then(|at| at.elapsed().ok()).is_some_and(|age| age > UPLOAD_TTL)
+    };
+    let folders = uploads_dir().and_then(std::fs::read_dir).into_iter().flatten().flatten();
+    for folder in folders.filter(is_old) {
+        if let Err(e) = std::fs::remove_dir_all(folder.path()) {
+            eprintln!("old upload {}: {e}", folder.path().display());
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn makes_names_safe() {
+        assert_eq!(safe_name("foto da tela (1).png"), "foto_da_tela__1_.png");
+        assert_eq!(safe_name("../../.bashrc"), "_.._.bashrc");
+        assert_eq!(safe_name("..."), "arquivo");
+        assert!(safe_name(&format!("{}.png", "x".repeat(200))).ends_with("x.png"));
+    }
+}

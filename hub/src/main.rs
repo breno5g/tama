@@ -1,5 +1,6 @@
 mod decision;
 mod event;
+mod git;
 mod http;
 mod live;
 mod page;
@@ -7,6 +8,7 @@ mod pane;
 mod panes_api;
 mod presence;
 mod refusal;
+mod review_api;
 mod screen;
 mod service;
 mod setup;
@@ -121,6 +123,7 @@ async fn run(port: u16) -> io::Result<()> {
     tokio::spawn(serve_phone(hub.clone(), port));
     tokio::spawn(http::drop_dead_sessions(hub.clone()));
     screen::restore_all();
+    review_api::drop_old_uploads();
     axum::serve(listener, http::local_routes(hub)).await
 }
 

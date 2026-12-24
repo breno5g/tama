@@ -1,5 +1,6 @@
 import { TOKEN_LINK, appLink, byId, element, projectName, send, stream } from './hub.js'
 import { holdComposer, openChat, suggest } from './chat.js'
+import { openCode } from './code.js'
 import { closePane, followPanes, paneById, paneOf } from './panes.js'
 import { showRequests } from './requests.js'
 import { openTerminal } from './terminal.js'
@@ -15,7 +16,8 @@ const STATUS = Object.fromEntries(GROUPS)
 const RETRY_MS = 1_000
 
 let state = { sessions: [], requests: [] }
-let isTerminal = false
+/** 'chat', 'terminal' or 'code'. */
+let view = 'chat'
 let isStopping = false
 
 const openPaneId = () => location.hash.match(/^#\/p\/(\d+)$/)?.[1]
@@ -67,13 +69,13 @@ function render() {
   const pane = paneId && paneById(Number(paneId))
   if (pane?.claude) {
     // Claude started in this pane: from here on it has a chat too.
-    isTerminal = true
+    view = 'terminal'
     location.replace(`#/s/${pane.claude}`)
     return
   }
   document.body.classList.toggle('in-session', Boolean(openSession() || paneId))
   byId('home').hidden = Boolean(openSession() || paneId)
-  for (const part of ['show-chat', 'show-terminal', 'mute']) byId(part).hidden = Boolean(paneId)
+  for (const part of ['show-chat', 'mute']) byId(part).hidden = Boolean(paneId)
   byId('close-pane').hidden = !(paneId ? pane : paneOf(openSession()))
   if (paneId) renderPane(paneId, pane)
   else renderSession(openSession())
@@ -81,47 +83,58 @@ function render() {
 
 function renderPane(id, pane) {
   showRequests(state, id)
-  for (const part of ['about', 'chat', 'composer', 'to-end', 'stop']) byId(part).hidden = true
-  for (const part of ['back', 'views', 'screen', 'keyboard']) byId(part).hidden = false
+  // Without Claude there is no chat.
+  const shown = view === 'code' ? 'code' : 'terminal'
+  for (const part of ['back', 'views']) byId(part).hidden = false
+  byId('stop').hidden = true
+  showParts(shown)
   byId('title').textContent = pane ? `${projectName(pane.cwd)} · ${pane.command}` : 'Terminal'
   openChat(undefined)
-  openTerminal(`/api/panes/${id}`)
+  openTerminal(shown === 'terminal' ? `/api/panes/${id}` : undefined)
+  openCode(shown === 'code' ? pane?.cwd : undefined)
 }
 
 function renderSession(id) {
   const session = state.sessions.find(each => each.id === id)
   showRequests(state, id)
   for (const part of ['back', 'views']) byId(part).hidden = !id
-  for (const part of ['about', 'chat', 'composer']) byId(part).hidden = !id || isTerminal
-  for (const part of ['screen', 'keyboard']) byId(part).hidden = !id || !isTerminal
-  if (!id || isTerminal) byId('to-end').hidden = true
-  byId('show-chat').setAttribute('aria-pressed', !isTerminal)
-  byId('show-terminal').setAttribute('aria-pressed', isTerminal)
+  showParts(id && view)
   byId('stop').hidden = session?.status !== 'working' || !session.has_terminal
   byId('stop').disabled = isStopping
   byId('mute').disabled = !session
   byId('mute').textContent = session?.is_muted ? 'Voltar a avisar' : 'Silenciar'
   byId('title').textContent = !id ? 'tama' : session ? `${projectName(session.cwd)} · ${STATUS[session.status]}` : 'Sessão encerrada'
   document.title = state.requests.length ? `(${state.requests.length}) tama` : 'tama'
-  openChat(isTerminal ? undefined : id)
-  if (id && !isTerminal) {
+  openChat(view === 'chat' ? id : undefined)
+  if (id && view === 'chat') {
     holdComposer(whyHeld(session))
     suggest(session?.suggestion)
     byId('model').replaceChildren(...(session ? [about(session)] : []))
   }
   if (!id) showSessions()
-  openTerminal(id && isTerminal ? `/api/sessions/${id}` : undefined)
+  openTerminal(id && view === 'terminal' ? `/api/sessions/${id}` : undefined)
+  openCode(id && view === 'code' ? session?.cwd : undefined, id, session?.updated_at)
 }
 
-function showView(terminal) {
-  isTerminal = terminal
-  render()
+const PARTS = { chat: ['about', 'chat', 'composer'], terminal: ['screen', 'keyboard'], code: ['code'] }
+
+function showParts(shown) {
+  for (const [name, parts] of Object.entries(PARTS)) {
+    for (const part of parts) byId(part).hidden = name !== shown
+    byId(`show-${name}`).setAttribute('aria-pressed', name === shown)
+  }
+  if (shown !== 'chat') byId('to-end').hidden = true
 }
 
-byId('show-chat').onclick = () => showView(false)
-byId('show-terminal').onclick = () => showView(true)
+for (const name of Object.keys(PARTS)) {
+  byId(`show-${name}`).onclick = () => {
+    view = name
+    render()
+  }
+}
+const STATUS_LINE = { chat: 'composer-status', terminal: 'keyboard-status', code: 'code-status' }
 function showFailure(failure) {
-  if (failure) byId(isTerminal || openPaneId() ? 'keyboard-status' : 'composer-status').textContent = failure
+  if (failure) byId(STATUS_LINE[openPaneId() && view === 'chat' ? 'terminal' : view]).textContent = failure
 }
 byId('mute').onclick = async () => {
   const session = state.sessions.find(each => each.id === openSession())
