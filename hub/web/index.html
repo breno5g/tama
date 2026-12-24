@@ -96,6 +96,28 @@
   <div id="viewer-content" tabindex="0"></div>
 </dialog>
 
+<dialog id="preview" class="sheet" aria-labelledby="preview-title">
+  <header>
+    <h2 id="preview-title"></h2>
+    <button id="preview-close">Fechar</button>
+  </header>
+  <div class="row">
+    <button id="preview-pick" aria-pressed="false">Comentar</button>
+    <button id="preview-reload">Recarregar</button>
+    <button id="preview-outside">No navegador</button>
+  </div>
+  <p id="preview-status" role="status"></p>
+  <form id="preview-comment" hidden>
+    <p id="preview-element"></p>
+    <textarea name="comment" rows="2" required aria-label="Comentário"></textarea>
+    <div class="row">
+      <select name="session" aria-label="Sessão que recebe"></select>
+      <button>Pôr na mensagem</button>
+    </div>
+  </form>
+  <div id="preview-page"></div>
+</dialog>
+
 <dialog id="file-actions" aria-labelledby="file-actions-title">
   <header>
     <h2 id="file-actions-title"></h2>
@@ -209,6 +231,16 @@
   </details>
   <h2>Terminais do tmux</h2>
   <div id="panes"></div>
+  <details id="servers">
+    <summary>Servidores locais do PC</summary>
+    <ul></ul>
+    <p id="servers-status" role="status"></p>
+    <button id="servers-refresh">Procurar de novo</button>
+    <form id="other-port" class="row">
+      <input name="port" type="number" min="1" max="65535" required inputmode="numeric" aria-label="Outra porta" placeholder="Outra porta (Docker, por exemplo)">
+      <button>Abrir</button>
+    </form>
+  </details>
   <details id="devices">
     <summary>Aparelhos com acesso</summary>
     <ul></ul>

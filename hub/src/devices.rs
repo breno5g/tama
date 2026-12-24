@@ -183,6 +183,12 @@ impl Devices {
         Ok(true)
     }
 
+    /// Ends when the caller is cut off.
+    pub async fn revoked(&self, caller: Caller) {
+        let mut revocations = self.revoked.subscribe();
+        while self.is_allowed(&caller) && revocations.changed().await.is_ok() {}
+    }
+
     fn save(&self, access: &Access) -> io::Result<()> {
         write_secret(&devices_path(&self.dir), &serde_json::to_vec_pretty(&access.devices)?)
     }
@@ -231,10 +237,7 @@ impl Use {
     /// The same answer, which ends early if the caller is cut off.
     pub fn guard(self, body: Body) -> Body {
         let (devices, caller) = (self.devices.clone(), self.caller.clone());
-        let revoked = async move {
-            let mut revocations = devices.revoked.subscribe();
-            while devices.is_allowed(&caller) && revocations.changed().await.is_ok() {}
-        };
+        let revoked = async move { devices.revoked(caller).await };
         Body::from_stream(Guarded { body: body.into_data_stream(), revoked: Box::pin(revoked), _use: self })
     }
 }

@@ -32,6 +32,8 @@ use crate::page::page_file;
 use crate::panes_api;
 use crate::peer;
 use crate::presence;
+use crate::preview::Previews;
+use crate::preview_api;
 use crate::random_hex;
 use crate::refusal::Refusal;
 use crate::folders_api::{self, Tickets};
@@ -55,15 +57,16 @@ pub struct Hub {
     pub devices: Arc<Devices>,
     quiet_mark: PathBuf,
     pub tickets: Tickets,
+    pub previews: Arc<Previews>,
     /// Two messages typed at once would mix.
     pub typing: tokio::sync::Mutex<()>,
 }
 
 impl Hub {
     /// `quiet_mark` is a file that exists while this computer is silenced.
-    pub fn new(devices: Arc<Devices>, quiet_mark: PathBuf) -> Arc<Self> {
+    pub fn new(devices: Arc<Devices>, previews: Arc<Previews>, quiet_mark: PathBuf) -> Arc<Self> {
         let state = state::State::new(quiet_mark.exists());
-        Arc::new(Hub { state: Mutex::new(state), quiet_mark, changed: watch::Sender::new(()), devices, tickets: Default::default(), typing: Default::default() })
+        Arc::new(Hub { state: Mutex::new(state), quiet_mark, changed: watch::Sender::new(()), devices, previews, tickets: Default::default(), typing: Default::default() })
     }
 
     pub fn read<T>(&self, look: impl FnOnce(&state::State) -> T) -> T {
@@ -148,6 +151,7 @@ pub fn api_routes(hub: Arc<Hub>) -> Router {
         .merge(panes_api::routes())
         .merge(review_api::routes())
         .merge(folders_api::routes())
+        .merge(preview_api::routes())
         .merge(devices_api::routes())
         .merge(scripts_api::routes())
         .route_layer(middleware::from_fn_with_state(hub.clone(), require_token))

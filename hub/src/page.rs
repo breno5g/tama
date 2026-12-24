@@ -22,6 +22,7 @@ pub async fn page_file(Path(file): Path<String>) -> Response {
         "shortcut.js" => ("text/javascript", include_str!("../web/shortcut.js")),
         "branches.js" => ("text/javascript", include_str!("../web/branches.js")),
         "folders.js" => ("text/javascript", include_str!("../web/folders.js")),
+        "preview.js" => ("text/javascript", include_str!("../web/preview.js")),
         "scripts.js" => ("text/javascript", include_str!("../web/scripts.js")),
         "code.js" => ("text/javascript", include_str!("../web/code.js")),
         "devices.js" => ("text/javascript", include_str!("../web/devices.js")),
@@ -32,7 +33,7 @@ pub async fn page_file(Path(file): Path<String>) -> Response {
         "markdown.js" => ("text/javascript", include_str!("../web/markdown.js")),
         _ => return StatusCode::NOT_FOUND.into_response(),
     };
-    let policy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src blob: data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+    let policy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src blob: data:; connect-src 'self'; frame-src http:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
     let headers = [
         (header::CONTENT_TYPE, format!("{kind}; charset=utf-8")),
         (header::CONTENT_SECURITY_POLICY, policy.into()),

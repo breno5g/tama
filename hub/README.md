@@ -82,6 +82,29 @@ A aba Código tem quatro visões da pasta da sessão:
 **Buscar**, **Receber** e **Enviar** são `git fetch`, `git pull --ff-only` e `git push`,
 nunca forçado. Se os dois lados divergiram, o git recusa e nada muda.
 
+## Preview
+
+**Servidores locais do PC**, na tela inicial, lista os servidores web que o seu
+usuário está rodando. Tocar em um abre a página dentro do app, com cliques, login e
+recarga automática. Os de Docker rodam como outro usuário e não aparecem na lista:
+abra pela porta.
+
+- **Comentar:** toque num elemento e escreva; o endereço, o seletor e o seu texto
+  vão para a mensagem do Chat da sessão escolhida, sem enviar.
+- **Parar:** pede confirmação e encerra o processo no PC (`SIGTERM`).
+- **No navegador:** abre a mesma página fora do app.
+
+Quais portas podem ser abertas se decide no PC:
+
+```sh
+tama-hub preview                  # mostra
+tama-hub preview 3000-3999,5173   # só estas; também "all" (padrão) e "none"
+```
+
+Para o servidor, o celular parece um navegador deste PC. A página é servida sem
+`X-Frame-Options` e `Content-Security-Policy`, que impediriam de mostrá-la no app.
+Só funciona o que é HTTP simples: um servidor local em HTTPS não abre.
+
 ## Avisos de scripts
 
 Qualquer script deste PC fala com os seus aparelhos:
@@ -134,6 +157,9 @@ A aba Terminal manda teclas direto, inclusive para diálogos: ali você vê a te
 |---|---|---|
 | `127.0.0.1:8263` | `/`, `/hook` e `/api` | só esta máquina; `/hook`, só o seu usuário |
 | `<ip do Tailscale>:8263` | `/`, `/api` e `/download` | aparelhos do seu Tailscale |
+
+Cada preview aberto escuta também em `<ip do Tailscale>:<porta + 20000>`, e só atende
+o aparelho que o abriu pelo hub. Tirar o acesso do aparelho corta o preview na hora.
 
 `/api` sempre exige `Authorization: Bearer <token>`: aprovar um comando equivale
 a executá-lo neste PC. `/download` só aceita os links temporários que a `/api` cria. O hub não escuta na rede local. Se o Tailscale estiver
@@ -232,6 +258,10 @@ Rotas do seu tmux (o servidor padrão):
 | `GET /api/folders?path=` | o que há numa pasta |
 | `POST /api/folders/files?path=&name=` | grava o corpo como arquivo novo, de qualquer tamanho |
 | `POST /api/files/rename` `{"path": "…", "name": "…"}` | renomeia, sem sobrescrever |
+| `GET /api/servers` | servidores web do seu usuário, e `ports`, as portas permitidas |
+| `POST /api/servers/stop` `{"port": 5173, "pid": 123}` | encerra o processo, se ainda for ele naquela porta |
+| `POST /api/previews` `{"port": 5173}` | devolve `url`, um link que abre o servidor uma vez, por 2 min; `422` com `no_server` ou `port_not_allowed` |
+| `GET` e `POST /api/preview-ports` `{"ports": "3000-3999"}` | mostra e muda as portas permitidas |
 | `POST /api/downloads` `{"path": "…"}` | devolve `url`, um link que baixa o arquivo, ou a pasta em zip, sem token por 5 min |
 | `GET /api/files?dir=&path=` | texto (até 512 KB) ou imagem de um arquivo do PC; se `path` não existe em `dir`, procura no repositório o único arquivo que termina assim |
 | `POST /api/uploads?name=foto.png` | guarda o corpo (até 30 MB) em `~/.cache/tama-hub/uploads` e devolve `path`, que vai na mensagem como `@path`. Apagado depois de uma semana, quando o hub inicia |

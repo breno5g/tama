@@ -24,7 +24,7 @@ mude só o estado. "Hub" é o `hub/`; "V1" é o app de terminal, que continua co
 | 7. Notificações | 9 | 3 | 1 | 13 |
 | 8. Código | 7 | 3 | 1 | 11 |
 | 9. Anexos e voz | 0 | 1 | 8 | 9 |
-| 10. Preview | 0 | 0 | 8 | 8 |
+| 10. Preview | 5 | 0 | 3 | 8 |
 | 11. Gestos e runas | 1 | 0 | 4 | 5 |
 | 12. Chief | 0 | 1 | 8 | 9 |
 | 13. Outros agentes | 2 | 0 | 3 | 5 |
@@ -32,7 +32,7 @@ mude só o estado. "Hub" é o `hub/`; "V1" é o app de terminal, que continua co
 | 15. Segurança | 6 | 0 | 2 | 8 |
 | 16. App e aparência | 0 | 3 | 7 | 10 |
 | 17. Recursos do iPhone | 0 | 0 | 5 | 5 |
-| **Total** | **77** | **16** | **101** | **194** |
+| **Total** | **82** | **16** | **96** | **194** |
 
 ## 1. Conexão e rede
 
@@ -239,11 +239,11 @@ Fontes: [preview](https://getmoshi.app/docs/browser-preview), [Mata](https://get
 
 | ID | Recurso | Pronto quando | tama | Etapa |
 |---|---|---|---|---|
-| PREV-01 | Achar servidores de dev | Lista portas HTTP do PC com título, processo e projeto | ⬜ | 5 |
-| PREV-02 | Abrir no app | O `localhost` do PC abre no celular, sem URL pública | ⬜ | 5 |
-| PREV-03 | Comentar elemento | Tocar num elemento manda seletor e URL ao agente | ⬜ | 5 |
-| PREV-04 | Parar servidor | Com confirmação | ⬜ | 5 |
-| PREV-05 | Limitar portas | Todas, lista, faixas ou nenhuma | ⬜ | 5 |
+| PREV-01 | Achar servidores de dev | Lista portas HTTP do PC com título, processo e projeto | ✅ | 5 |
+| PREV-02 | Abrir no app | O `localhost` do PC abre no celular, sem URL pública | ✅ | 5 |
+| PREV-03 | Comentar elemento | Tocar num elemento manda seletor e URL ao agente | ✅ | 5 |
+| PREV-04 | Parar servidor | Com confirmação | ✅ | 5 |
+| PREV-05 | Limitar portas | Todas, lista, faixas ou nenhuma | ✅ | 5 |
 | PREV-06 | Emulador Android | Ver ao vivo e tocar pelo celular | ⬜ | 6 |
 | PREV-07 | Agente usa o emulador | Comandos para ver a tela, tocar e digitar | ⬜ | 6 |
 | PREV-08 | Simulador iOS e janelas do Mac | Idem; exige um Mac | ⬜ | 6 |

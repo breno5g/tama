@@ -252,7 +252,7 @@ class MainActivity : Activity() {
         settings.domStorageEnabled = true
         settings.allowFileAccess = false
         settings.allowContentAccess = false
-        settings.userAgentString += " tama-app/4"
+        settings.userAgentString += " tama-app/5"
         setDownloadListener { url, _, disposition, type, _ -> download(url, disposition, type) }
         webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(view: WebView, answer: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
@@ -266,6 +266,8 @@ class MainActivity : Activity() {
         }
         webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                // A previewed site in a frame browses by itself, but may not reach for the app or for other apps.
+                if (!request.isForMainFrame) return request.url.scheme != "http" && request.url.scheme != "https"
                 if (request.url.scheme == "http" && request.url.authority == pairing.address) return false
                 when (request.url.toString()) {
                     LOCK_LINK -> toggleLock()

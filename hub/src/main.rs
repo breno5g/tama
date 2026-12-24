@@ -17,11 +17,14 @@ mod pane;
 mod panes_api;
 mod peer;
 mod presence;
+mod preview;
+mod preview_api;
 mod refusal;
 mod review_api;
 mod screen;
 mod scripts;
 mod scripts_api;
+mod servers;
 mod service;
 mod setup;
 mod state;
@@ -44,6 +47,7 @@ use tokio::process::Command;
 use cli::data_dir;
 use devices::Devices;
 use http::Hub;
+use preview::Previews;
 
 const DEFAULT_PORT: u16 = 8263; // the TUI's HTTP server owns 8262
 const TAILSCALE_RETRY: Duration = Duration::from_secs(10);
@@ -55,6 +59,7 @@ const USAGE: &str = "usage: tama-hub                     run the hub
        tama-hub pair                show the QR code that opens it on the phone
        tama-hub devices             list the paired devices
        tama-hub revoke <id>|all     cut one off, or all of them
+       tama-hub preview [<ports>]   which local servers phones may open: all, none, or 3000-3999,5173
        tama-hub doctor              check what works, and how to fix the rest
 
 for scripts, on every paired device:
@@ -121,7 +126,9 @@ async fn serve_phone(hub: Arc<Hub>, port: u16) {
 }
 
 async fn run(port: u16) -> io::Result<()> {
-    let hub = Hub::new(Devices::load(data_dir()?)?, data_dir()?.join("hub-quiet"));
+    let devices = Devices::load(data_dir()?)?;
+    let previews = Previews::new(devices.clone(), data_dir()?.join("hub-preview-ports"), port)?;
+    let hub = Hub::new(devices, previews, data_dir()?.join("hub-quiet"));
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port)).await?;
     println!("hooks: http://127.0.0.1:{port}/hook");
     tokio::spawn(serve_phone(hub.clone(), port));
@@ -157,6 +164,8 @@ async fn run_command() -> io::Result<()> {
         ["notify", ..] => cli::notify(cli::Hub { port }, &args[1..]).await,
         ["ask", ..] => cli::ask(cli::Hub { port }, &args[1..]).await,
         ["job", step @ ("start" | "update" | "end"), id, ..] => cli::job(cli::Hub { port }, step, id, &args[3..]).await,
+        ["preview"] => cli::preview_ports(cli::Hub { port }, None).await,
+        ["preview", ports] => cli::preview_ports(cli::Hub { port }, Some(ports)).await,
         ["doctor"] => doctor::run(cli::Hub { port }).await,
         ["token"] => devices::load_or_create_shared(&data_dir()?).map(|token| println!("{token}")),
         _ => {

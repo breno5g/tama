@@ -13,6 +13,7 @@ use tokio::signal::unix::{SignalKind, signal};
 use crate::args::{Args, seconds};
 use crate::devices;
 use crate::devices_api;
+use crate::preview_api::{Limit, PORTS};
 use crate::scripts::{JobEnd, JobUpdate, NewAlert};
 use crate::scripts_api::{ALERTS, ASKS, JOB_ENDS, JOBS, Question};
 
@@ -68,6 +69,16 @@ impl Hub {
             _ => Err(io::Error::other(format!("the hub refused {path}"))),
         }
     }
+}
+
+/// Without `ports`, only says what they are.
+pub async fn preview_ports(hub: Hub, ports: Option<&str>) -> io::Result<()> {
+    if let Some(ports) = ports {
+        hub.post(PORTS, &Limit { ports: ports.into() }).await?;
+    }
+    let limit: Limit = serde_json::from_str(&hub.get(PORTS).await?)?;
+    println!("{}", limit.ports);
+    Ok(())
 }
 
 pub async fn notify(hub: Hub, args: &[String]) -> io::Result<()> {

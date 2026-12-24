@@ -155,3 +155,14 @@ pre code { background: none; padding: 0; }
 #file-actions > button { display: block; width: 100%; margin-top: .5rem; }
 #file-actions h2 { flex: 1; margin: 0; overflow-wrap: anywhere; }
 #file-actions { box-sizing: border-box; width: min(30rem, calc(100vw - 1.5rem)); }
+#servers { margin-top: 1.5rem; }
+#servers > summary { padding: .75rem 0; font-weight: 600; }
+#servers li { display: flex; gap: .5rem; align-items: start; }
+#servers li a { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#other-port { margin-top: .75rem; }
+#other-port input { flex: 1; min-width: 0; }
+#preview-page { flex: 1; min-height: 0; }
+#preview-page iframe { display: block; width: 100%; height: 100%; border: 1px solid var(--line); background: #fff; }
+#preview > .row button { flex: 1; min-height: 2.75rem; padding: 0 .4rem; }
+#preview-comment select { flex: 1; min-width: 0; }
+#preview-element { font-size: .85rem; }

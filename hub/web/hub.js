@@ -63,6 +63,8 @@ const REASONS = {
   exists: 'Já existe algo com esse nome.',
   bad_name: 'Esse nome não serve.',
   too_slow: 'Demorou demais e foi interrompido. Confira no PC antes de repetir.',
+  no_server: 'Nada responde nessa porta do PC.',
+  port_not_allowed: 'Essa porta não pode ser aberta. No PC, "tama-hub preview" mostra e muda quais podem.',
   too_big: 'Esta imagem é grande demais.',
   used_code: 'Este código já foi usado. Rode "tama-hub pair" no PC de novo.',
   not_working: 'O turno já tinha terminado.',
