@@ -149,6 +149,7 @@ pub fn api_routes(hub: Arc<Hub>) -> Router {
         .route("/api/requests/{id}", post(answer))
         .route("/api/sessions/{id}/chat", get(live::chat))
         .route("/api/sessions/{id}/image", get(live::image))
+        .route("/api/sessions/{id}/pictures", get(live::pictures))
         .route("/api/sessions/{id}/agents", get(live::agents))
         .route("/api/sessions/{id}/agents/{agent}/chat", get(live::agent_chat))
         .route("/api/sessions/{id}/agents/{agent}/image", get(live::agent_image))

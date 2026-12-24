@@ -5,6 +5,7 @@ import { openFile, readyFile } from './viewer.js'
 const PICTURE = /\.(avif|gif|jpe?g|png|svg|webp)$/i
 const HAS_PREVIEW = /\.(avif|gif|html|jpe?g|md|pdf|png|svg|webp)$/i
 const isPath = show => show.startsWith('/')
+export const isPicture = show => isPath(show) && PICTURE.test(show)
 
 /** Opens, over the whole screen, what `tama-hub show` was given. */
 export function openShown({ show, text }) {
@@ -25,7 +26,7 @@ async function pageFrame(address) {
 
 function kindOfShown(show) {
   if (!isPath(show)) return `Página · ${new URL(show).host}`
-  if (PICTURE.test(show)) return 'Imagem'
+  if (isPicture(show)) return 'Imagem'
   return show.endsWith('.html') ? 'Página' : show.split('/').pop()
 }
 

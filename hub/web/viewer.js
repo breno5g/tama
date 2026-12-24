@@ -120,6 +120,14 @@ const READY = {
   html: visualFrame,
 }
 
+/** The address of an image of the computer, to show it. */
+export async function pictureAt(dir, path) {
+  const file = await load('/api/files', { dir, path })
+  if (typeof file === 'string') return file
+  if (!/\.svg$/i.test(path) || file.is_clipped) throw new Error('Não consigo mostrar esta imagem.')
+  return READY.svg(file.text).src
+}
+
 /** The start of a file as it looks when it is ready, for one whose kind has more than text. */
 export async function readyFile(path) {
   const file = await load('/api/files', { dir: '/', path })

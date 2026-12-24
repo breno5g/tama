@@ -1,12 +1,14 @@
 import { did, doing, isEdit, shortPath, sumUp } from './describe.js'
 import { icon } from './graphics.js'
+import { lazy, openGallery } from './gallery.js'
+import { picturesOf } from './pictures.js'
 import { deniesByMessage, denyWith, diffLines } from './requests.js'
 import { attachmentsOf, dropAttachments, showAttachments } from './attach.js'
 import { byId, copyText, element, failureOf, follow, request, send } from './hub.js'
 import { isFile, markdown } from './markdown.js'
 import { queueAfter } from './queue.js'
-import { shownCard } from './shown.js'
-import { openFile, openImage, openVisual, showPictures } from './viewer.js'
+import { isPicture, openShown, shownCard } from './shown.js'
+import { openFile, openImage, openVisual, pictureAt, showPictures } from './viewer.js'
 import { cancelDictation, listenButton } from './voice.js'
 
 const NEAR_END_PX = 80
@@ -87,6 +89,10 @@ function addResult(chat, entry) {
   if (tool.canShow) {
     for (const shown of entry.shown) {
       const card = shownCard(shown)
+      if (isPicture(shown.show)) {
+        card.dataset.picture = shown.show
+        card.querySelector('button').onclick = () => openPicture(card, () => openShown(shown))
+      }
       chat.group = undefined
       log.append(card)
       pictures.observe(card)
@@ -150,19 +156,100 @@ const pictures = new IntersectionObserver(seen => seen.filter(({ isIntersecting 
   target.load()
 }))
 
+async function imageAt(chat, { at, index }) {
+  const response = await request(`${chat.path}/image?at=${at}&index=${index}`)
+  if (!response.ok) throw new Error(await failureOf(response))
+  const { media_type, data } = await response.json()
+  return `data:${media_type};base64,${data}`
+}
+
+/** What Claude's message links to, as the conversation shows it. */
+const linkedIn = text => [...element('div', {}, ...markdown(text)).querySelectorAll('.picture-link')].map(({ value, textContent }) => ({ path: value, text: textContent }))
+
+/** All the pictures of the open conversation, asked for again only when it grew. */
+async function picturesHere(chat) {
+  if (chat.picturesAt === chat.next) return chat.pictures
+  const [next, dir] = [chat.next, folder]
+  const response = await request(`${chat.path}/pictures`)
+  if (!response.ok) throw new Error(await failureOf(response))
+  chat.pictures = picturesOf(await response.json(), linkedIn, isPicture).map(picture => (
+    { ...picture, load: () => picture.path ? pictureAt(dir ?? '/', picture.path) : imageAt(chat, picture) }))
+  chat.picturesAt = next
+  return chat.pictures
+}
+
+const keyOf = node => node.dataset.picture ?? node.value
+const withKey = key => [...log.querySelectorAll('[data-picture], .picture-link')].filter(node => keyOf(node) === key)
+
+/** Opens the gallery on a picture of the conversation, or only that picture when there is no gallery to open. */
+async function openPicture(node, otherwise) {
+  const chat = current
+  if (chat.agent) return otherwise()
+  const same = withKey(keyOf(node))
+  const later = same.length - 1 - same.indexOf(node)
+  const all = await picturesHere(chat).catch(() => [])
+  if (current !== chat) return
+  const picture = all.find(each => each.key === keyOf(node) && each.later === later)
+  if (picture) openGallery(all, picture, goToPicture)
+  else otherwise()
+}
+
+/** Scrolls to a picture, reading the conversation again from its prompt when it is not on screen. */
+function goToPicture(picture) {
+  if (reveal(picture)) return
+  const { id, path, close } = current
+  close()
+  pictures.disconnect()
+  log.replaceChildren(marker('O começo da conversa não aparece aqui.'))
+  start({ id, path, next: picture.from, sought: picture })
+}
+
+/** Returns whether the picture, or at least its prompt, is there to be seen. */
+function reveal({ key, later, from }) {
+  const node = withKey(key).at(-1 - later)
+  for (let part = node?.closest('details'); part; part = part.parentElement.closest('details')) part.open = true
+  // What to show may leave out the message it is in.
+  const place = node?.checkVisibility() ? node : current.prompts.find(({ at }) => at === from)?.node
+  place?.scrollIntoView({ block: 'center' })
+  return Boolean(place)
+}
+
+const MENU_PICTURES = 4
+/** The latest pictures in the menu of the conversation. */
+export async function showMenuPictures() {
+  const chat = current
+  const box = byId('menu-pictures')
+  const isSame = chat && box.dataset.of === chat.id
+  if (!isSame) box.hidden = true
+  if (!chat || chat.agent || chat.next === undefined) return
+  const all = await picturesHere(chat).catch(error => {
+    console.warn('pictures', error)
+    return []
+  })
+  if (current !== chat) return
+  box.dataset.of = chat.id
+  box.hidden = !all.length
+  byId('pictures-count').textContent = all.length
+  // The captures Claude makes to look at its own work are many, and seldom what is sought.
+  const chosen = all.filter(({ kind }) => kind !== 'tool')
+  box.lastElementChild.replaceChildren(...(chosen.length ? chosen : all).slice(0, MENU_PICTURES).map(picture => {
+    const button = element('button', { type: 'button', ariaLabel: picture.title, onclick: () => openGallery(all, picture, goToPicture) })
+    return lazy(picture, button)
+  }))
+  byId('open-gallery').onclick = () => openGallery([...chosen, ...all.filter(({ kind }) => kind === 'tool')], undefined, goToPicture)
+}
+
 function addImage(chat, { at, index, tool_id }) {
   const card = tool_id && chat.tools.get(tool_id)?.card
   if (tool_id && !card) return
   const title = tool_id ? 'Imagem da ferramenta' : 'Imagem enviada'
   const picture = element('button', { type: 'button', className: tool_id ? 'picture' : 'picture sent' }, 'Carregando imagem…')
+  picture.dataset.picture = `${at}-${index}`
   picture.load = async () => {
     try {
-      const response = await request(`${chat.path}/image?at=${at}&index=${index}`)
-      if (!response.ok) throw new Error(await failureOf(response))
-      const { media_type, data } = await response.json()
-      const src = `data:${media_type};base64,${data}`
+      const src = await imageAt(chat, { at, index })
       picture.replaceChildren(element('img', { src, alt: title }))
-      picture.onclick = () => openImage(src, title)
+      picture.onclick = () => openPicture(picture, () => openImage(src, title))
     } catch (error) {
       picture.textContent = `${error.message} Toque para tentar de novo.`
       picture.onclick = picture.load
@@ -306,6 +393,8 @@ function show(chat, { entries, is_partial, next, writing }) {
   linkAgents(chat)
   showQueue(chat)
   if (follows) goToEnd()
+  if (chat.sought) reveal(chat.sought)
+  chat.sought = undefined
   showReading()
 }
 
@@ -380,9 +469,14 @@ export function openChat(id, agent, cwd) {
     return
   }
   const path = `/api/sessions/${id}${agent ? `/agents/${agent}` : ''}`
-  const chat = { id, agent, path, tools: new Map(), prompts: [], queue: [] }
+  start({ id, agent, path })
+}
+
+/** Follows a conversation from `next`, or from its last part. */
+function start(place) {
+  const chat = { ...place, tools: new Map(), prompts: [], queue: [] }
   chat.close = follow(
-    () => `${path}/chat${chat.next === undefined ? '' : `?after=${chat.next}`}`,
+    () => `${chat.path}/chat${chat.next === undefined ? '' : `?after=${chat.next}`}`,
     update => show(chat, update),
     failure => { if (chat.next === undefined) log.replaceChildren(marker(failure)) })
   current = chat
@@ -459,7 +553,11 @@ composer.onsubmit = async event => {
 
 log.addEventListener('click', event => {
   const link = event.target.closest('.file-link')
-  if (link && folder) openFile(folder, link.value)
+  if (link && folder) {
+    const open = () => openFile(folder, link.value)
+    if (link.matches('.picture-link')) openPicture(link, open)
+    else open()
+  }
   const visual = event.target.closest('.visual-link')
   if (visual) openVisual(visual.value)
 })

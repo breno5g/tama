@@ -1,6 +1,6 @@
 //! Reads a session's conversation from the JSONL file Claude Code keeps.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom};
 use std::path::Path;
@@ -75,11 +75,55 @@ pub enum Thread {
     Agent,
 }
 
-/// Without `after`, returns the end of the conversation. The file only grows,
-/// and its last line may still be half written.
+/// Without `after`, returns the end of the conversation.
 pub fn read_chat(path: &Path, thread: Thread, after: Option<u64>) -> io::Result<Chat> {
+    let (entries, next) = read_entries(path, thread, after.unwrap_or(0))?;
+    let excess = if after.is_none() { entries.len().saturating_sub(OPENING_ENTRIES) } else { 0 };
+    let is_kept = |index: usize, entry: &Entry| index >= excess || matches!(entry, Entry::Task { .. });
+    let entries = entries.into_iter().enumerate().filter(|(index, entry)| is_kept(*index, entry)).map(|(_, entry)| entry);
+    Ok(Chat { entries: entries.collect(), is_partial: excess > 0, next })
+}
+
+/// An entry that may show pictures.
+#[derive(Debug, PartialEq, Serialize)]
+pub struct Pictured {
+    /// Where the prompt it came after is: reading the chat from there shows it.
+    from: u64,
+    entry: Entry,
+}
+
+/// Of the whole conversation, which may be much longer than what is on screen.
+pub fn read_pictured(path: &Path) -> io::Result<Vec<Pictured>> {
+    let (entries, _) = read_entries(path, Thread::Main, 0)?;
+    let mut from = 0;
+    let mut can_show = HashSet::new();
+    let mut pictured = Vec::new();
+    for entry in entries {
+        if let Entry::User { at: Some(at), .. } = &entry {
+            from = *at;
+        }
+        let is_pictured = match &entry {
+            Entry::Tool { id, can_show: true, .. } => {
+                can_show.insert(id.clone());
+                false
+            }
+            Entry::Result { id, shown, .. } => !shown.is_empty() && can_show.contains(id),
+            Entry::Assistant { text } => text.contains("!["),
+            Entry::User { text, .. } => text.contains('@'),
+            Entry::Image { .. } => true,
+            _ => false,
+        };
+        if is_pictured {
+            pictured.push(Pictured { from, entry });
+        }
+    }
+    Ok(pictured)
+}
+
+/// From `start`, with where it stopped. The file only grows, and its last line may still be half written.
+fn read_entries(path: &Path, thread: Thread, start: u64) -> io::Result<(Vec<Entry>, u64)> {
     let mut file = BufReader::new(File::open(path)?);
-    let mut next = after.unwrap_or(0);
+    let mut next = start;
     file.seek(SeekFrom::Start(next))?;
     let mut entries = Vec::new();
     let mut lineage = (next == 0).then(Lineage::default);
@@ -120,10 +164,7 @@ pub fn read_chat(path: &Path, thread: Thread, after: Option<u64>) -> io::Result<
             entries.extend(images_of(&record).into_iter().enumerate().map(place));
         }
     }
-    let excess = if after.is_none() { entries.len().saturating_sub(OPENING_ENTRIES) } else { 0 };
-    let is_kept = |index: usize, entry: &Entry| index >= excess || matches!(entry, Entry::Task { .. });
-    let entries = entries.into_iter().enumerate().filter(|(index, entry)| is_kept(*index, entry)).map(|(_, entry)| entry);
-    Ok(Chat { entries: entries.collect(), is_partial: excess > 0, next })
+    Ok((entries, next))
 }
 
 /// Which record follows which. After /rewind, the next prompt follows what came before the undone one.

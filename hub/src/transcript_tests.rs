@@ -35,6 +35,28 @@ fn shows_what_the_user_wrote_and_hides_notices() {
 }
 
 #[test]
+fn finds_what_has_pictures_in_the_whole_conversation() {
+    let path = std::env::temp_dir().join(format!("tama-pictures-{}.jsonl", std::process::id()));
+    let call = |id: &str, command: &str| assistant(json!({ "type": "tool_use", "id": id, "name": "Bash", "input": { "command": command } }));
+    let result = |id: &str| user(json!([{ "type": "tool_result", "tool_use_id": id, "content": "shown: {\"show\":\"/a.png\",\"text\":\"A\"}" }]));
+    let first = user(json!("draw")).to_string() + "\n";
+    let second = [user(json!("again")), assistant(json!({ "type": "text", "text": "![B](/b.png)" })), assistant(json!({ "type": "text", "text": "done" }))];
+    let mut lines = first.clone();
+    for record in [call("t1", "tama-hub show /a.png A"), result("t1"), call("t2", "cat log"), result("t2")] {
+        lines += &format!("{record}\n");
+    }
+    let second_at = lines.len() as u64;
+    lines += &second.map(|record| format!("{record}\n")).concat();
+    std::fs::write(&path, lines).unwrap();
+    let found = read_pictured(&path).unwrap();
+    std::fs::remove_file(&path).unwrap();
+    let [shown, linked] = &found[..] else { panic!("not two: {found:?}") };
+    assert!(matches!(&shown.entry, Entry::Result { id, .. } if id == "t1"));
+    assert_eq!((shown.from, linked.from), (0, second_at));
+    assert_eq!(linked.entry, Entry::Assistant { text: "![B](/b.png)".into() });
+}
+
+#[test]
 fn tells_what_waits_in_the_queue_but_not_the_notices() {
     let change = |operation: &str, content: Value| entries_of(&json!({ "type": "queue-operation", "operation": operation, "content": content }));
     let queue = |operation: &str, text: Option<&str>| vec![Entry::Queue { operation: operation.into(), text: text.map(Into::into) }];

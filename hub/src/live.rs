@@ -19,7 +19,7 @@ use crate::pane::TypeError;
 use crate::refusal::Refusal;
 use crate::screen::{Fit, Fitted, History, Screen};
 use crate::state::Status;
-use crate::transcript::{self, Chat, Entry, Image, Thread};
+use crate::transcript::{self, Chat, Entry, Image, Pictured, Thread};
 
 const CHAT_CHECK: Duration = Duration::from_millis(100);
 const SCREEN_CHECK: Duration = Duration::from_millis(150);
@@ -74,6 +74,15 @@ pub async fn agent_chat(
 ) -> Result<Updates, Refusal> {
     let path = agent_transcript(&hub, &id, &agent)?;
     Ok(updates(|sender| follow_chat(hub, id, Some(path), position.after, sender)))
+}
+
+/// The entries with pictures, of the whole conversation.
+pub async fn pictures(State(hub): State<Arc<Hub>>, Path(id): Path<String>) -> Result<Json<Vec<Pictured>>, Refusal> {
+    let path = session_transcript(&hub, &id)?;
+    let reading = tokio::task::spawn_blocking(move || {
+        transcript::read_pictured(&path).inspect_err(|e| eprintln!("pictures: {}: {e}", path.display()))
+    });
+    reading.await.ok().and_then(Result::ok).map(Json).ok_or(Refusal::NoSession)
 }
 
 #[derive(Deserialize)]

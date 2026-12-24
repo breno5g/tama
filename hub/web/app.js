@@ -1,7 +1,7 @@
 import { ago, becomeDevice, byId, element, isApp, projectName, send, stream, takeToken } from './hub.js'
 import './back.js'
 import { followBoard, showBoard } from './board.js'
-import { holdComposer, openChat, showAgents, showCleared, suggest } from './chat.js'
+import { holdComposer, openChat, showAgents, showCleared, showMenuPictures, suggest } from './chat.js'
 import { openCode } from './code.js'
 import './devices.js'
 import './doctor.js'
@@ -444,11 +444,12 @@ const menu = byId('menu')
 byId('open-menu').onclick = () => {
   byId('menu-status').textContent = ''
   menu.showModal()
+  showMenuPictures()
 }
 byId('menu-close').onclick = () => menu.close()
 // The sheets have no padding of their own: a tap on the dialog itself is a tap outside.
 for (const sheet of document.querySelectorAll('dialog.sheet')) sheet.addEventListener('click', event => { if (event.target === sheet) sheet.close() })
-menu.addEventListener('click', event => { if (event.target.closest('a, #switch, #open-rewind, #close-pane')) menu.close() }, true)
+menu.addEventListener('click', event => { if (event.target.closest('a, #menu-pictures button, #switch, #open-rewind, #close-pane')) menu.close() }, true)
 const sessionOnScreen = () => state.sessions.find(each => each.id === openSession())
 byId('mute').onclick = async () => {
   const session = sessionOnScreen()

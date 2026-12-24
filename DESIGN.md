@@ -122,6 +122,8 @@ cores e fontes próprias, claro e escuro. As peças móveis entraram lá em 2026
   Conversas não há ✕: um toque errado encerraria o Claude, e Arquivar já tira a conversa da frente.
 - 2026-12-24 — Organizar o tmux tem dois passos, a sessão e a janela, com uma linha para cada coisa; renomear só abre o campo
   ao tocar. A versão com tudo à vista tinha 26 controles para três janelas.
+- 2026-12-24 — As imagens da conversa ficam juntas numa galeria, aberta pelo menu do título ou por qualquer imagem do chat. As
+  capturas das ferramentas têm aba própria, para não encher a das que o Claude mostrou.
 
 ## Perguntas em aberto
 

@@ -60,6 +60,10 @@ O que você manda com o Claude ocupado espera na fila. **Enviar agora** faz o Cl
 que está nela na hora, como o `Ctrl+X Ctrl+S` do Claude Code (2.1.275 ou mais novo): o que
 dá para deixar em segundo plano continua lá, e uma resposta pela metade é interrompida.
 
+**Imagens**, nas opções da conversa, junta todas as dela: as do Claude, as que você mandou e as das
+ferramentas. Tocar em uma, ali ou na conversa, abre-a; deslizar passa para a vizinha, e **Ver na
+conversa** leva a onde ela apareceu. O hub não guarda cópias: a que saiu do PC não aparece mais.
+
 **Em segundo plano** lista os comandos que o Claude deixou rodando, com a saída e o
 código de saída. **Parar** encerra os processos daquele comando.
 
@@ -361,6 +365,7 @@ Rotas de uma sessão, em `/api/sessions/{id}`:
 |---|---|
 | `GET /chat?after=<next>` | SSE da conversa: `entries` novas e, em `writing`, o texto que o Claude está escrevendo. `next` diz de onde continuar. Sem `after`, o final dela |
 | `GET /image?at=&index=` | imagem de uma entrada `image` da conversa, em base64 |
+| `GET /pictures` | as entradas da conversa inteira que podem ter imagens, e em `from` a posição do pedido de onde cada uma veio |
 | `GET /agents` | subagentes da sessão, do mais recente ao mais antigo; `/agents/{id}/chat` e `/agents/{id}/image` são como os da sessão |
 | `POST /message` `{"text": "…"}` | envia uma mensagem |
 | `POST /stop` | para o turno |
