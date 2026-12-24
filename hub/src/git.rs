@@ -106,6 +106,15 @@ pub struct OldEntry {
     size: u64,
 }
 
+/// The name of the repository `dir` is in, or its own outside one. Claude moves through the folders of a project.
+pub fn project_name(dir: &Path) -> String {
+    // A home folder kept in git is not the project of everything inside it.
+    let home = std::env::home_dir();
+    let is_root = |dir: &&Path| Some(*dir) != home.as_deref() && dir.join(".git").exists();
+    let root = dir.ancestors().find(is_root).unwrap_or(dir);
+    root.file_name().unwrap_or(root.as_os_str()).to_string_lossy().into_owned()
+}
+
 /// Where a folder stands, in one line of the list.
 #[derive(Debug, PartialEq, Serialize)]
 pub struct Head {
@@ -389,6 +398,17 @@ fn text(output: Output) -> io::Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_project_is_its_repository() {
+        let root = std::env::temp_dir().join(format!("tama-project-{}", std::process::id()));
+        std::fs::create_dir_all(root.join("shop/web/src")).unwrap();
+        std::fs::create_dir_all(root.join("shop/.git")).unwrap();
+        assert_eq!(project_name(&root.join("shop/web/src")), "shop");
+        assert_eq!(project_name(&root.join("notes")), "notes");
+        assert_eq!(project_name(Path::new("/")), "/");
+        std::fs::remove_dir_all(root).unwrap();
+    }
 
     #[test]
     fn counts_the_checks_of_a_pull_request() {

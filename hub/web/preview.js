@@ -130,7 +130,7 @@ addEventListener('message', event => {
   form.hidden = false
   byId('preview-element').textContent = `${selector}${text && ` · “${text.slice(0, 80)}”`}`
   const open = sessions.filter(session => session.has_terminal)
-  form.session.replaceChildren(...open.map(({ id, cwd, last_prompt: prompt }) => element('option', { value: id }, `${projectName(cwd)}${prompt ? `: ${prompt.slice(0, 40)}` : ''}`)))
+  form.session.replaceChildren(...open.map(({ id, project, last_prompt: prompt }) => element('option', { value: id }, `${project}${prompt ? `: ${prompt.slice(0, 40)}` : ''}`)))
   form.querySelector('button').disabled = !open.length
   status.textContent = open.length ? '' : 'Nenhuma sessão do Claude aberta no tmux para receber o comentário.'
   form.comment.focus()

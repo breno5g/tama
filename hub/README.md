@@ -75,7 +75,10 @@ não para o tmux: o prefixo dele (`Ctrl+B`) não funciona aqui.
 | Deslizar um dedo para o lado | Troca de janela; se a tela rola para o lado, só na borda | ⋮ › Janela do tmux |
 | Deslizar dois dedos para o lado | Troca de painel | ⋮ › mapa dos painéis |
 | Pinça | Muda o tamanho da letra | ⋮ › Tamanho da letra |
+| Tocar | Abre o teclado | ícone do teclado |
 | Toque duplo | Cola | Colar |
+| Toque triplo | Nada, até você escolher | |
+| Deslizar dois dedos para baixo | Fecha o teclado | voltar do Android |
 
 Um texto de várias linhas aparece antes de ser colado. Num navegador, cole nessa
 janela: sem HTTPS, só o app lê a área de transferência.

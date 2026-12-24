@@ -76,7 +76,7 @@ function modelName(model) {
   return name ? `${name[0].toUpperCase()}${name.slice(1)} ${[major, minor].filter(Boolean).join('.')}` : model
 }
 
-const nameOf = ({ title, cwd }) => title ?? projectName(cwd)
+const nameOf = ({ title, project }) => title ?? project
 
 function about({ model, context_percent: percent }) {
   const isKnown = Number.isInteger(percent)
@@ -108,7 +108,7 @@ function sessionLink(session) {
   const row = element('a', { className: 'list-row', href: `#/s/${session.id}` },
     symbol(dotsOf(session), kind, label),
     element('span', { className: 'list-row-title' }, nameOf(session)),
-    element('span', { className: 'list-row-meta' }, ...[session.title ? [projectName(session.cwd)] : [], branchOf(session), said ? [said] : []].filter(part => part.length).flatMap((part, index) => index ? [' · ', ...part] : part)),
+    element('span', { className: 'list-row-meta' }, ...[session.title ? [session.project] : [], branchOf(session), said ? [said] : []].filter(part => part.length).flatMap((part, index) => index ? [' · ', ...part] : part)),
     element('span', { className: 'list-row-end' }, session.status === 'working' ? '' : ago(session.updated_at)))
   if (session.id === openSession()) {
     row.classList.add('is-selected')
@@ -145,7 +145,7 @@ const byStatus = sessions => GROUPS.map(([status, title]) => [title, sessions.fi
 function byProject(sessions) {
   const urgency = ({ status }) => GROUPS.findIndex(([each]) => each === status)
   const sorted = sessions.toSorted((a, b) => urgency(a) - urgency(b))
-  return [...Map.groupBy(sorted, session => projectName(session.cwd))]
+  return [...Map.groupBy(sorted, session => session.project)]
 }
 
 /** Its request is right above, and leads to it. */
@@ -363,7 +363,7 @@ function renderSession(id) {
   // One that is only old goes back by itself, with its next prompt.
   byId('archive').hidden = !session || !(session.is_archived || !(isBusy(session) || isOld(session)))
   setRow('archive', session?.is_archived ? 'Desarquivar' : 'Arquivar')
-  if (id) setTitle(session ? nameOf(session) : 'Conversa encerrada', session && [session.title && projectName(session.cwd), STATES[session.status][0], contextOf(session)].filter(Boolean).join(' · '))
+  if (id) setTitle(session ? nameOf(session) : 'Conversa encerrada', session && [session.title && session.project, STATES[session.status][0], contextOf(session)].filter(Boolean).join(' · '))
   document.title = state.requests.length ? `(${state.requests.length}) tama` : 'tama'
   const isChat = agent || mainView() === 'chat'
   byId('open-rewind').hidden = !isChat || Boolean(agent)

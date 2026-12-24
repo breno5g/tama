@@ -6,7 +6,7 @@
 //! hook disconnects, which `http` handles).
 
 use std::collections::{BTreeMap, HashMap};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -14,6 +14,7 @@ use tokio::sync::oneshot;
 
 use crate::decision::{AnswerError, Decision, hook_output};
 use crate::event::{Event, EventKind};
+use crate::git::project_name;
 use crate::pane::Pane;
 use crate::scripts::Scripts;
 use crate::scripts_api::Question;
@@ -38,6 +39,7 @@ pub enum Status {
 #[derive(Debug)]
 struct Session {
     cwd: String,
+    project: String,
     transcript_path: PathBuf,
     terminal: Option<Terminal>,
     status: Status,
@@ -120,6 +122,7 @@ impl State {
 
         let session = self.sessions.entry(session_id.clone()).or_insert(Session {
             cwd: String::new(),
+            project: String::new(),
             transcript_path: PathBuf::new(),
             terminal: None,
             status: Status::Working,
@@ -137,7 +140,10 @@ impl State {
             title: None,
             updated_at: now,
         });
-        session.cwd = cwd;
+        if session.cwd != cwd {
+            session.project = project_name(Path::new(&cwd));
+            session.cwd = cwd;
+        }
         session.transcript_path = transcript_path;
         session.terminal = terminal.or(session.terminal.take());
         session.updated_at = now;
@@ -304,6 +310,7 @@ impl State {
             .map(|(id, session)| SessionView {
                 id,
                 cwd: &session.cwd,
+                project: &session.project,
                 title: session.title.as_deref(),
                 status: if self.is_waiting(id) {
                     Status::Waiting
@@ -343,6 +350,7 @@ impl State {
             Some(FinishedView {
                 session_id,
                 cwd: &session.cwd,
+                project: &session.project,
                 title: session.title.as_deref(),
                 status: session.status,
                 last_message: session.last_message.as_deref(),
@@ -359,6 +367,7 @@ impl State {
             Some(WorkingView {
                 session_id,
                 cwd: &session.cwd,
+                project: &session.project,
                 title: session.title.as_deref(),
                 prompt: session.last_prompt.as_deref(),
                 started_at: session.started_at?,
@@ -382,6 +391,9 @@ impl State {
                 session_id: &request.session_id,
                 cwd: request.script.as_deref().unwrap_or_else(|| {
                     self.sessions.get(&request.session_id).map_or("", |session| &session.cwd)
+                }),
+                project: request.script.as_deref().unwrap_or_else(|| {
+                    self.sessions.get(&request.session_id).map_or("", |session| &session.project)
                 }),
                 title: self.sessions.get(&request.session_id).and_then(|session| session.title.as_deref()),
                 tool_name: &request.tool_name,

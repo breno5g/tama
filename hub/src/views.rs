@@ -29,6 +29,8 @@ pub struct Notices<'a> {
 pub struct WorkingView<'a> {
     pub session_id: &'a str,
     pub cwd: &'a str,
+    /// The name of the repository, wherever in it the session is now.
+    pub project: &'a str,
     /// What Claude Code calls the conversation, once it does.
     pub title: Option<&'a str>,
     pub prompt: Option<&'a str>,
@@ -39,6 +41,8 @@ pub struct WorkingView<'a> {
 pub struct FinishedView<'a> {
     pub session_id: &'a str,
     pub cwd: &'a str,
+    /// The name of the repository, wherever in it the session is now.
+    pub project: &'a str,
     /// What Claude Code calls the conversation, once it does.
     pub title: Option<&'a str>,
     pub status: Status,
@@ -52,6 +56,8 @@ pub struct FinishedView<'a> {
 pub struct SessionView<'a> {
     pub id: &'a str,
     pub cwd: &'a str,
+    /// The name of the repository, wherever in it the session is now.
+    pub project: &'a str,
     /// What Claude Code calls the conversation, once it does.
     pub title: Option<&'a str>,
     pub status: Status,
@@ -73,6 +79,8 @@ pub struct RequestView<'a> {
     /// Empty when a script asks; `cwd` is then its name.
     pub session_id: &'a str,
     pub cwd: &'a str,
+    /// The name of the repository, wherever in it the session is now.
+    pub project: &'a str,
     /// What Claude Code calls the conversation, once it does.
     pub title: Option<&'a str>,
     pub tool_name: &'a str,

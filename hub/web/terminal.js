@@ -204,6 +204,7 @@ const ACTIONS = {
   zen: () => setZen(true),
   places: openPlaces,
   pad: togglePad,
+  keyboard: openKeyboard,
 }
 
 /** Only the terminal and what is typed. */
@@ -222,10 +223,11 @@ for (const [id, act] of [['open-panel', ACTIONS.panel], ['open-pad', togglePad],
 }
 for (const [id, act] of [['smaller', ACTIONS.smaller], ['bigger', ACTIONS.bigger], ['previous-window', ACTIONS.previousWindow], ['next-window', ACTIONS.nextWindow]]) byId(id).onclick = act
 // Again from nothing: the phone hides its keyboard without telling the field.
-byId('open-typing').onclick = () => {
+function openKeyboard() {
   direct.blur()
   direct.focus()
 }
+byId('open-typing').onclick = openKeyboard
 // A key of the bar must not take the focus, which would close the phone's keyboard.
 byId('keyboard').onmousedown = event => { if (event.target.closest('button')) event.preventDefault() }
 followPad(press)
@@ -318,11 +320,17 @@ followButtons(buttons => {
   byId('keys').replaceChildren(ctrl, ...chosen.slice(0, KEYS_FIRST), ...others, ...chosen.slice(KEYS_FIRST))
 })
 
+/** The choices of one, two and three taps. None of them types: a stray touch must never send a key. */
+const TAPS = ['tap', 'doubleTap', 'tripleTap']
 watchGestures(screen, {
   onSwipe: (fingers, step) => { if (!isSelecting()) swipeTo(pref(fingers === 1 ? 'swipeOne' : 'swipeTwo'), step) },
   onPinch: scale => setFont(font * scale),
   onPinchEnd: () => keepFont(parseFloat(screen.style.fontSize)),
-  onDoubleTap: () => ACTIONS[pref('doubleTap')]?.(),
+  onSwipeDown: () => { if (pref('swipeDown') === 'keyboard') direct.blur() },
+  onTaps: count => ACTIONS[pref(TAPS[count - 1])]?.(),
+  most: () => TAPS.findLastIndex(name => pref(name) !== 'none') + 1,
+  // A tap on a link opens it, and one on a selection lets go of it.
+  isTapHere: target => !target.closest('a') && !isSelecting(),
 })
 
 /** How many characters fit in the space the terminal has here. */

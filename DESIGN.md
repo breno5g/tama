@@ -99,11 +99,14 @@ cores e fontes próprias, claro e escuro. As peças móveis entraram lá em 2026
   "Conectado ao PC" some.
 - 2026-12-24 — Ícone: a coruja da família sobre jade, escolhida entre ela, o "t" do letreiro e os nove pontos. Na barra do
   topo e no ícone de uma cor só vai um desenho mais simples, porque os detalhes borram.
+- 2026-12-24 — Gestos do terminal: um toque abre o teclado, dois colam, três não fazem nada até alguém escolher (ligado, o
+  toque duplo espera pelo terceiro), e dois dedos para baixo fecham o teclado. Nenhum toque aperta tecla. Segurar, parar a
+  rolagem e tocar num link ou numa seleção não contam.
+- 2026-12-24 — O projeto de uma conversa é o repositório, mesmo quando o Claude está numa subpasta.
 
 ## Perguntas em aberto
 
 - Temas de cor do app: adiados pelo autor. As opções estão em `design/v2/cores.html`.
-- Gestos: toque simples, triplo e deslizar para baixo entram, mas falta fechar como.
 - O cartão com linhas, os números grandes e as colunas por dia nasceram aqui (`hub/web/style.css`); levar ao Graticule?
 - Mascote: o protótipo usa a coruja da família. A V1 tem 11 bichos, à escolha; eles entram na V2?
 - Os três quadrados do medidor contam passos na família. Uma conversa do Claude não tem total de passos: o que contar?

@@ -2,7 +2,7 @@
 const DEFAULTS = {
   theme: '', textSize: '100%', chatFont: '', terminalFontName: '',
   opening: 'last', clipboard: 'false', tabNames: 'false',
-  swipeOne: 'window', swipeTwo: 'pane', doubleTap: 'paste',
+  swipeOne: 'window', swipeTwo: 'pane', swipeDown: 'keyboard', tap: 'keyboard', doubleTap: 'paste', tripleTap: 'none',
 }
 const FONT_STORE = 'fonts'
 const IMPORTED = 'Importada'

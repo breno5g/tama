@@ -255,7 +255,7 @@ Fontes: [gestos](https://getmoshi.app/docs/gestures), [runas](https://getmoshi.a
 | ID | Recurso | Pronto quando | tama | Etapa |
 |---|---|---|---|---|
 | GEST-01 | Gestos padrão | Um dedo troca janela, dois trocam painel ou sessão, pinça muda a fonte, toque duplo cola | ✅ | 4 |
-| GEST-02 | Gestos configuráveis | Toques, deslizes, pinça e botões da barra; restaurar padrão | ✅ deslizes, toque duplo e botões; a pinça só muda a letra | 5 |
+| GEST-02 | Gestos configuráveis | Toques, deslizes, pinça e botões da barra; restaurar padrão | ✅ deslizes, um, dois e três toques, e botões; a pinça só muda a letra | 5 |
 | GEST-03 | Botões de volume | Armar Ctrl, atalho ou runa | ➖ fora do uso atual | 6 |
 | GEST-04 | Runas | Desenhar um traço executa uma ação | ➖ fora do uso atual | 6 |
 | GEST-05 | Ensinar runas | Três amostras, teste e aviso de formas parecidas | ➖ fora do uso atual | 6 |

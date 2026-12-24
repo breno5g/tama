@@ -30,7 +30,7 @@ data class Request(val id: String, val sessionId: String, val project: String, v
         fun parse(json: JSONObject) = Request(
             id = json.getString("id"),
             sessionId = json.getString("session_id"),
-            project = projectName(json.getString("cwd")),
+            project = projectOf(json),
             tool = json.getString("tool_name"),
             ask = Ask.parse(json.getString("tool_name"), json.getJSONObject("tool_input"), json.getString("cwd")),
             title = json.stringOrNull("title"),
@@ -107,7 +107,7 @@ data class Finished(
     companion object {
         fun parse(json: JSONObject) = Finished(
             sessionId = json.getString("session_id"),
-            project = projectName(json.getString("cwd")),
+            project = projectOf(json),
             hasFailed = json.getString("status") == "failed",
             message = plainText(json.stringOrNull("last_message").orEmpty()),
             canReply = json.getBoolean("has_terminal"),
@@ -122,7 +122,7 @@ data class Working(val sessionId: String, val project: String, val prompt: Strin
     companion object {
         fun parse(json: JSONObject) = Working(
             sessionId = json.getString("session_id"),
-            project = projectName(json.getString("cwd")),
+            project = projectOf(json),
             prompt = json.stringOrNull("prompt").orEmpty(),
             startedAt = json.getLong("started_at"),
             title = json.stringOrNull("title"),
@@ -178,6 +178,8 @@ fun plainText(markdown: String) = markdown.replace(MARKS, "").trim()
 fun glance(text: String) = text.trim().replace(Regex("\\s+"), " ").let { if (it.length > GLANCE_CHARS) it.take(GLANCE_CHARS).trimEnd() + "…" else it }
 
 private const val GLANCE_CHARS = 70
+
+private fun projectOf(json: JSONObject) = json.stringOrNull("project") ?: projectName(json.getString("cwd"))
 
 fun projectName(cwd: String) = cwd.trimEnd('/').substringAfterLast('/').ifEmpty { cwd }
 

@@ -1,6 +1,6 @@
 import { proposal } from './describe.js'
 import { highlightDiff } from './highlight.js'
-import { byId, element, projectName, send } from './hub.js'
+import { byId, element, send } from './hub.js'
 import { colouredLine, markdown } from './markdown.js'
 
 const isQuestion = request => request.tool_name === 'AskUserQuestion'
@@ -129,7 +129,7 @@ export function showRequests({ requests }, openSession, isBeside, nameOf) {
     card.hidden = !isHere && isBeside && Boolean(request.session_id)
     const from = card.firstElementChild
     const name = nameOf(request.session_id)
-    const label = isHere ? 'Espera você' : request.session_id ? [projectName(request.cwd), name].filter(Boolean).join(' · ') : `${request.cwd} pergunta`
+    const label = isHere ? 'Espera você' : request.session_id ? [request.project, name].filter(Boolean).join(' · ') : `${request.cwd} pergunta`
     if (from.textContent !== label) from.textContent = label
   }
   byId('waiting').hidden = ![...byId('requests').children].some(card => !card.hidden)

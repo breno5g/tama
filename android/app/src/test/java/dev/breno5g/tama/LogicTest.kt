@@ -30,7 +30,7 @@ class LogicTest {
         val notices = Notices.parse(
             """{"requests":[{"id":"r1","session_id":"s1","cwd":"/work/tama","title":"Fix the cart","tool_name":"Bash","tool_input":{"command":"ls"},"created_at":1}],
                 "finished":[{"session_id":"s2","cwd":"/","status":"failed","last_message":null,"has_terminal":true,"finished_at":7,"suggestion":"run it"}],
-                "working":[{"session_id":"s3","cwd":"/work/app","prompt":null,"started_at":9}],
+                "working":[{"session_id":"s3","cwd":"/work/app/android","project":"app","prompt":null,"started_at":9}],
                 "alerts":[{"id":"a1","text":"done","title":null,"origin":"ci","is_error":true,"is_silent":false,"at":3,"url":"javascript:x","image":"/tmp/a.png"}],
                 "jobs":[{"id":"j1","title":"Build","text":null,"percent":40,"started_at":5}]}""",
         )
