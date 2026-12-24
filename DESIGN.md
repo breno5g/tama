@@ -112,6 +112,8 @@ cores e fontes próprias, claro e escuro. As peças móveis entraram lá em 2026
   pode tirá-lo da tela inicial.
 - 2026-12-24 — O que o Claude quer mostrar fica na conversa, com uma prévia grande (`tama-hub show`): vê-se sem tocar. A primeira
   versão, uma linha com "Abrir" acima da mensagem, foi recusada pelo autor. O aviso abre direto; com o autor no PC, chega sem som.
+- 2026-12-24 — A lista de um select é do tama, não do Android: folha embaixo no celular, lista junto do campo a partir de 700 px,
+  com a escolhida acesa e ✓. Continua um `<select>`; num WebView antigo, aparece a do Android.
 
 ## Perguntas em aberto
 
