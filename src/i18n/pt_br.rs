@@ -5,7 +5,7 @@ use super::strings::Strings;
 pub static S: Strings = Strings {
     species_names: [
         "gato", "cachorro", "coelho", "dragão", "fantasma", "sapo", "coruja", "raposa", "pinguim",
-        "polvo",
+        "polvo", "panda",
     ],
     species_traits: [
         "independente",
@@ -18,6 +18,7 @@ pub static S: Strings = Strings {
         "esperto",
         "elegante",
         "curioso",
+        "preguiçoso",
     ],
     species_sounds: [
         "miau!",
@@ -30,6 +31,7 @@ pub static S: Strings = Strings {
         "yip yip!",
         "noot noot!",
         "blub blub",
+        "nhac nhac",
     ],
     species_tastes: [
         ("peixe grelhado", "banho"),
@@ -42,6 +44,7 @@ pub static S: Strings = Strings {
         ("bolinho", "coleira"),
         ("peixe grelhado", "calor"),
         ("peixe grelhado", "aquário apertado"),
+        ("chá de camomila", "pressa"),
     ],
 
     mood_labels: ["feliz", "com fome!", "precisa de banho", "com sono...", "triste :(", "dormindo"],

@@ -8,10 +8,10 @@
 
 pub struct Strings {
     // --- species, indexed by species::Species ---
-    pub species_names: [&'static str; 10],
-    pub species_traits: [&'static str; 10],
-    pub species_sounds: [&'static str; 10],
-    pub species_tastes: [(&'static str, &'static str); 10], // (likes, hates)
+    pub species_names: [&'static str; 11],
+    pub species_traits: [&'static str; 11],
+    pub species_sounds: [&'static str; 11],
+    pub species_tastes: [(&'static str, &'static str); 11], // (likes, hates)
 
     // --- pet state ---
     pub mood_labels: [&'static str; 6], // indexed by pet::Mood

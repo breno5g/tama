@@ -8,6 +8,7 @@ use super::strings::Strings;
 pub static S: Strings = Strings {
     species_names: [
         "cat", "dog", "bunny", "dragon", "ghost", "frog", "owl", "fox", "penguin", "octopus",
+        "panda",
     ],
     species_traits: [
         "independent",
@@ -20,6 +21,7 @@ pub static S: Strings = Strings {
         "clever",
         "elegant",
         "curious",
+        "lazy",
     ],
     species_sounds: [
         "meow!",
@@ -32,6 +34,7 @@ pub static S: Strings = Strings {
         "yip yip!",
         "noot noot!",
         "blub blub",
+        "munch munch",
     ],
     species_tastes: [
         ("grilled fish", "baths"),
@@ -44,6 +47,7 @@ pub static S: Strings = Strings {
         ("cupcake", "leashes"),
         ("grilled fish", "the heat"),
         ("grilled fish", "tight tanks"),
+        ("chamomile tea", "being rushed"),
     ],
 
     mood_labels: ["happy", "hungry!", "needs a bath", "sleepy...", "sad :(", "sleeping"],

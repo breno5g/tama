@@ -18,9 +18,10 @@ pub enum Species {
     Fox,
     Penguin,
     Octopus,
+    Panda,
 }
 
-pub const SPECIES: [Species; 10] = [
+pub const SPECIES: [Species; 11] = [
     Species::Cat,
     Species::Dog,
     Species::Bunny,
@@ -31,6 +32,7 @@ pub const SPECIES: [Species; 10] = [
     Species::Fox,
     Species::Penguin,
     Species::Octopus,
+    Species::Panda,
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -52,6 +54,7 @@ impl Species {
             Species::Fox => "fox",
             Species::Penguin => "penguin",
             Species::Octopus => "octopus",
+            Species::Panda => "panda",
         }
     }
 
