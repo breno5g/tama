@@ -64,16 +64,17 @@ mensagem sua e abre alterações, arquivos e servidores.
 
 ## Terminal
 
-Na aba Terminal, os botões são seus: **Editar**, no fim da fila, muda a ordem, tira
-e cria outros, que apertam teclas em sequência (`Ctrl+X, Esc, g`) ou escrevem um
+Embaixo do terminal há uma barra só: as teclas, que deslizam, e no fim o botão ⋮ e o
+do teclado. O que se digita aparece no próprio terminal. As teclas são suas: em **⋮ ›
+Teclas e gestos** dá para mudar a ordem, tirar e criar outras, que apertam teclas em sequência (`Ctrl+X, Esc, g`) ou escrevem um
 texto. Ficam guardados em cada aparelho. As teclas vão para o programa do painel,
 não para o tmux: o prefixo dele (`Ctrl+B`) não funciona aqui.
 
 | Gesto | Faz | Botão |
 |---|---|---|
-| Deslizar um dedo para o lado | Troca de janela; se a tela rola para o lado, só na borda | ‹ Janela › |
-| Deslizar dois dedos para o lado | Troca de painel | Painel › |
-| Pinça | Muda o tamanho da letra | A− A+ |
+| Deslizar um dedo para o lado | Troca de janela; se a tela rola para o lado, só na borda | ⋮ › Janela do tmux |
+| Deslizar dois dedos para o lado | Troca de painel | ⋮ › mapa dos painéis |
+| Pinça | Muda o tamanho da letra | ⋮ › Tamanho da letra |
 | Toque duplo | Cola | Colar |
 
 Um texto de várias linhas aparece antes de ser colado. Num navegador, cole nessa
@@ -82,22 +83,24 @@ janela: sem HTTPS, só o app lê a área de transferência.
 **Organizar**, em cada sessão do tmux, renomeia, reordena, divide, move painéis, copia
 o link do app e fecha.
 
-Acima das teclas ficam:
+Em **⋮** ficam:
 
 - **o mapa dos painéis** da janela: um toque leva ao painel;
+- **Ajustar o PC a esta tela:** as linhas cabem aqui, e a janela do PC muda de tamanho
+  enquanto o terminal estiver aberto; em telas largas, também na barra;
 - **Atalhos:** comandos prontos do Claude e do tmux, como dividir e dar zoom;
-- **Setas:** um direcional flutuante, que se arrasta, recolhe e trava;
-- **Tela cheia:** só o terminal e o campo de digitar.
+- **Setas flutuantes:** um direcional flutuante, que se arrasta, recolhe e trava;
+- **Tela cheia:** só o terminal.
 
-Os gestos e os cantos das setas se escolhem em **Editar**.
+Os gestos e os cantos das setas se escolhem em **Teclas e gestos**.
 
 O hub guarda o desenho do tmux a cada 30 segundos. Se ele fechar, como ao reiniciar o PC,
 a lista oferece **Reabrir**: voltam sessões, janelas, painéis e pastas, e cada Claude
 retoma a sua conversa. Outros programas não voltam; o painel abre com o shell na mesma
 pasta. No PC, `tama-hub restore` faz o mesmo.
 
-Com um teclado físico, as teclas vão direto ao terminal, com Alt como Meta, e a fila de
-botões some até o próximo toque. `Ctrl+Shift+1`, `2` e `3` trocam entre Chat, Terminal
+Com um teclado físico, as teclas vão direto ao terminal, com Alt como Meta, e a barra
+some até o próximo toque. `Ctrl+Shift+1`, `2` e `3` trocam entre Chat, Terminal
 e Código; `Ctrl+Shift+K` mostra os abertos.
 
 ## Navegação
@@ -144,7 +147,7 @@ enquanto ele está aberto.
 
 ## Uso, custo e saúde do PC
 
-**Uso e custo**, na tela inicial, soma o que as sessões do Claude deste PC gastaram,
+**Uso e custo**, em **Computador**, soma o que as sessões do Claude deste PC gastaram,
 por dia, modelo e sessão, em 7 ou 30 dias. Sai das conversas em `~/.claude/projects`,
 então conversas apagadas não contam. O valor é o que custaria pela API, com os preços
 gravados em `src/usage.rs`; um modelo que não está lá aparece só em tokens.

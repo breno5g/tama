@@ -230,6 +230,11 @@ function add(chat, entry) {
   if (entry.kind === 'tool') return addTool(chat, entry)
   if (entry.kind === 'result') return addResult(chat, entry)
   if (entry.kind === 'task') return showTask(chat, entry)
+  if (entry.kind === 'thinking') {
+    const thought = element('details', { className: 'thinking', open: detail.value === 'open' }, element('summary', {}, 'Raciocínio'), element('div', {}, ...markdown(entry.text)))
+    // Between two actions it goes with them, so that a long run of both is one line.
+    return (chat.group?.node ?? log).append(thought)
+  }
   chat.group = undefined
   switch (entry.kind) {
     case 'user': return addPrompt(chat, entry)
@@ -239,8 +244,6 @@ function add(chat, entry) {
       chat.answer.append(...listenButton(chat.answer))
       if (folder) showPictures(chat.answer, folder)
       return log.append(chat.answer)
-    case 'thinking': return log.append(element('details', { className: 'thinking', open: detail.value === 'open' },
-      element('summary', {}, 'Raciocínio'), element('div', {}, ...markdown(entry.text))))
     case 'finished': return log.append(marker(`Trabalhou por ${duration(entry.duration_ms)}`))
     case 'interrupted': return log.append(marker('Interrompido'))
     case 'compacted': return log.append(marker('Conversa compactada'))

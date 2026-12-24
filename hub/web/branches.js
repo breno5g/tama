@@ -1,6 +1,7 @@
+import { icon } from './graphics.js'
 import { copyText, element, failureOf, request } from './hub.js'
 
-const day = seconds => new Date(seconds * 1000).toLocaleDateString()
+const day = seconds => new Date(seconds * 1000).toLocaleDateString('pt-BR')
 
 function trackText({ upstream, track }) {
   if (!upstream) return 'só neste PC'
@@ -21,12 +22,12 @@ function pullLink({ number, title, url, is_draft: isDraft, checks }) {
 
 function branchItem(branch, say) {
   const where = !branch.is_current && branch.folder && `aberta em ${branch.folder}`
-  const node = element('li', {},
-    element('p', {}, element('strong', {}, branch.name), branch.is_current ? ' (atual)' : ''),
+  const node = element('li', {}, element('div', {},
+    element('strong', {}, branch.name), branch.is_current ? ' · atual' : '',
     element('p', {}, branch.subject),
-    element('small', {}, [day(branch.at), trackText(branch), where].filter(Boolean).join(' · ')))
+    element('small', {}, [day(branch.at), trackText(branch), where].filter(Boolean).join(' · '))))
   const copy = () => say(copyText(branch.name) ? `Copiado: ${branch.name}` : 'Não consegui copiar.')
-  node.append(element('button', { type: 'button', ariaLabel: `Copiar o nome de ${branch.name}`, onclick: copy }, 'Copiar nome'))
+  node.append(element('button', { type: 'button', className: 'icon-btn touch bare', title: 'Copiar o nome', ariaLabel: `Copiar o nome de ${branch.name}`, onclick: copy }, icon('copy')))
   return node
 }
 
@@ -61,10 +62,10 @@ export async function showBranches(box, dir, { load, isCurrent, say }) {
   const branches = await load('/api/git/branches')
   if (!isCurrent()) return undefined
   const items = new Map(branches.map(branch => [branch.name, branchItem(branch, say)]))
-  const about = element('p', { role: 'status' }, 'Procurando pull requests…')
+  const about = element('p', { role: 'status', className: 'quiet' }, 'Procurando pull requests…')
   box.replaceChildren(worktreeForm(dir, say), about, element('ul', { className: 'branches' }, ...items.values()))
   load('/api/git/pulls').then(pulls => {
-    pulls.forEach(pull => items.get(pull.branch)?.append(pullLink(pull)))
+    pulls.forEach(pull => items.get(pull.branch)?.firstChild.append(pullLink(pull)))
     const others = pulls.filter(pull => !items.has(pull.branch))
     about.textContent = pulls.length ? '' : 'Nenhum pull request aberto.'
     if (others.length) box.append(element('h2', {}, 'PRs de outras branches'), element('ul', { className: 'branches' }, ...others.map(pull => element('li', {}, pullLink(pull)))))

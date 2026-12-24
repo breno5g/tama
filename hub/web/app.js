@@ -1,4 +1,4 @@
-import { becomeDevice, byId, element, isApp, projectName, send, stream, takeToken } from './hub.js'
+import { ago, becomeDevice, byId, element, isApp, projectName, send, stream, takeToken } from './hub.js'
 import { followBoard, showBoard } from './board.js'
 import { holdComposer, openChat, showAgents, suggest } from './chat.js'
 import { openCode } from './code.js'
@@ -43,6 +43,8 @@ let isStopping = false
 let isItemShown = false
 let isStateKnown = false
 
+const PAGES = { pc: 'computer', settings: 'settings' }
+let lastPage
 const openPage = () => location.hash.match(/^#\/(pc|settings)$/)?.[1]
 const openPaneId = () => location.hash.match(/^#\/p\/(\d+)$/)?.[1]
 const openSession = () => location.hash.match(/^#\/s\/([\w-]+)(?:\/a\/[\w-]+)?$/)?.[1]
@@ -75,16 +77,9 @@ const DOTS = 9
 /** The dots of a session are how much of its context is taken; all of them while that is not known. */
 const dotsOf = ({ context_percent: percent }) => Number.isInteger(percent) ? Math.min(DOTS, Math.max(1, Math.ceil(percent * DOTS / 100))) : DOTS
 
-function ago(seconds) {
-  const minutes = Math.floor((Date.now() / 1000 - seconds) / 60)
-  if (minutes < 1) return 'agora'
-  if (minutes < 60) return `${minutes} min`
-  return minutes < 24 * 60 ? `${Math.floor(minutes / 60)} h` : `${Math.floor(minutes / 60 / 24)} d`
-}
-
 function sessionLink(session) {
   const [label, kind] = STATES[session.status]
-  const said = (session.last_message ?? session.last_prompt ?? '').trim().split('\n')[0].slice(0, 200)
+  const said = (session.last_message ?? session.last_prompt ?? '').trim().split('\n')[0].replace(/\*\*|`|^#+ /g, '').slice(0, 200)
   const row = element('a', { className: 'list-row', href: `#/s/${session.id}` },
     symbol(dotsOf(session), kind, label),
     element('span', { className: 'list-row-title' }, nameOf(session)),
@@ -259,6 +254,11 @@ function render() {
   byId('place').hidden = !isInside
   byId('computer').hidden = page !== 'pc'
   byId('settings').hidden = page !== 'settings'
+  if (page !== lastPage) {
+    // Open while on screen: what they show is asked for when they open.
+    for (const part of document.querySelectorAll('.page details')) part.open = part.closest('.page').id === PAGES[page]
+    lastPage = page
+  }
   byId('nothing').hidden = !wide.matches || isInside || Boolean(page)
   localStorage.lastPlace = isInside && !openAgent() ? location.hash : ''
   localStorage.lastView = view
@@ -268,6 +268,7 @@ function render() {
     showPulse()
     showPinned()
     showSessions()
+    showPanes()
     showScripts(state)
   }
   for (const part of ['mute', 'archive', 'detail-field', 'model']) byId(part).hidden = Boolean(paneId)

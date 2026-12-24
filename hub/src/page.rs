@@ -79,6 +79,8 @@ fn font(file: &str) -> Option<&'static [u8]> {
         "hanken-grotesk.woff2" => include_bytes!("../web/fonts/hanken-grotesk.woff2"),
         "jetbrains-mono.woff2" => include_bytes!("../web/fonts/jetbrains-mono.woff2"),
         "newsreader.woff2" => include_bytes!("../web/fonts/newsreader.woff2"),
+        "terminal-symbols.woff2" => include_bytes!("../web/fonts/terminal-symbols.woff2"),
+        "terminal-icons.woff2" => include_bytes!("../web/fonts/terminal-icons.woff2"),
         "newsreader-italic.woff2" => include_bytes!("../web/fonts/newsreader-italic.woff2"),
         _ => return None,
     })

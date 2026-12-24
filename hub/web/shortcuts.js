@@ -76,9 +76,7 @@ for (const button of menu.querySelectorAll('[data-source]')) {
   button.onclick = () => {
     menu.close()
     byId('show-code').click()
-    const source = byId('source')
-    source.value = button.dataset.source
-    source.onchange()
+    byId('source').querySelector(`[value=${button.dataset.source}]`).click()
   }
 }
 

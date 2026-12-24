@@ -2,7 +2,8 @@ import { showBranches } from './branches.js'
 import { addToDraft } from './chat.js'
 import { parseDiff, quoteLine } from './diff.js'
 import { showFolder, sizeText } from './folders.js'
-import { byId, confirmed, element, failureOf, request, send } from './hub.js'
+import { icon } from './graphics.js'
+import { ago, byId, confirmed, element, failureOf, request, send } from './hub.js'
 import { openOldFile } from './viewer.js'
 
 const OPEN_FILES = 30
@@ -66,16 +67,22 @@ function showDiff(body, { text, is_clipped }) {
 }
 
 function counts({ added, removed }) {
-  return added === null ? '' : ` +${added} −${removed}`
+  return added === null ? [] : [element('span', { className: 'delta' }, element('b', {}, `+${added}`), ' ', element('s', {}, `−${removed}`))]
+}
+
+/** The end of a path is what tells files apart. */
+function fileName(path) {
+  const cut = path.lastIndexOf('/') + 1
+  return element('span', { className: 'file-name' }, element('strong', {}, path.slice(cut)), ...(cut ? [element('small', {}, path.slice(0, cut - 1))] : []))
 }
 
 function changeCard(change) {
   const key = `${current.root}/${change.area}/${change.path}`
   const body = element('div', {}, element('p', {}, 'Carregando…'))
   const check = element('input', { type: 'checkbox' })
-  const move = element('button', { type: 'button' }, change.area === 'staged' ? 'Tirar do stage' : 'Pôr no stage')
+  const move = element('button', { type: 'button', className: 'btn btn-secondary compact' }, change.area === 'staged' ? 'Tirar do stage' : 'Pôr no stage')
   const card = element('details', { className: 'file' },
-    element('summary', {}, element('strong', {}, change.path), ` ${STATUS[change.status[0]] ?? change.status}${counts(change)}`),
+    element('summary', {}, fileName(change.path), element('small', {}, STATUS[change.status[0]] ?? change.status), ...counts(change)),
     element('div', { className: 'row' }, element('label', {}, check, ' Visto'), move), body)
   const view = current
   const loadDiff = async () => {
@@ -128,7 +135,7 @@ async function showCommit(hash) {
   const diff = await load('/api/git/commit', { hash })
   if (current !== view) return
   const cards = parseDiff(diff.text).map(file => element('details', { className: 'file', open: true },
-    element('summary', {}, element('strong', {}, file.path)),
+    element('summary', {}, fileName(file.path)),
     element('button', { type: 'button', onclick: () => openOldFile(view.dir, hash, file.path) }, 'Abrir inteiro'), diffLines(file)))
   list.replaceChildren(element('button', { type: 'button', onclick: () => open('tree', { hash, path: '' }) }, 'Todos os arquivos neste commit'), ...(cards.length ? cards : [element('p', {}, 'Este commit não muda arquivos.')]))
   if (diff.is_clipped) list.append(element('p', {}, 'O resto não aparece aqui: o commit é grande demais.'))
@@ -146,12 +153,12 @@ async function showTree({ hash, path }) {
     element('button', { type: 'button', onclick: () => path ? open('tree', { hash, path: above }) : open('commit', hash) }, path ? '↑ Pasta acima' : '‹ O que o commit mudou'),
     element('ul', { className: 'entries' }, ...entries.map(({ name, is_folder: isFolder, size }) => element('li', {},
       element('button', { type: 'button', className: 'entry', onclick: () => isFolder ? open('tree', { hash, path: inside(name) }) : openOldFile(view.dir, hash, inside(name)) },
-        element('strong', {}, isFolder ? `${name}/` : name), element('small', {}, isFolder ? 'pasta' : sizeText(size)))))))
+        icon(isFolder ? 'folder' : 'file'), element('strong', {}, name), ...(isFolder ? [] : [element('small', {}, sizeText(size))]))))))
 }
 
 function commitItem({ hash, subject, author, at }) {
   return element('li', {}, element('button', { type: 'button', className: 'entry', onclick: () => open('commit', hash) },
-    element('strong', {}, subject), element('small', {}, `${new Date(at * 1000).toLocaleDateString()} · ${author} · ${hash.slice(0, 8)}`)))
+    element('strong', {}, subject), element('small', {}, `${ago(at)} · ${author} · ${hash.slice(0, 8)}`)))
 }
 
 async function showCommits() {
@@ -183,13 +190,20 @@ async function showCommits() {
   if (current === view) list.replaceChildren(search, items, more)
 }
 
+/** Whether the session did something since this was read. */
+function setNews(isNew) {
+  const refresh = byId('refresh')
+  refresh.classList.toggle('has-news', isNew)
+  refresh.ariaLabel = refresh.title = isNew ? 'Atualizar: houve atividade' : 'Atualizar'
+}
+
 const say = text => { byId('code-status').textContent = text }
 
 const VIEWS = {
   changes: showChanges,
   files: () => {
     const view = current
-    return showFolder(list, view.at ?? view.dir, { sessionId: view.sessionId, isCurrent: () => current === view, open: path => open('files', path), say })
+    return showFolder(list, view.at ?? view.dir, { sessionId: view.sessionId, isCurrent: () => current === view, open: path => open('files', path), say, title: text => { byId('branch').textContent = text } })
   },
   commits: showCommits,
   commit: () => showCommit(current.at),
@@ -205,10 +219,11 @@ const VIEWS = {
 async function open(name, at) {
   const view = current = { ...current, name, at }
   const isOld = name === 'commit' || name === 'tree'
-  source.value = isOld ? 'commits' : name
-  byId('refresh').textContent = 'Atualizar'
+  const chosen = isOld ? 'commits' : name
+  for (const button of source.children) button.setAttribute('aria-pressed', button.value === chosen)
+  setNews(false)
   byId('sync').hidden = !['changes', 'branches'].includes(name)
-  if (name !== 'changes' && name !== 'branches') byId('branch').textContent = ''
+  if (name !== 'changes' && name !== 'branches') byId('branch').textContent = current.branch ?? ''
   byId('to-commits').hidden = !isOld
   say('')
   try {
@@ -219,7 +234,7 @@ async function open(name, at) {
 }
 const refresh = () => open(current.name, current.at)
 
-source.onchange = () => open(source.value)
+source.onclick = event => { if (event.target.value) open(event.target.value) }
 byId('to-commits').onclick = () => open('commits')
 byId('refresh').onclick = refresh
 
@@ -249,7 +264,7 @@ byId('sync').onclick = async event => {
 export function openCode(dir, sessionId, updatedAt) {
   if (current?.dir === dir && current?.sessionId === sessionId) {
     // Not refreshed by itself: that would drop a comment being written.
-    if (dir && updatedAt !== current.updatedAt) byId('refresh').textContent = 'Atualizar (houve atividade)'
+    if (dir && updatedAt !== current.updatedAt) setNews(true)
     return
   }
   current = dir && { dir, sessionId, updatedAt }

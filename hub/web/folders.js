@@ -1,5 +1,6 @@
 import { addToDraft } from './chat.js'
 import { appVersion, byId, confirmed, copyText, element, failureOf, isApp, request, send } from './hub.js'
+import { icon } from './graphics.js'
 import { openFile } from './viewer.js'
 
 const UNITS = ['B', 'KB', 'MB', 'GB']
@@ -9,7 +10,7 @@ let chosen
 
 export function sizeText(bytes) {
   const unit = Math.min(UNITS.length - 1, bytes && Math.floor(Math.log2(bytes) / 10))
-  return `${(bytes / 1024 ** unit).toLocaleString(undefined, { maximumFractionDigits: unit ? 1 : 0 })} ${UNITS[unit]}`
+  return `${(bytes / 1024 ** unit).toLocaleString('pt-BR', { maximumFractionDigits: unit ? 1 : 0 })} ${UNITS[unit]}`
 }
 
 /** Android's downloader, or the browser's, takes it from here with a link of its own. */
@@ -75,7 +76,7 @@ async function upload(files, folder, say) {
 }
 
 /** Shows the folder `path` in `box`. `open` is called to show another; `say` tells how things went. */
-export async function showFolder(box, path, { sessionId, isCurrent, open, say }) {
+export async function showFolder(box, path, { sessionId, isCurrent, open, say, title }) {
   const response = await request(`/api/folders?${new URLSearchParams({ path })}`)
   if (!response.ok) throw new Error(await failureOf(response))
   const folder = await response.json()
@@ -99,18 +100,18 @@ export async function showFolder(box, path, { sessionId, isCurrent, open, say })
 
   const entries = folder.entries.filter(({ name }) => showsHidden || !name.startsWith('.'))
   const item = entry => {
-    const about = entry.is_folder ? 'pasta' : `${sizeText(entry.size)} · ${new Date(entry.modified_at * 1000).toLocaleDateString()}`
+    const about = entry.is_folder ? '' : `${sizeText(entry.size)} · ${new Date(entry.modified_at * 1000).toLocaleDateString('pt-BR')}`
     const enter = () => entry.is_folder ? open(inFolder(entry.name)) : openFile(folder.path, inFolder(entry.name), true)
     return element('li', {},
-      element('button', { type: 'button', className: 'entry', onclick: enter }, element('strong', {}, entry.is_folder ? `${entry.name}/` : entry.name), element('small', {}, about)),
-      element('button', { type: 'button', ariaLabel: `Ações de ${entry.name}`, onclick: () => showActions(entry, inFolder(entry.name), sessionId, refresh) }, '⋯'))
+      element('button', { type: 'button', className: 'entry', onclick: enter }, icon(entry.is_folder ? 'folder' : 'file'), element('strong', {}, entry.name), ...(about ? [element('small', {}, about)] : [])),
+      element('button', { type: 'button', className: 'icon-btn touch bare', ariaLabel: `Ações de ${entry.name}`, onclick: () => showActions(entry, inFolder(entry.name), sessionId, refresh) }, icon('more')))
   }
+  title(folder.path)
   box.replaceChildren(
-    element('p', { className: 'path' }, folder.path),
     element('div', { className: 'row' },
-      element('button', { type: 'button', disabled: !folder.parent, onclick: () => open(folder.parent) }, '↑ Pasta acima'),
-      element('label', { className: 'button upload' }, picker, 'Enviar para cá')),
-    element('label', {}, hidden, ' Mostrar ocultos'),
+      element('button', { type: 'button', disabled: !folder.parent, onclick: () => open(folder.parent) }, 'Pasta acima'),
+      element('label', { className: 'button' }, picker, 'Enviar para cá'),
+      element('label', {}, hidden, ' Mostrar ocultos')),
     element('ul', { className: 'entries' }, ...entries.map(item)))
   if (!entries.length) box.append(element('p', {}, 'Nada para mostrar nesta pasta.'))
 }

@@ -1,7 +1,7 @@
 import { parseLines, withCursor } from './ansi.js'
 import { watchGestures } from './gestures.js'
 import { appVersion, byId, copyText, element, follow, request, send } from './hub.js'
-import { editButtons, followButtons } from './keys.js'
+import { editButtons, face, followButtons } from './keys.js'
 import { followPad, labelPad, showPad, togglePad } from './pad.js'
 import { openPanel } from './panel.js'
 import { goToNeighbour, hrefOf, paneAt, windowOf } from './panes.js'
@@ -11,14 +11,17 @@ import { onPrefs, pref } from './prefs.js'
 import { keyFrom, parseKeys } from './shortcut.js'
 
 const NEAR_END_PX = 40
-const FONT_PX = { smallest: 7, usual: 12, biggest: 28 }
+const FONT_PX = { smallest: 7, usual: 13, biggest: 28 }
+/** How many of the user's keys come before Alt and Shift, which a phone leaves to a scroll. */
+const KEYS_FIRST = 4
 const LINK = /https?:\/\/[^\s"'<>)\]]+/g
 
 const direct = byId('direct')
 const screen = byId('screen')
 const live = byId('live')
 const past = byId('past')
-const fit = byId('fit')
+const tools = byId('tools')
+let isFit = localStorage.getItem('fit') === 'true'
 let current
 let close
 let typed = ''
@@ -31,7 +34,7 @@ let loaded
 // In the order tmux wants them. A tap arms one for the next key, a second tap locks it.
 const MODIFIERS = [['Ctrl', 'C-'], ['Alt', 'M-'], ['Shift', 'S-']]
 const modifiers = MODIFIERS.map(([label, prefix]) => {
-  const button = element('button', { type: 'button', onclick: () => setModifier(modifier, { off: 'armed', armed: 'locked', locked: 'off' }[modifier.state]) }, label)
+  const button = element('button', { type: 'button', className: 'key', onclick: () => setModifier(modifier, { off: 'armed', armed: 'locked', locked: 'off' }[modifier.state]) }, label)
   const modifier = { button, prefix, label, state: 'off' }
   setModifier(modifier, 'off')
   return modifier
@@ -40,7 +43,8 @@ const modifiers = MODIFIERS.map(([label, prefix]) => {
 function setModifier(modifier, state) {
   modifier.state = state
   modifier.button.setAttribute('aria-pressed', state !== 'off')
-  modifier.button.textContent = state === 'locked' ? `${modifier.label} 🔒` : modifier.label
+  modifier.button.classList.toggle('is-locked', state === 'locked')
+  modifier.button.ariaLabel = state === 'locked' ? `${modifier.label}, travado` : modifier.label
 }
 
 function takeModifiers() {
@@ -173,7 +177,7 @@ function keepFont(px) {
   const before = font
   font = setFont(px)
   localStorage.setItem('terminalFont', font)
-  if (fit.checked && font !== before) connect()
+  if (isFit && font !== before) connect()
 }
 
 function move(what, step) {
@@ -204,9 +208,22 @@ function setZen(isOn) {
   byId('zen-exit').hidden = !isOn
 }
 byId('zen-exit').onclick = () => setZen(false)
-byId('open-panel').onclick = ACTIONS.panel
-byId('open-pad').onclick = togglePad
-byId('zen').onclick = ACTIONS.zen
+byId('open-tools').onclick = () => tools.showModal()
+byId('tools-close').onclick = () => tools.close()
+for (const [id, act] of [['open-panel', ACTIONS.panel], ['open-pad', togglePad], ['zen', ACTIONS.zen], ['choose-keys', editButtons]]) {
+  byId(id).onclick = () => {
+    tools.close()
+    act()
+  }
+}
+for (const [id, act] of [['smaller', ACTIONS.smaller], ['bigger', ACTIONS.bigger], ['previous-window', ACTIONS.previousWindow], ['next-window', ACTIONS.nextWindow]]) byId(id).onclick = act
+// Again from nothing: the phone hides its keyboard without telling the field.
+byId('open-typing').onclick = () => {
+  direct.blur()
+  direct.focus()
+}
+// A key of the bar must not take the focus, which would close the phone's keyboard.
+byId('keyboard').onmousedown = event => { if (event.target.closest('button')) event.preventDefault() }
 followPad(press)
 onPrefs(labelPad)
 
@@ -238,7 +255,7 @@ function onHardwareKey(event) {
   direct.value = typed = ''
 }
 document.addEventListener('keydown', onHardwareKey)
-document.addEventListener('touchstart', () => document.body.classList.remove('has-keyboard'), { passive: true })
+document.addEventListener('pointerdown', () => document.body.classList.remove('has-keyboard'), { passive: true })
 
 /** The panes of this window, where they are: a tap goes to one. */
 export function showMap() {
@@ -248,7 +265,7 @@ export function showMap() {
   map.hidden = panes.length < 2
   map.replaceChildren(...(map.hidden ? [] : panes).map((pane, index) => {
     const [left, top, width, height, cols, rows] = pane.place
-    const button = element('button', { type: 'button', ariaLabel: `Painel ${index + 1}: ${pane.claude ? 'Claude' : pane.command}`, onclick: () => location.replace(hrefOf(pane)) })
+    const button = element('button', { type: 'button', ariaLabel: `Painel ${index + 1}: ${pane.claude ? 'Claude' : pane.command}`, onclick: () => { tools.close(); location.replace(hrefOf(pane)) } }, pane.claude ? 'Claude' : pane.command)
     if (pane === here) button.setAttribute('aria-current', 'true')
     Object.assign(button.style, { left: `${100 * left / cols}%`, top: `${100 * top / rows}%`, width: `${100 * width / cols}%`, height: `${100 * height / rows}%` })
     return button
@@ -293,13 +310,9 @@ function run({ keys, text, enter, action }) {
 }
 
 followButtons(buttons => {
-  const edit = element('button', { type: 'button', onclick: editButtons }, 'Editar')
-  edit.setAttribute('aria-label', 'Editar os botões')
-  byId('keys').replaceChildren(...modifiers.map(({ button }) => button), ...buttons.map(shortcut => {
-    const button = element('button', { type: 'button', onclick: () => run(shortcut) }, shortcut.label)
-    if (shortcut.name) button.setAttribute('aria-label', shortcut.name)
-    return button
-  }), edit)
+  const [ctrl, ...others] = modifiers.map(({ button }) => button)
+  const chosen = buttons.map(shortcut => element('button', { type: 'button', className: 'key', ariaLabel: shortcut.name ?? shortcut.label, onclick: () => run(shortcut) }, face(shortcut.label)))
+  byId('keys').replaceChildren(ctrl, ...chosen.slice(0, KEYS_FIRST), ...others, ...chosen.slice(KEYS_FIRST))
 })
 
 watchGestures(screen, {
@@ -331,23 +344,29 @@ function connect() {
   if (!current) return
   const path = current
   // Asked once: the phone's keyboard also changes the height, and must not resize the computer's window.
-  const size = fit.checked ? `?${sizeHere()}` : ''
+  const size = isFit ? `?${sizeHere()}` : ''
   close = follow(() => {
     lines = []
     return `${path}/screen${size}`
   }, show, show)
 }
 
-fit.checked = localStorage.getItem('fit') === 'true'
-fit.onchange = () => {
-  localStorage.setItem('fit', fit.checked)
+function showFit() {
+  byId('fit').setAttribute('aria-pressed', isFit)
+  byId('fit-row').setAttribute('aria-checked', isFit)
+}
+showFit()
+byId('fit').onclick = byId('fit-row').onclick = () => {
+  isFit = !isFit
+  localStorage.setItem('fit', isFit)
+  showFit()
   connect()
 }
 let width = innerWidth
 addEventListener('resize', () => {
   if (innerWidth === width) return
   width = innerWidth
-  if (fit.checked) connect()
+  if (isFit) connect()
 })
 
 /** Mirrors the terminal at `path` of the API until another one, or none, is opened. */

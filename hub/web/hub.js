@@ -82,6 +82,13 @@ const REASONS = {
 }
 
 export const byId = id => document.getElementById(id)
+/** How long ago, in few letters. */
+export function ago(seconds) {
+  const minutes = Math.floor((Date.now() / 1000 - seconds) / 60)
+  if (minutes < 1) return 'agora'
+  if (minutes < 60) return `${minutes} min`
+  return minutes < 24 * 60 ? `${Math.floor(minutes / 60)} h` : `${Math.floor(minutes / 60 / 24)} d`
+}
 export const projectName = cwd => cwd.split('/').filter(Boolean).pop() ?? cwd
 
 // Everything shown comes from Claude's output: text only, never HTML.

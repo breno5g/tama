@@ -1,3 +1,4 @@
+import { icon } from './graphics.js'
 import { byId, element, request } from './hub.js'
 
 const PREVIEW_MS = 2_000
@@ -44,7 +45,7 @@ function togglePin(place) {
 }
 
 function button(label, name, onclick, disabled = false) {
-  return element('button', { type: 'button', ariaLabel: name, onclick, disabled }, label)
+  return element('button', { type: 'button', className: label instanceof Element ? 'icon-btn touch' : '', ariaLabel: name, title: name, onclick, disabled }, label)
 }
 
 /** What is pinned, at the top of the list; it says when something is gone. */
@@ -80,13 +81,15 @@ function item(place, index) {
     dialog.close()
     location.hash = place.hash
   }
+  const pin = button(icon('pin'), `${isPinned(place.hash) ? 'Desafixar' : 'Fixar'} ${label}`, () => togglePin(place))
+  pin.setAttribute('aria-pressed', isPinned(place.hash))
   return element('li', { className: 'place' },
     element('button', { type: 'button', className: 'entry', onclick: go, disabled: !now },
       element('strong', {}, label), element('small', {}, now ? '' : 'não está mais aberto'), preview),
     element('div', { className: 'row' },
-      button('↑', `Mover ${label} para antes`, move, index === 0),
-      button(isPinned(place.hash) ? 'Desafixar' : 'Fixar', `${isPinned(place.hash) ? 'Desafixar' : 'Fixar'} ${label}`, () => togglePin(place)),
-      button('✕', `Tirar ${label} daqui; ele continua aberto no PC`, forget)))
+      button(icon('up'), `Mover ${label} para antes`, move, index === 0),
+      pin,
+      button(icon('close'), `Tirar ${label} daqui; ele continua aberto no PC`, forget)))
 }
 
 function show() {

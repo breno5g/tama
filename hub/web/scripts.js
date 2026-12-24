@@ -6,7 +6,7 @@ const quiet = byId('quiet')
 const status = byId('scripts-status')
 let isQuiet = false
 
-const hour = seconds => new Date(seconds * 1000).toLocaleString([], { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+const hour = seconds => new Date(seconds * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 
 async function tell(path, body, shownIn = status) {
   shownIn.textContent = await send(path, body) ?? ''

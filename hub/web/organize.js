@@ -1,3 +1,4 @@
+import { icon } from './graphics.js'
 import { byId, confirmed, copyText, element, projectName, send } from './hub.js'
 
 const dialog = byId('organize')
@@ -14,7 +15,7 @@ async function arrange(pane, change) {
 }
 
 const action = (label, name, onclick, disabled = false) => {
-  const button = element('button', { type: 'button', onclick, disabled }, label)
+  const button = element('button', { type: 'button', className: label instanceof Element ? 'icon-btn touch' : '', onclick, disabled }, label)
   button.setAttribute('aria-label', name)
   return button
 }
@@ -55,8 +56,8 @@ function windowPart(own, index, windows) {
     element('h3', {}, `Janela ${first.window}`),
     nameForm(`Nome da ${title}`, first.window_name, name => arrange(first, { change: 'rename_window', name })),
     element('div', { className: 'row' },
-      action('↑', `Mover a ${title} para antes`, () => swap(windows[index - 1]), index === 0),
-      action('↓', `Mover a ${title} para depois`, () => swap(windows[index + 1]), index === windows.length - 1),
+      action(icon('up'), `Mover a ${title} para antes`, () => swap(windows[index - 1]), index === 0),
+      action(icon('down'), `Mover a ${title} para depois`, () => swap(windows[index + 1]), index === windows.length - 1),
       action('Dividir', `Abrir outro terminal na ${title}`, () => arrange(own.find(pane => pane.is_active) ?? first, { change: 'split' })),
       action('Fechar', `Fechar a ${title}`, close)),
     element('ul', {}, ...own.map(pane => paneItem(pane, windows, own))))

@@ -1,6 +1,6 @@
 // What the user chose about this device's page. Any field with data-pref in the page changes one.
 const DEFAULTS = {
-  theme: '', textSize: '100%', chatFont: '', terminalFontName: 'monospace',
+  theme: '', textSize: '100%', chatFont: '', terminalFontName: '',
   opening: 'last', first: 'sessions', sort: 'recent', panes: 'tree', details: 'true', clipboard: 'false',
   swipeOne: 'window', swipeTwo: 'pane', doubleTap: 'paste',
   padTopLeft: 'Esc', padTopRight: 'Backspace', padCenter: 'Enter', padBottomLeft: 'Ctrl+C', padBottomRight: 'Tab',
@@ -51,7 +51,7 @@ onPrefs(() => {
   style.colorScheme = pref('theme')
   style.fontSize = pref('textSize')
   style.setProperty('--chat-font', pref('chatFont') || 'inherit')
-  style.setProperty('--terminal-font', `${pref('terminalFontName')}, monospace`)
+  style.setProperty('--terminal-font', `${pref('terminalFontName') || "'JetBrains Mono'"}, 'Terminal symbols', 'Terminal icons', monospace`)
 })
 
 /** Fonts are too big for localStorage. */

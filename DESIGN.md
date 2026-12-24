@@ -65,6 +65,12 @@ cores e fontes próprias, claro e escuro. As peças móveis entraram lá em 2026
   quanto do contexto já foi usado (escolha provisória).
 - 2026-12-24 — Com um pedido aberto, escrever na caixa nega o pedido e manda o texto como motivo; o campo separado saiu.
 - 2026-12-24 — Com pouca altura, o pedido rola e os botões ficam presos à vista, em vez de rolarem com a conversa.
+- 2026-12-24 — Terminal com uma barra só, igual à caixa de mensagem: teclas que deslizam e, no fim, ⋮ e teclado. O resto
+  (janela, letra, setas, tela cheia) foi para a folha do ⋮. O autor achou as três faixas de antes cruas perto do Moshi.
+- 2026-12-24 — Listas de ações e escolhas são folhas, não telas cheias. Tela cheia fica para arquivo, preview, imagem e quadro.
+- 2026-12-24 — Em Ajustes, nome à esquerda e escolha à direita; liga e desliga é interruptor. As seções abrem já abertas.
+- 2026-12-24 — O raciocínio entre duas ações entra no grupo delas; "Ouvir" é um ícone, só na resposta final.
+- 2026-12-24 — O terminal é escuro nos dois temas: as cores dos programas supõem fundo escuro.
 
 ## Perguntas em aberto
 

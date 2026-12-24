@@ -23,9 +23,12 @@ export function toolName(tool) {
 }
 
 /** What is going on now: "Editando src/total.js". */
+/** Going to a folder first says nothing of what a command does. The whole command is there when its line opens. */
+const gist = (tool, detail) => kindOf(tool) === 'Bash' ? detail.replace(/^\s*cd\s+[^\s;&|]+\s*(?:&&|;|\n)\s*(?=\S)/, '') : detail
+
 export function doing(tool, detail) {
   const [now] = KINDS[kindOf(tool)] ?? [`Usando ${toolName(tool)}`]
-  return `${now} ${detail}`.trim()
+  return `${now} ${gist(tool, detail)}`.trim()
 }
 
 /** What was done, given the tools used, in order: "Leu 3 arquivos e rodou 1 comando". */
@@ -38,7 +41,7 @@ export function sumUp(tools) {
 }
 
 /** One thing done: "Leu src/total.js". */
-export const did = (tool, detail) => `${capital(KINDS[kindOf(tool)]?.[1] ?? `usou ${toolName(tool)}`)} ${detail}`.trim()
+export const did = (tool, detail) => `${capital(KINDS[kindOf(tool)]?.[1] ?? `usou ${toolName(tool)}`)} ${gist(tool, detail)}`.trim()
 
 /** A path as seen from `folder`; whole when it is elsewhere. */
 export const shortPath = (path, folder) => folder && path.startsWith(`${folder}/`) && !path.includes('/../') ? path.slice(folder.length + 1) : path

@@ -1,3 +1,4 @@
+import { icon } from './graphics.js'
 import { appVersion, byId, confirmed, element } from './hub.js'
 import { fixWords, parseWords } from './words.js'
 
@@ -95,7 +96,7 @@ function stopReading() {
 }
 
 function endReading() {
-  if (reading) reading.textContent = 'Ouvir'
+  if (reading) showReading(reading, false)
   reading = undefined
 }
 
@@ -144,15 +145,21 @@ function spokenText(answer) {
 }
 
 /** A button that reads the answer aloud, where the phone can. */
+function showReading(button, isOn) {
+  button.replaceChildren(icon(isOn ? 'stop' : 'listen'))
+  button.ariaLabel = button.title = isOn ? 'Parar de ler' : 'Ouvir'
+}
+
 export function listenButton(answer) {
   if (!hasVoice || !spokenText(answer)) return []
-  const button = element('button', { type: 'button', className: 'listen' }, 'Ouvir')
+  const button = element('button', { type: 'button', className: 'listen icon-btn touch bare' })
+  showReading(button, false)
   button.onclick = () => {
     if (reading === button) return stopReading()
     cancelDictation()
     endReading()
     reading = button
-    button.textContent = 'Parar de ler'
+    showReading(button, true)
     tellApp('speak', { language: language.value, text: spokenText(answer) })
   }
   return [button]

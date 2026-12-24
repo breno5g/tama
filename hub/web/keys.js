@@ -1,3 +1,4 @@
+import { icon } from './graphics.js'
 import { byId, element } from './hub.js'
 import { forgetPrefs } from './prefs.js'
 import { parseKeys } from './shortcut.js'
@@ -10,12 +11,10 @@ const DEFAULTS = [
   { label: 'Colar', action: 'paste' },
   [['PgUp', 'PgUp', 'Página acima'], ['PgDn', 'PgDn', 'Página abaixo'], ['Home', 'Home'], ['End', 'End'], ['Del', 'Del', 'Apagar à frente']]
     .map(([label, keys, name]) => ({ label, keys, name })),
-  { label: '‹ Janela', action: 'previousWindow', name: 'Janela anterior' },
-  { label: 'Janela ›', action: 'nextWindow', name: 'Próxima janela' },
-  { label: 'Painel ›', action: 'nextPane', name: 'Próximo painel' },
-  { label: 'A−', action: 'smaller', name: 'Letra menor' },
-  { label: 'A+', action: 'bigger', name: 'Letra maior' },
 )
+/** These labels are drawn, so that they match whatever the font has. */
+const DRAWN = { '↑': 'up', '↓': 'down', '←': 'back', '→': 'next', '⏎': 'enter', '⌫': 'erase', Colar: 'paste' }
+export const face = label => DRAWN[label] ? icon(DRAWN[label]) : label
 const STORED = 'terminalButtons'
 
 const dialog = byId('edit-keys')
@@ -46,17 +45,17 @@ function without(index) {
 
 function describe({ keys, text, enter, name }) {
   if (text) return `escreve “${text}”${enter ? ' e Enter' : ''}`
-  return name ?? keys ?? ''
+  return name ?? keys ?? 'Colar'
 }
 
 function showList() {
   byId('key-list').replaceChildren(...buttons.map((button, index) => {
     const what = button.name ?? button.label
-    const up = element('button', { type: 'button', disabled: index === 0, onclick: () => change(without(index).toSpliced(index - 1, 0, button)) }, '↑')
+    const up = element('button', { type: 'button', className: 'icon-btn touch', disabled: index === 0, onclick: () => change(without(index).toSpliced(index - 1, 0, button)) }, icon('up'))
     up.setAttribute('aria-label', `Mover ${what} para antes`)
-    const remove = element('button', { type: 'button', onclick: () => change(without(index)) }, '✕')
+    const remove = element('button', { type: 'button', className: 'icon-btn touch', onclick: () => change(without(index)) }, icon('close'))
     remove.setAttribute('aria-label', `Tirar ${what}`)
-    return element('li', {}, element('span', {}, element('strong', {}, button.label), ' ', element('small', {}, describe(button))), up, remove)
+    return element('li', {}, element('span', {}, element('strong', { className: 'key' }, face(button.label)), ' ', element('small', {}, describe(button))), up, remove)
   }))
 }
 

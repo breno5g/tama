@@ -4,7 +4,7 @@ const SHARED = 'shared'
 const box = byId('devices')
 const status = byId('devices-status')
 
-const day = seconds => new Date(seconds * 1000).toLocaleDateString()
+const day = seconds => new Date(seconds * 1000).toLocaleDateString('pt-BR')
 
 function label({ id, name, is_you, is_connected, seen_at, has_notices }) {
   const state = is_connected ? 'conectado agora' : seen_at ? `visto em ${day(seen_at)}` : ''

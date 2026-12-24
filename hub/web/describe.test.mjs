@@ -39,4 +39,6 @@ test('sums up what was done', () => {
   assert.equal(sumUp(['mcp__jira__search', 'mcp__jira__search']), 'Usou search (jira) 2 vezes')
   assert.equal(doing('Write', 'a.js'), 'Editando a.js')
   assert.equal(did('Bash', 'npm test'), 'Rodou npm test')
+  assert.equal(did('Bash', 'cd ~/shop && npm test'), 'Rodou npm test')
+  assert.equal(did('Bash', 'cd ~/shop'), 'Rodou cd ~/shop')
 })
