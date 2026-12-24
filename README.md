@@ -38,12 +38,12 @@ git clone https://github.com/breno5g/tama && cd tama
 cargo install --path hub      # instala o tama-hub
 tama-hub setup                # adiciona os hooks ao Claude Code, com backup
 tama-hub service install      # roda em segundo plano e sobe com o sistema
-tama-hub pair                 # mostra o QR code que abre a página no aparelho
+tama-hub pair                 # mostra o QR code que conecta o aparelho
 ```
 
-Para ter notificações, instale o `.apk` da
-[última release](https://github.com/breno5g/tama/releases/latest). Depois, abra a página
-no navegador do aparelho e toque em **Usar no app tama, com notificações**.
+No aparelho, instale o `.apk` da
+[última release](https://github.com/breno5g/tama/releases/latest), abra o app e toque em
+**Ler QR code**. Sem o app, a câmera abre a página no navegador, sem notificações.
 
 Reinicie as sessões do Claude Code que já estavam abertas: só as novas têm os hooks. Se
 algo não funcionar, `tama-hub doctor` diz o que corrigir.

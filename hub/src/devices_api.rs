@@ -7,6 +7,8 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Extension, Json, Router};
+use qrcode::QrCode;
+use qrcode::render::svg;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -63,5 +65,18 @@ async fn set_notices(State(hub): State<Arc<Hub>>, Path(id): Path<String>, Json(s
 }
 
 async fn new_code(State(hub): State<Arc<Hub>>) -> Json<Value> {
-    Json(json!({ "code": hub.devices.new_code() }))
+    let code = hub.devices.new_code();
+    // The page may be open at localhost, which means nothing to another device.
+    let link = match crate::tailscale_ip().await {
+        Ok(ip) => Some(format!("http://{ip}:{}/#{code}", hub.previews.hub_port)),
+        Err(e) => {
+            eprintln!("no address for a pairing code: {e}");
+            None
+        }
+    };
+    Json(json!({ "code": code, "link": link, "qr": link.as_deref().map(qr_svg) }))
+}
+
+fn qr_svg(link: &str) -> String {
+    QrCode::new(link).expect("a link fits in a QR code").render::<svg::Color>().build()
 }

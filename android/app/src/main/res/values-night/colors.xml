@@ -6,4 +6,7 @@
     <color name="live">#1fae78</color>
     <color name="waiting">#f2b84b</color>
     <color name="failed">#f0605a</color>
+    <color name="text">#f2f1ee</color>
+    <color name="text_muted">#a3a19c</color>
+    <color name="border">#2effffff</color>
 </resources>

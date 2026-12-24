@@ -29,6 +29,8 @@ android {
 }
 
 dependencies {
+    // Reads the QR code without the camera permission.
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
     testImplementation("junit:junit:4.13.2")
     // The android.jar used by unit tests has no working org.json.
     testImplementation("org.json:json:20240303")

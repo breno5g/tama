@@ -14,6 +14,7 @@ class LogicTest {
     @Test
     fun pairsOnlyWithTailscaleAddresses() {
         assertEquals(Pairing("100.79.1.2:8263", token), Pairing.parse("tama://100.79.1.2:8263/$token"))
+        assertEquals(Pairing("100.79.1.2:8263", token), Pairing.parse("http://100.79.1.2:8263/#$token"))
         listOf(
             "tama://100.63.1.2:8263/$token",
             "tama://100.128.1.2:8263/$token",
@@ -22,6 +23,10 @@ class LogicTest {
             "tama://100.79.1.2.evil.example:8263/$token",
             "tama://100.79.1.2:8263/short",
             "http://100.79.1.2:8263/$token",
+            "http://192.168.1.2:8263/#$token",
+            "http://100.79.1.2:8263/#short",
+            "https://example.com",
+            "",
         ).forEach { assertNull(it, Pairing.parse(it)) }
     }
 

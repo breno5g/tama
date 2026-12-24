@@ -9,11 +9,16 @@ data class Pairing(val address: String, val token: String) {
     fun url(path: String) = "http://$address$path"
 
     companion object {
-        private val LINK = Regex("""tama://(100\.(\d{1,3})\.\d{1,3}\.\d{1,3}:\d{1,5})/([0-9a-f]{64})""")
+        private const val PLACE = """(100\.(\d{1,3})\.\d{1,3}\.\d{1,3}:\d{1,5})"""
+        private const val TOKEN = "([0-9a-f]{64})"
+        private val APP_LINK = Regex("tama://$PLACE/$TOKEN")
+
+        /** What the QR code holds, which a browser also opens. */
+        private val PAGE_LINK = Regex("http://$PLACE/#$TOKEN")
 
         /** Only Tailscale addresses (100.64.0.0/10): the connection has no encryption of its own. */
         fun parse(link: String): Pairing? {
-            val (address, secondByte, token) = LINK.matchEntire(link)?.destructured ?: return null
+            val (address, secondByte, token) = (APP_LINK.matchEntire(link) ?: PAGE_LINK.matchEntire(link))?.destructured ?: return null
             return Pairing(address, token).takeIf { secondByte.toInt() in 64..127 }
         }
 

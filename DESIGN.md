@@ -124,6 +124,11 @@ cores e fontes próprias, claro e escuro. As peças móveis entraram lá em 2026
   ao tocar. A versão com tudo à vista tinha 26 controles para três janelas.
 - 2026-12-24 — As imagens da conversa ficam juntas numa galeria, aberta pelo menu do título ou por qualquer imagem do chat. As
   capturas das ferramentas têm aba própria, para não encher a das que o Claude mostrou.
+- 2026-12-24 — O app se conecta sozinho, lendo o QR code; antes mandava abrir o navegador, e o autor achou ruim. O código também
+  aparece em qualquer aparelho já conectado, para não depender de estar no PC. Ler o QR não pede confirmação; um link aberto
+  por outro app pede.
+- 2026-12-24 — A tela de conexão é nativa, com a letra do sistema: sem o hub, a página e as fontes dela não existem.
+- 2026-12-24 — QR code sempre preto no branco, nos dois temas. Com pouca altura ele encolhe, e os botões rolam em vez de cobri-lo.
 
 ## Perguntas em aberto
 

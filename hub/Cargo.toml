@@ -5,7 +5,7 @@ edition = "2024"
 
 [dependencies]
 axum = "0.8.9"
-qrcode = { version = "0.15.0", default-features = false }
+qrcode = { version = "0.15.0", default-features = false, features = ["svg"] }
 serde = { version = "1", features = ["derive"] }
 # preserve_order: `setup` rewrites the user's settings.json without shuffling it
 serde_json = { version = "1", features = ["preserve_order"] }

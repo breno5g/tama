@@ -305,7 +305,8 @@
     <summary>Aparelhos com acesso</summary>
     <ul class="card"></ul>
     <p id="devices-status" role="status"></p>
-    <p>Quem tem acesso pode aprovar comandos e usar o terminal deste PC. Para dar acesso a outro, rode <code>tama-hub pair</code> no PC.</p>
+    <p>Quem tem acesso pode aprovar comandos e usar o terminal deste PC. </p>
+    <button type="button" id="add-device" class="btn btn-secondary block">Adicionar aparelho</button>
     <div id="app-notices" hidden>
       <h2 class="nav-section">Notificações neste aparelho</h2>
       <div class="card">
@@ -424,6 +425,17 @@
       <button class="btn btn-primary block">Abrir no computador</button>
       <p id="new-pane-status" role="status"></p>
     </form>
+  </div>
+</dialog>
+
+<dialog id="pairing" class="sheet with-content" aria-labelledby="pairing-title">
+  <div class="sheet-head"><h2 id="pairing-title">Adicionar aparelho</h2><button type="button" id="pairing-close" class="icon-btn touch" aria-label="Fechar" title="Fechar"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+  <div class="sheet-content">
+    <p>No aparelho novo, com o Tailscale ligado, abra o app tama e toque em <strong>Ler QR code</strong>. Sem o app, a câmera abre a página no navegador.</p>
+    <img id="pairing-code" alt="QR code que dá acesso a este PC">
+    <p id="pairing-status" role="status"></p>
+    <button type="button" id="pairing-copy" class="btn btn-secondary block">Copiar link</button>
+    <button type="button" id="pairing-again" class="btn btn-quiet block">Gerar outro código</button>
   </div>
 </dialog>
 

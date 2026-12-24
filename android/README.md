@@ -5,6 +5,7 @@ responder dali mesmo. Conversa e terminal ainda são a página do
 [hub](../hub/README.md), aberta dentro do app.
 
 Fala direto com o PC pelo Tailscale. Não usa Firebase nem outro servidor.
+Só o leitor de QR code é do Google Play Services: ele lê no aparelho, e o app não manda dados de uso ao Google.
 
 ## Instalando
 
@@ -13,8 +14,12 @@ Requer Android 12 ou mais novo, o Tailscale ligado no aparelho e o hub rodando n
 Baixe o `.apk` da [última release](https://github.com/breno5g/tama/releases/latest) no
 aparelho, abra-o e permita a instalação. As versões seguintes instalam por cima.
 
-Depois, abra a página do hub no navegador do aparelho e toque em **Usar no app
-tama, com notificações**. Aceite as notificações e a exceção de bateria: sem ela
+Depois, abra o app e toque em **Ler QR code**. O código aparece no PC, com `tama-hub pair`,
+ou em outro aparelho já conectado, em **Ajustes › Aparelhos com acesso › Adicionar
+aparelho**. Se a câmera não servir, copie o link de um desses lugares e toque em **Colar
+link**. Quem já abriu a página no navegador também pode tocar em **Usar no app tama**.
+
+Aceite as notificações e a exceção de bateria: sem ela
 o Android corta a rede quando o aparelho dorme.
 
 ## Notificações

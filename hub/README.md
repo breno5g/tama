@@ -16,7 +16,7 @@ Nada é aprovado sozinho.
 cargo install --path .        # instala o tama-hub em ~/.cargo/bin
 tama-hub setup                # adiciona os hooks ao settings.json do Claude Code (com backup)
 tama-hub service install      # roda em segundo plano e sobe com o sistema (systemd)
-tama-hub pair                 # QR code que abre a página no celular, já autorizada
+tama-hub pair                 # QR code que conecta o celular, pelo app ou pelo navegador
 ```
 
 Sem o serviço, `tama-hub` roda no terminal. Depois de atualizar o código, repita
@@ -30,6 +30,9 @@ O QR code vale uma vez, por 10 minutos. Quem o ler, dentro do seu Tailscale,
 pode aprovar comandos **e digitar nas suas sessões**, o que equivale a usar este PC.
 
 ## Aparelhos
+
+Para conectar outro sem ir ao PC, abra **Ajustes › Aparelhos com acesso › Adicionar aparelho**
+em um que já tem acesso. Ele mostra o mesmo QR code do `tama-hub pair`, e o link para copiar.
 
 Cada aparelho pareado tem o próprio acesso. Para ver e tirar, abra **Aparelhos com
 acesso** na página ou, no PC:
@@ -412,7 +415,7 @@ Rotas do seu tmux (o servidor padrão):
 | `POST /api/devices` `{"name": "…"}` | troca um código, ou o acesso compartilhado, por um token próprio |
 | `POST /api/devices/{id}/revoke` | tira o acesso; `shared` troca o compartilhado |
 | `POST /api/devices/{id}/notices` `{"is_on": false}` | desliga ou liga os avisos de um aparelho |
-| `POST /api/pairings` | novo código de pareamento |
+| `POST /api/pairings` | novo código de pareamento: `code`, `link` com o endereço do Tailscale e `qr`, em SVG; os dois são `null` sem Tailscale |
 | `GET /api/projects` | pastas onde você já usou o Claude |
 | `GET /api/git/changes?dir=<pasta>` | branch e arquivos alterados do repositório que contém a pasta |
 | `GET /api/git/diff?dir=&path=&area=` | diff de um arquivo; `area` é `staged`, `unstaged` ou `untracked` |

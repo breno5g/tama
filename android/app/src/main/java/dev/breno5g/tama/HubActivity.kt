@@ -34,8 +34,11 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.FrameLayout
-import android.widget.TextView
 import android.widget.Toast
+import com.google.mlkit.common.MlKitException
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
@@ -48,6 +51,10 @@ class HubActivity : Activity() {
     private lateinit var unlock: Button
     private var isAsking = false
     private var isRegistering = false
+    private val pairingScreen by lazy { PairingScreen(this, onScan = ::scan, onPaste = ::pasteLink) }
+
+    /** The PC took the access of this phone away. */
+    private var isCutOff = false
 
     /** What to open once unlocked and registered. */
     private var pending: Intent? = null
@@ -194,7 +201,7 @@ class HubActivity : Activity() {
         // Handled once: turning the screen or coming back must not ask again.
         setIntent(Intent())
         if (link != null && link.host != "open") return confirmPairing(link.toString())
-        val pairing = Pairing.load(this) ?: return showText(R.string.how_to_pair)
+        val pairing = Pairing.load(this) ?: return askToPair()
         val place = shortcut ?: link?.let { linkedPlace(it.toString()) }
             ?: placeOf(Choices(this).tap, intent.getStringExtra(SESSION), intent.getStringExtra(ITEM))
         if (!Pairing.isDevice(this)) {
@@ -225,21 +232,73 @@ class HubActivity : Activity() {
             .setTitle(R.string.pair_title)
             .setMessage(getString(R.string.pair_message, pairing.address))
             .setNegativeButton(R.string.cancel) { _, _ -> show(Intent()) }
-            .setPositiveButton(R.string.pair) { _, _ ->
-                register(pairing) { failure ->
-                    if (failure == null) page = null
-                    else Toast.makeText(this, if (failure is Unauthorized) R.string.used_code else R.string.pair_failed, Toast.LENGTH_LONG).show()
-                    show(Intent())
-                }
-            }
+            .setPositiveButton(R.string.pair) { _, _ -> pair(pairing) }
             .setCancelable(false)
             .show()
+    }
+
+    private fun pair(pairing: Pairing): Unit = register(pairing) { failure ->
+        val reason = if (failure is Unauthorized) R.string.used_code else R.string.pair_failed
+        when {
+            failure == null -> {
+                isCutOff = false
+                page = null
+                show(Intent())
+            }
+            // The access it already had still works.
+            Pairing.load(this) != null && !isCutOff -> {
+                Toast.makeText(this, reason, Toast.LENGTH_LONG).show()
+                show(Intent())
+            }
+            failure is Unauthorized -> askToPair(reason, isFailure = true)
+            else -> askToPair(reason, isFailure = true, onRetry = { pair(pairing) })
+        }
+    }
+
+    private fun askToPair(message: Int = R.string.how_to_pair, isFailure: Boolean = false, onRetry: (() -> Unit)? = null) {
+        showPairingScreen()
+        pairingScreen.ask(message, isFailure, onRetry)
+    }
+
+    private fun showPairingScreen() {
+        page = null
+        if (pairingScreen.view.parent != null) return
+        frame.removeAllViews()
+        frame.addView(pairingScreen.view)
+    }
+
+    private fun scan() {
+        val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).enableAutoZoom().build()
+        GmsBarcodeScanning.getClient(this, options).startScan()
+            .addOnSuccessListener { pairWith(it.rawValue, R.string.other_code) }
+            .addOnFailureListener { failure ->
+                val code = (failure as? MlKitException)?.errorCode
+                Log.w("tama", "QR code scanner: $code", failure)
+                // Leaving with the back gesture comes as INTERNAL.
+                if (code == MlKitException.CODE_SCANNER_CANCELLED || code == MlKitException.INTERNAL) return@addOnFailureListener
+                if (!isDestroyed) askToPair(R.string.no_scanner, isFailure = true)
+            }
+    }
+
+    private fun pasteLink() {
+        val clip = getSystemService(ClipboardManager::class.java).primaryClip
+        pairWith(clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString(), R.string.no_link_copied)
+    }
+
+    /** Not confirmed as a link of another app is: the user just chose it. */
+    private fun pairWith(link: String?, otherwise: Int) {
+        if (isDestroyed || isRegistering) return
+        val pairing = Pairing.parse(link.orEmpty().trim()) ?: return askToPair(otherwise, isFailure = true)
+        pair(pairing)
     }
 
     /** Gets this phone a token of its own, which can be revoked without cutting off the others. */
     private fun register(pairing: Pairing, onDone: (Exception?) -> Unit) {
         isRegistering = true
-        if (page == null) showText(R.string.connecting_first)
+        if (page == null) {
+            showPairingScreen()
+            pairingScreen.wait(R.string.connecting_first)
+        }
         val name = Settings.Global.getString(contentResolver, Settings.Global.DEVICE_NAME) ?: Build.MODEL
         Thread {
             val failure = try {
@@ -261,18 +320,6 @@ class HubActivity : Activity() {
         }.start()
     }
 
-    private fun showText(message: Int) {
-        val text = TextView(this).apply {
-            setText(message)
-            textSize = 18f
-            gravity = Gravity.CENTER
-            val margin = (24 * resources.displayMetrics.density).toInt()
-            setPadding(margin, margin, margin, margin)
-        }
-        frame.removeAllViews()
-        frame.addView(text)
-    }
-
     private fun open(pairing: Pairing, place: String?) {
         val isOpen = page != null
         val page = page ?: createPage(pairing).also {
@@ -291,7 +338,7 @@ class HubActivity : Activity() {
         settings.domStorageEnabled = true
         settings.allowFileAccess = false
         settings.allowContentAccess = false
-        settings.userAgentString += " tama-app/9"
+        settings.userAgentString += " tama-app/10"
         setDownloadListener { url, _, disposition, type, _ -> download(url, disposition, type) }
         webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(view: WebView, answer: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
@@ -314,6 +361,10 @@ class HubActivity : Activity() {
                 if (request.url.scheme == "http" && request.url.authority == pairing.address) return false
                 when (request.url.toString()) {
                     LOCK_LINK -> toggleLock()
+                    PAIR_LINK -> {
+                        isCutOff = true
+                        askToPair(R.string.cut_off, isFailure = true)
+                    }
                     PASTE_LINK -> paste(view)
                     PASTE_IMAGE_LINK -> pasteImage(view)
                     else -> when {
@@ -475,6 +526,7 @@ class HubActivity : Activity() {
         private const val TAKE_PHOTO = 2
         private const val USE_MICROPHONE = 3
         private const val LOCK_LINK = "tama-app:lock"
+        private const val PAIR_LINK = "tama-app:pair"
         private const val PASTE_LINK = "tama-app:paste"
         private const val PASTE_IMAGE_LINK = "tama-app:paste-image"
         private const val APP_SCHEME = "tama-app"

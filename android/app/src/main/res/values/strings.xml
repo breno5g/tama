@@ -1,7 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">tama</string>
-    <string name="how_to_pair">Para parear, abra a página do tama no navegador deste aparelho e toque em “Usar no app tama”.\n\nAinda não abriu a página aqui? Rode “tama-hub pair” no PC e leia o QR code.</string>
+    <string name="pair_screen_title">Conecte ao seu PC</string>
+    <string name="how_to_pair">Rode “tama-hub pair” no PC e leia o QR code. Em outro aparelho já conectado, ele fica em Ajustes › Aparelhos com acesso.</string>
+    <string name="scan">Ler QR code</string>
+    <string name="scan_other">Ler outro QR code</string>
+    <string name="paste_link">Colar link</string>
+    <string name="retry">Tentar de novo</string>
+    <string name="other_code">Este QR code não é do tama. Leia o que aparece no PC ou em Adicionar aparelho.</string>
+    <string name="no_link_copied">Não há um link do tama copiado. Copie o que aparece no PC ou em Adicionar aparelho.</string>
+    <string name="no_scanner">O leitor de QR code não abriu. O Android pode estar baixando o leitor: tente de novo em instantes ou use Colar link.</string>
+    <string name="cut_off">O PC não reconhece mais este aparelho. Leia um QR code novo para voltar.</string>
     <string name="pair_title">Parear com este PC?</string>
     <string name="pair_message">%1$s\n\nO app vai mostrar os pedidos desse PC e enviar as suas respostas a ele.</string>
     <string name="pair">Parear</string>

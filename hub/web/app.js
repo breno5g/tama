@@ -1,4 +1,4 @@
-import { ago, becomeDevice, byId, element, isApp, projectName, send, stream, takeToken } from './hub.js'
+import { ago, appVersion, becomeDevice, byId, element, isApp, projectName, send, stream, takeToken } from './hub.js'
 import './back.js'
 import { followBoard, showBoard } from './board.js'
 import { holdComposer, openChat, showAgents, showCleared, showMenuPictures, suggest } from './chat.js'
@@ -527,3 +527,5 @@ while ((await stream('/api/events', update))?.status !== 401) {
   await new Promise(resolve => setTimeout(resolve, RETRY_MS))
 }
 setConnection('Acesso não autorizado. Rode "tama-hub pair" no PC e leia o QR code.')
+// The app has its own way to get access again.
+if (appVersion >= 10) location.href = 'tama-app:pair'

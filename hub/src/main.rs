@@ -110,15 +110,14 @@ async fn tailscale_ip() -> io::Result<Ipv4Addr> {
 
 /// Whoever scans the QR code first can approve commands and type here.
 async fn pair(port: u16) -> io::Result<()> {
-    let address = format!("http://{}:{port}/", tailscale_ip().await?);
     let answer: Value = serde_json::from_str(&cli::Hub { port }.post("/api/pairings", &json!({})).await?)?;
-    let link = format!("{address}#{}", answer["code"].as_str().ok_or_else(|| io::Error::other("the hub gave no code"))?);
+    let link = answer["link"].as_str().ok_or_else(|| io::Error::other("no address for the phone; is Tailscale up? See tama-hub doctor"))?;
     let code = QrCode::new(link).map_err(|e| io::Error::other(e.to_string()))?;
     // Forced black on white: cameras struggle with the inverse a dark terminal would show.
     for line in code.render::<unicode::Dense1x2>().build().lines() {
         println!("\x1b[30;107m{line}\x1b[0m");
     }
-    println!("scan it with the phone (Tailscale on) to open {address}\nit works once, for 10 minutes");
+    println!("scan it with the tama app, or with the camera to use the browser (Tailscale on)\nor copy this link and tap \"Colar link\" in the app:\n{link}\nit works once, for 10 minutes");
     Ok(())
 }
 
