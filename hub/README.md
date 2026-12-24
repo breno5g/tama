@@ -145,7 +145,7 @@ No Chat, um bloco `html` ou `svg` do Claude também tem **Ver pronto**. Ele roda
 não lê a página nem o hub, e não busca nada na rede.
 
 **Quadro**, na lista, mostra as sessões em colunas por estado. No app, a tela fica ligada
-enquanto ele está aberto.
+enquanto ele está aberto. Em telas largas sem conversa aberta, ele também ocupa o lado vazio.
 
 ## Uso, custo e saúde do PC
 

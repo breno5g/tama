@@ -76,6 +76,7 @@ cores e fontes próprias, claro e escuro. As peças móveis entraram lá em 2026
 - 2026-12-24 — A busca abre no lugar da barra da lista e nada embaixo se move. Agrupar as sessões foi para Ajustes.
 - 2026-12-24 — Um arquivo alterado cabe numa linha: nome, linhas, visto e stage. "Modificado" saiu: as linhas já dizem.
 - 2026-12-24 — O anel de foco nunca é cortado: o que rola deixa 4 px antes do primeiro item, ou o anel fica por dentro.
+- 2026-12-24 — Em tela larga sem conversa aberta, o lado direito mostra o Quadro, em colunas que quebram em vez de rolar.
 
 ## Perguntas em aberto
 
