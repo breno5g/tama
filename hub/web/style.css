@@ -2,7 +2,7 @@
 /* What a terminal draws and JetBrains Mono lacks: lines and symbols (Adwaita Mono), and the icons of prompts and tmux (Nerd Fonts), fetched only when one shows. */
 @font-face { font-family: 'Terminal symbols'; src: url(terminal-symbols.woff2) format('woff2'); font-display: swap; unicode-range: U+100-24F, U+370-3FF, U+400-45F, U+2000-2BFF; }
 @font-face { font-family: 'Terminal icons'; src: url(terminal-icons.woff2) format('woff2'); font-display: swap; unicode-range: U+E000-F8FF, U+F0000-F1AF0; }
-:root { color-scheme: light dark; --width-list: clamp(280px, 37vw, 340px); }
+:root { color-scheme: light dark; --width-list: clamp(260px, var(--list, clamp(280px, 37vw, 340px)), min(480px, 45vw)); }
 [hidden] { display: none !important; }
 body { margin: 0; height: 100dvh; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); background: var(--color-bg); color: var(--color-text); font: var(--text-body); }
 #connection { grid-column: 1 / -1; margin: 0; padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--color-divider); }
@@ -57,7 +57,10 @@ button:not(.btn-primary, .send):active, a:is(.icon-btn, .list-row):active { back
 /* ---------- The list ---------- */
 .pane > .app-bar { flex: none; }
 #home > .app-bar { border-bottom-color: transparent; }
-#search-row { display: grid; gap: var(--space-2); padding: 0 var(--space-4) var(--space-2); }
+#search { flex: 1; min-width: 0; }
+.is-searching > .app-bar > :not(#search, #open-search), .is-searching :is(#pulse, .group:has(#open-places)) { display: none; }
+#search::-webkit-search-cancel-button { display: none; }
+#panes > p { color: var(--color-text-muted); }
 #pulse { display: grid; grid-template-columns: 48px auto minmax(0, 1fr); align-items: center; gap: var(--space-4); padding: var(--space-2) var(--space-4) var(--space-4); }
 #pulse.quiet { grid-template-columns: 48px minmax(0, 1fr); }
 #pulse.quiet #live-number { display: none; }
@@ -122,7 +125,7 @@ button.app-bar-text { width: calc(100% + 8px); padding-block: 0; }
 #views { display: flex; gap: var(--space-2); }
 #waiting-note { width: 100%; border: 0; border-bottom: 1px solid var(--color-divider); border-radius: 0; background: var(--color-warn-bg); color: var(--color-text); }
 #chat, #screen, #code { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
-#chat { padding: var(--space-6) max(var(--space-4), (100cqw - var(--width-reading)) / 2) var(--space-3); display: flex; flex-direction: column; gap: var(--space-3); font: var(--text-chat); font-family: var(--chat-font); }
+#chat { padding: var(--space-6) max(var(--space-4), (100% - var(--width-reading)) / 2) var(--space-3); display: flex; flex-direction: column; gap: var(--space-3); font: var(--text-chat); font-family: var(--chat-font); }
 #chat > :first-child { margin-top: auto; }
 #chat > * { flex: none; max-width: 100%; box-sizing: border-box; }
 #chat .user { align-self: end; max-width: 86%; padding: 10px 14px; border-radius: var(--radius-md); background: var(--color-fill-2); white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -201,11 +204,33 @@ dialog.sheet { width: 100%; max-width: none; margin: auto 0 0; }
 /* ---------- Room: two panes side by side, a low screen, only the terminal ---------- */
 @media (min-width: 700px) {
   body:has(#home:not([hidden])) { grid-template-columns: var(--width-list) minmax(0, 1fr); }
-  #home { border-right: 1px solid var(--color-border); }
+  #home { grid-column: 1; border-right: 1px solid var(--color-border); }
+  body:not(.zen):has(#home:not([hidden])) > .pane:not(#home) { grid-column: 2; }
+  body:not(.zen):has(#home:not([hidden])) #list-divider { display: block; grid-area: 2 / 1; justify-self: end; margin-right: -10px; }
 }
+/* The code beside the conversation or the terminal. */
+.has-code { display: grid; grid-template: auto auto minmax(0, 1fr) auto auto / minmax(0, 1fr) clamp(320px, var(--code, 44%), 100% - 360px); }
+.has-code > * { grid-column: 1; min-width: 0; }
+.has-code > .app-bar { grid-row: 1; }
+.has-code > #waiting-note { grid-row: 2; }
+.has-code > :is(#chat, #screen) { grid-row: 3; }
+.has-code > #quote { grid-row: 4; }
+.has-code > :is(#dock, #keyboard) { grid-row: 5; }
+.has-code > #code { grid-area: 1 / 2 / -1 / 3; padding-top: 7px; border-left: 1px solid var(--color-border); background: var(--color-surface); container-type: inline-size; }
+.has-code > #code-divider { display: block; grid-area: 1 / 2 / -1 / 3; justify-self: start; margin-left: -10px; }
+.zen .has-code { grid-template-columns: minmax(0, 1fr); }
+.zen .has-code > :is(#code, #code-divider) { display: none; }
+/* A wide place to grab, with a small mark to see. */
+.divider { display: none; position: relative; z-index: 1; width: 20px; cursor: col-resize; touch-action: none; }
+.divider::before { content: ''; position: absolute; top: 50%; left: 8px; width: 4px; height: 44px; margin-top: -22px; border-radius: 2px; background: var(--color-border-hover); }
+.divider:focus-visible { outline: 0; }
+:is(.divider:focus-visible, .divider:active)::before { background: var(--color-focus); }
+.is-dividing { cursor: col-resize; user-select: none; }
+.is-dividing iframe { pointer-events: none; }
 @media (max-width: 699px) { #place, #computer, #settings { background: var(--color-bg); } }
 @container (max-width: 400px) { .app-bar { padding-inline: var(--space-3); } }
 /* With the keyboard of the phone open, or the phone lying down, the conversation gives its room to the decision. */
+@media (max-height: 480px) { #pulse { display: none; } }
 @media (max-height: 560px) {
   .app-bar { min-height: 52px; padding-block: 2px; }
   #chat { padding-block: 0; }
@@ -230,7 +255,7 @@ body.zen:has(#home) { grid-template-columns: minmax(0, 1fr); }
 #screen .strike { text-decoration: line-through; }
 #screen .cursor { outline: 1px solid var(--ink); outline-offset: -1px; background: #fff5; }
 /* One bar, made like the one where a message is written: the keys slide, and what is not a key stays at the end. */
-#keyboard { position: relative; flex: none; padding: var(--space-2) var(--space-3) max(var(--space-3), env(safe-area-inset-bottom)); }
+#keyboard { position: relative; flex: none; container-type: inline-size; padding: var(--space-2) var(--space-3) max(var(--space-3), env(safe-area-inset-bottom)); }
 #place:has(#screen:not([hidden])) { background: #101113; }
 #keyboard-status { margin: 0; padding: 0 var(--space-2) var(--space-2); font: var(--text-small); color: #b0b0aa; }
 #keyboard-status:empty { display: none; }
@@ -341,6 +366,9 @@ progress::-webkit-progress-value { background: var(--color-accent-text); }
 .sheet-fixed { flex: none; margin: 0 var(--space-4) var(--space-3); }
 .sheet-content > .list + *, .sheet-content > ul + section { margin-top: var(--space-2); }
 .segmented > * { padding: 0 var(--space-2); }
+/* Room for the focus ring of what comes first: what scrolls cuts it. */
+.sheet-content { padding-top: 4px; }
+.key:focus-visible { outline-offset: -2px; }
 #source { grid-auto-columns: auto; }
 #source > * { padding: 0 4px; font-size: min(.8125rem, 3.6cqw); }
 .segmented > button { min-height: 38px; background: transparent; border-color: transparent; }
@@ -379,11 +407,12 @@ progress::-webkit-progress-value { background: var(--color-accent-text); }
 #new-key { display: grid; }
 
 /* ---------- The code ---------- */
-#code { padding: var(--space-3) max(var(--space-4), (100cqw - 60rem) / 2) var(--space-6); }
+#code { padding: var(--space-3) max(var(--space-4), (100% - 60rem) / 2) var(--space-6); }
 .code-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-3) 0; }
-#branch { flex: 1 1 12rem; margin: 0; font: var(--text-small); color: var(--color-text-muted); }
+#branch { flex: 1; min-width: 0; overflow-wrap: anywhere; margin: 0; font: var(--text-small); color: var(--color-text-muted); }
 #branch:empty { display: block; }
 #sync { display: flex; }
+@container (max-width: 559px) { #sync { order: 1; flex: 1 0 100%; } #sync button { flex: 1; } }
 #sync button { padding: 0 var(--space-3); border-radius: 0; margin-left: -1px; }
 #sync button:first-child { border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
 #sync button:last-child { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
@@ -398,8 +427,9 @@ progress::-webkit-progress-value { background: var(--color-accent-text); }
 .file-name strong { font: 600 .875rem/1.25rem var(--font-text); }
 .delta { flex: none; font: 600 .8125rem/1 var(--font-text); font-variant-numeric: tabular-nums; }
 .delta s { text-decoration: none; }
-.file > .row { justify-content: space-between; padding: 0 var(--space-4) var(--space-2); }
-.file > .row > label { display: flex; align-items: center; gap: var(--space-2); min-height: 44px; padding: 0; }
+.file .seen { display: flex; align-items: center; justify-content: center; gap: var(--space-2); min-width: 44px; min-height: 44px; margin-right: -8px; padding: 0; font: var(--text-small); }
+.file summary > .icon-btn { margin-right: -10px; }
+@container (max-width: 519px) { .file .seen span { display: none; } .file > summary { gap: var(--space-2); } }
 .file .btn.compact { min-height: 44px; }
 .file > button { margin: 0 var(--space-4) var(--space-3); }
 .lines { padding: var(--space-1) 0; background: var(--color-bg); font: var(--text-code); font-variant-ligatures: none; }

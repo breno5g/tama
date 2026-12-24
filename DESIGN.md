@@ -71,6 +71,11 @@ cores e fontes próprias, claro e escuro. As peças móveis entraram lá em 2026
 - 2026-12-24 — Em Ajustes, nome à esquerda e escolha à direita; liga e desliga é interruptor. As seções abrem já abertas.
 - 2026-12-24 — O raciocínio entre duas ações entra no grupo delas; "Ouvir" é um ícone, só na resposta final.
 - 2026-12-24 — O terminal é escuro nos dois temas: as cores dos programas supõem fundo escuro.
+- 2026-12-24 — A partir de 1000 px, o código fica ao lado da conversa ou do terminal. As divisórias se arrastam e cada
+  aparelho guarda as suas larguras; toque duplo volta ao original.
+- 2026-12-24 — A busca abre no lugar da barra da lista e nada embaixo se move. Agrupar as sessões foi para Ajustes.
+- 2026-12-24 — Um arquivo alterado cabe numa linha: nome, linhas, visto e stage. "Modificado" saiu: as linhas já dizem.
+- 2026-12-24 — O anel de foco nunca é cortado: o que rola deixa 4 px antes do primeiro item, ou o anel fica por dentro.
 
 ## Perguntas em aberto
 

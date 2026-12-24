@@ -69,6 +69,6 @@ export async function showBranches(box, dir, { load, isCurrent, say }) {
     const others = pulls.filter(pull => !items.has(pull.branch))
     about.textContent = pulls.length ? '' : 'Nenhum pull request aberto.'
     if (others.length) box.append(element('h2', {}, 'PRs de outras branches'), element('ul', { className: 'branches' }, ...others.map(pull => element('li', {}, pullLink(pull)))))
-  }, error => { about.textContent = `Sem os pull requests: ${error.message}` })
+  }, error => { about.textContent = /gh auth login/.test(error.message) ? 'Para ver os pull requests, rode “gh auth login” no PC.' : `Sem os pull requests: ${error.message}` })
   return branches.find(branch => branch.is_current)?.name
 }

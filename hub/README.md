@@ -107,7 +107,9 @@ e Código; `Ctrl+Shift+K` mostra os abertos.
 
 **Abertos** mostra as conversas e os terminais que você abriu neste aparelho, com uma
 prévia ao vivo. Dá para reordenar, fixar no topo da lista e tirar; nada fecha no PC. Ao
-abrir de novo, a página volta para onde você estava. Em telas largas, a lista fica ao lado.
+abrir de novo, a página volta para onde você estava. Em telas largas, a lista fica ao lado
+e, a partir de 1000 px, o código também, junto da conversa ou do terminal. As divisórias se
+arrastam, cada aparelho guarda as suas larguras e um toque duplo volta ao original.
 
 **Aparência e lista** guarda, neste aparelho, tema, tamanho do texto, fontes, o que vem
 primeiro e a ordem. Ali também se liga a cópia: o que você copiar no tmux do PC, com um
@@ -120,7 +122,7 @@ paradas há 3 horas vão para as arquivadas sozinhas.
 
 A aba Código tem quatro visões da pasta da sessão:
 
-- **Alterações sem commit:** diff, comentários por linha e stage.
+- **Alterações sem commit:** diff, comentários por linha, visto e stage (**+** e **−**).
 - **Arquivos:** navega por qualquer pasta do PC, abre texto e imagem, envia arquivos
   para ela, baixa (pasta vai como zip) e renomeia. Nada é sobrescrito, e excluir
   fica para o terminal.

@@ -11,6 +11,7 @@ import { onPrefs, pref } from './prefs.js'
 import { keyFrom, parseKeys } from './shortcut.js'
 
 const NEAR_END_PX = 40
+const SETTLED_MS = 300
 const FONT_PX = { smallest: 7, usual: 13, biggest: 28 }
 /** How many of the user's keys come before Alt and Shift, which a phone leaves to a scroll. */
 const KEYS_FIRST = 4
@@ -23,6 +24,8 @@ const past = byId('past')
 const tools = byId('tools')
 let isFit = localStorage.getItem('fit') === 'true'
 let current
+/** The width of the screen when the computer was last asked to fit it. */
+let fittedWidth
 let close
 let typed = ''
 let queue = Promise.resolve()
@@ -345,6 +348,7 @@ function connect() {
   const path = current
   // Asked once: the phone's keyboard also changes the height, and must not resize the computer's window.
   const size = isFit ? `?${sizeHere()}` : ''
+  fittedWidth = screen.clientWidth
   close = follow(() => {
     lines = []
     return `${path}/screen${size}`
@@ -362,12 +366,12 @@ byId('fit').onclick = byId('fit-row').onclick = () => {
   showFit()
   connect()
 }
-let width = innerWidth
-addEventListener('resize', () => {
-  if (innerWidth === width) return
-  width = innerWidth
-  if (isFit) connect()
-})
+// The device turned, or a divider moved. The height does not count: the phone's keyboard changes it.
+let resized
+new ResizeObserver(() => {
+  clearTimeout(resized)
+  resized = setTimeout(() => { if (isFit && current && screen.clientWidth && screen.clientWidth !== fittedWidth) connect() }, SETTLED_MS)
+}).observe(screen)
 
 /** Mirrors the terminal at `path` of the API until another one, or none, is opened. */
 export function openTerminal(path) {

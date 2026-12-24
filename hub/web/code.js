@@ -79,11 +79,13 @@ function fileName(path) {
 function changeCard(change) {
   const key = `${current.root}/${change.area}/${change.path}`
   const body = element('div', {}, element('p', {}, 'Carregando…'))
-  const check = element('input', { type: 'checkbox' })
-  const move = element('button', { type: 'button', className: 'btn btn-secondary compact' }, change.area === 'staged' ? 'Tirar do stage' : 'Pôr no stage')
+  const check = element('input', { type: 'checkbox', ariaLabel: 'Visto' })
+  const moveName = change.area === 'staged' ? 'Tirar do stage' : 'Pôr no stage'
+  const move = element('button', { type: 'button', className: 'icon-btn touch bare', ariaLabel: moveName, title: moveName }, icon(change.area === 'staged' ? 'minus' : 'plus'))
+  // How many lines changed already says that it was modified.
+  const kind = change.status[0] === 'M' ? [] : [element('small', {}, STATUS[change.status[0]] ?? change.status)]
   const card = element('details', { className: 'file' },
-    element('summary', {}, fileName(change.path), element('small', {}, STATUS[change.status[0]] ?? change.status), ...counts(change)),
-    element('div', { className: 'row' }, element('label', {}, check, ' Visto'), move), body)
+    element('summary', {}, fileName(change.path), ...kind, ...counts(change), element('label', { className: 'seen', title: 'Visto' }, check, element('span', {}, 'Visto')), move), body)
   const view = current
   const loadDiff = async () => {
     try {
@@ -229,7 +231,9 @@ async function open(name, at) {
   try {
     await VIEWS[name]()
   } catch (error) {
-    if (current === view) list.replaceChildren(element('p', {}, error.message))
+    if (current !== view) return
+    byId('sync').hidden = true
+    list.replaceChildren(element('p', {}, error.message))
   }
 }
 const refresh = () => open(current.name, current.at)

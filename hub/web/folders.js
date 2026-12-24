@@ -109,7 +109,7 @@ export async function showFolder(box, path, { sessionId, isCurrent, open, say, t
   title(folder.path)
   box.replaceChildren(
     element('div', { className: 'row' },
-      element('button', { type: 'button', disabled: !folder.parent, onclick: () => open(folder.parent) }, 'Pasta acima'),
+      element('button', { type: 'button', className: 'icon-btn touch', ariaLabel: 'Pasta acima', title: 'Pasta acima', disabled: !folder.parent, onclick: () => open(folder.parent) }, icon('up')),
       element('label', { className: 'button' }, picker, 'Enviar para cá'),
       element('label', {}, hidden, ' Mostrar ocultos')),
     element('ul', { className: 'entries' }, ...entries.map(item)))

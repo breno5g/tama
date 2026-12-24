@@ -9,8 +9,9 @@ import { followSessions } from './preview.js'
 import { showShells } from './shells.js'
 import './shortcuts.js'
 import { followPlaces, openPlaces, showPinned, visit } from './places.js'
+import { divide } from './divider.js'
 import { onPrefs, pref } from './prefs.js'
-import { dots, owl, symbol } from './graphics.js'
+import { dots, icon, owl, symbol } from './graphics.js'
 import { followPrompts } from './usage.js'
 import { deniesByMessage, showRequests } from './requests.js'
 import { matches, onSearch } from './search.js'
@@ -32,13 +33,23 @@ const AUTO_ARCHIVE_SECS = 3 * 60 * 60
 
 // Wide enough for the list to stay beside what is open.
 const wide = matchMedia('(min-width: 700px)')
-wide.onchange = () => render()
+// And for the code to stay beside the conversation or the terminal.
+const roomy = matchMedia('(min-width: 1000px)')
+wide.onchange = roomy.onchange = () => render()
+divide(byId('list-divider'), byId('home'), 'list', 1)
+divide(byId('code-divider'), byId('code'), 'code', -1)
 
 let state = { sessions: [], requests: [] }
 /** 'chat', 'terminal' or 'code'. */
 let view = 'chat'
-/** Where turning the code off goes back to. */
-let viewBeforeCode = 'chat'
+/** Where turning the code off goes back to, and what stays beside it where there is room. */
+let viewBeforeCode = localStorage.viewBeforeCode ?? 'chat'
+/** What fills the place: the code only does without room for both. */
+const mainView = () => view === 'code' && roomy.matches ? viewBeforeCode : view
+function setMainView(name) {
+  if (view !== 'code' || !roomy.matches) view = name
+  viewBeforeCode = name
+}
 let isStopping = false
 let isItemShown = false
 let isStateKnown = false
@@ -231,7 +242,7 @@ function followShortcut() {
     return
   }
   const latest = state.sessions.toSorted((a, b) => b.updated_at - a.updated_at)[0]
-  if (latest) view = 'chat'
+  if (latest) setMainView('chat')
   wantsDictation = Boolean(latest) && name === 'dictate'
   location.replace(latest ? `#/s/${latest.id}` : '#/')
 }
@@ -244,7 +255,7 @@ function render() {
   const pane = paneId && paneById(Number(paneId))
   if (pane?.claude) {
     // Claude started in this pane: from here on it has a chat too.
-    view = 'terminal'
+    setMainView('terminal')
     location.replace(`#/s/${pane.claude}`)
     return
   }
@@ -262,6 +273,7 @@ function render() {
   byId('nothing').hidden = !wide.matches || isInside || Boolean(page)
   localStorage.lastPlace = isInside && !openAgent() ? location.hash : ''
   localStorage.lastView = view
+  localStorage.viewBeforeCode = viewBeforeCode
   const here = isInside && !openAgent() && lookUp(location.hash)
   if (here) visit(location.hash, here.label)
   if (!byId('home').hidden) {
@@ -278,7 +290,7 @@ function render() {
   showItem()
   showMap()
   showBoard(boardGroups)
-  if (wantsDictation && openSession() && view === 'chat') {
+  if (wantsDictation && openSession() && mainView() === 'chat') {
     wantsDictation = false
     byId('dictate').click()
   }
@@ -288,7 +300,7 @@ function renderPane(id, pane) {
   showCards(undefined)
   byId('waiting-note').hidden = true
   // Without Claude there is no chat.
-  const shown = view === 'code' ? 'code' : 'terminal'
+  const shown = mainView() === 'code' ? 'code' : 'terminal'
   byId('views').hidden = false
   setBack()
   showParts(shown)
@@ -297,16 +309,16 @@ function renderPane(id, pane) {
   openChat(undefined)
   showShells(undefined)
   openTerminal(shown === 'terminal' ? `/api/panes/${id}` : undefined)
-  openCode(shown === 'code' ? pane?.cwd : undefined)
+  openCode(view === 'code' ? pane?.cwd : undefined)
 }
 
 function renderSession(id) {
   const session = state.sessions.find(each => each.id === id)
   const agent = id && openAgent()
   showCards(id)
-  byId('waiting-note').hidden = Boolean(agent) || session?.status !== 'waiting' || view === 'chat'
+  byId('waiting-note').hidden = Boolean(agent) || session?.status !== 'waiting' || mainView() === 'chat'
   byId('views').hidden = Boolean(agent)
-  showParts(id && (agent ? 'chat' : view))
+  showParts(id && (agent ? 'chat' : mainView()), !agent)
   if (agent) byId('dock').hidden = true
   setBack(agent && `#/s/${id}`)
   byId('working').hidden = session?.status !== 'working'
@@ -319,7 +331,7 @@ function renderSession(id) {
   setRow('archive', session?.is_archived ? 'Desarquivar' : 'Arquivar')
   if (id) setTitle(session ? nameOf(session) : 'Conversa encerrada', session && [session.title && projectName(session.cwd), STATES[session.status][0], contextOf(session)].filter(Boolean).join(' · '))
   document.title = state.requests.length ? `(${state.requests.length}) tama` : 'tama'
-  const isChat = agent || view === 'chat'
+  const isChat = agent || mainView() === 'chat'
   openChat(isChat ? id : undefined, agent || undefined, session?.cwd)
   if (isChat) showAgents(session?.updated_at)
   showShells(isChat && !agent ? id : undefined, session?.updated_at)
@@ -330,7 +342,7 @@ function renderSession(id) {
     byId('model').replaceChildren(...(session && !agent ? [about(session)] : []))
   }
   if (agent) setTitle('Subagente', session && nameOf(session))
-  openTerminal(id && !agent && view === 'terminal' ? `/api/sessions/${id}` : undefined)
+  openTerminal(id && !agent && mainView() === 'terminal' ? `/api/sessions/${id}` : undefined)
   openCode(id && !agent && view === 'code' ? session?.cwd : undefined, id, session?.updated_at)
 }
 
@@ -353,10 +365,13 @@ function setBack(conversation) {
 
 const PARTS = { chat: ['chat', 'dock'], terminal: ['screen', 'keyboard'], code: ['code'] }
 
-function showParts(shown) {
+function showParts(shown, canBeside = true) {
+  const isBeside = Boolean(shown) && canBeside && view === 'code' && shown !== 'code'
+  byId('place').classList.toggle('has-code', isBeside)
   for (const [name, parts] of Object.entries(PARTS)) {
-    for (const part of parts) byId(part).hidden = name !== shown
-    byId(`show-${name}`).setAttribute('aria-pressed', name === shown)
+    const isOn = name === shown || (name === 'code' && isBeside)
+    for (const part of parts) byId(part).hidden = !isOn
+    byId(`show-${name}`).setAttribute('aria-pressed', isOn)
     // The one on screen has nothing to offer; code shows that it is on, and turns off.
     byId(`show-${name}`).hidden = name === shown && name !== 'code'
   }
@@ -366,15 +381,16 @@ function showParts(shown) {
 for (const name of Object.keys(PARTS)) {
   byId(`show-${name}`).onclick = event => {
     const isOff = name === 'code' && view === 'code' && event.isTrusted
-    view = isOff ? viewBeforeCode : name
-    if (view !== 'code') viewBeforeCode = view
+    if (isOff) view = viewBeforeCode
+    else if (name === 'code') view = name
+    else setMainView(name)
     render()
   }
 }
 byId('waiting-note').onclick = () => byId('show-chat').click()
 const STATUS_LINE = { chat: 'composer-status', terminal: 'keyboard-status', code: 'code-status' }
 function showFailure(failure) {
-  if (failure) byId(STATUS_LINE[openPaneId() && view === 'chat' ? 'terminal' : view]).textContent = failure
+  if (failure) byId(STATUS_LINE[openPaneId() && mainView() === 'chat' ? 'terminal' : mainView()]).textContent = failure
 }
 const menu = byId('menu')
 byId('open-menu').onclick = () => {
@@ -391,13 +407,23 @@ byId('mute').onclick = async () => {
   byId('menu-status').textContent = await send(`/api/sessions/${session.id}/mute`, { is_muted: !session.is_muted }) ?? (session.is_muted ? 'Os avisos voltaram.' : 'Silenciada. Os pedidos continuam avisando.')
 }
 byId('archive').onclick = () => archive(sessionOnScreen(), !sessionOnScreen().is_archived)
-byId('open-search').onclick = () => {
-  const row = byId('search-row')
-  row.hidden = !row.hidden
-  byId('open-search').setAttribute('aria-expanded', !row.hidden)
-  if (!row.hidden) return byId('search').focus()
+/** The search takes the place of the bar, so nothing below it moves. */
+function toggleSearch(isOn) {
+  const button = byId('open-search')
+  byId('home').classList.toggle('is-searching', isOn)
+  byId('search').hidden = !isOn
+  button.setAttribute('aria-expanded', isOn)
+  button.ariaLabel = button.title = isOn ? 'Fechar a busca' : 'Buscar'
+  button.replaceChildren(icon(isOn ? 'close' : 'search'))
+  if (isOn) return byId('search').focus()
   byId('search').value = ''
   byId('search').dispatchEvent(new Event('input'))
+}
+byId('open-search').onclick = () => toggleSearch(byId('search').hidden)
+byId('search').onkeydown = event => {
+  if (event.key !== 'Escape') return
+  toggleSearch(false)
+  byId('open-search').focus()
 }
 byId('close-pane').onclick = async () => {
   const pane = openPaneId() ? paneById(Number(openPaneId())) : paneOf(openSession())
