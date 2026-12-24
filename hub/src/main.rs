@@ -1,11 +1,15 @@
 mod decision;
 mod http;
+mod live;
 mod page;
+mod presence;
+mod refusal;
 mod service;
 mod setup;
 mod state;
 mod tmux;
 mod transcript;
+mod views;
 
 use std::fs::{self, OpenOptions};
 use std::io::{self, Read, Write};
@@ -111,6 +115,7 @@ async fn run(port: u16) -> io::Result<()> {
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port)).await?;
     println!("hooks: http://127.0.0.1:{port}/hook");
     tokio::spawn(serve_phone(hub.clone(), port));
+    tokio::spawn(http::drop_dead_sessions(hub.clone()));
     axum::serve(listener, http::local_routes(hub)).await
 }
 

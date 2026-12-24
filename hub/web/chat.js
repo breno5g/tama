@@ -1,7 +1,6 @@
-import { byId, element, failureOf, poll, request, send } from './hub.js'
+import { byId, element, follow, send } from './hub.js'
 import { markdown } from './markdown.js'
 
-const REFRESH_MS = 1_500
 const NEAR_END_PX = 80
 
 const log = byId('chat')
@@ -67,22 +66,14 @@ function add(chat, entry) {
   }
 }
 
-async function refresh(chat) {
-  const response = await request(`/api/sessions/${chat.id}/chat${chat.next === undefined ? '' : `?after=${chat.next}`}`)
-  const failure = response.ok ? '' : await failureOf(response)
-  if (current !== chat) return
-  if (failure) {
-    if (chat.next === undefined) log.replaceChildren(marker(failure))
-    return
-  }
-  const { entries, is_partial, next } = await response.json()
-  if (current !== chat) return
-  const isOpening = chat.next === undefined
+function show(chat, { entries, is_partial, next, writing }) {
+  const follows = chat.next === undefined || isAtEnd()
+  if (chat.next === undefined) log.replaceChildren(...(is_partial ? [marker('O começo da conversa não aparece aqui.')] : []))
   chat.next = next
-  if (isOpening) log.replaceChildren(...(is_partial ? [marker('O começo da conversa não aparece aqui.')] : []))
-  if (!entries.length) return
-  const follows = isOpening || isAtEnd()
+  chat.writing?.remove()
   entries.forEach(entry => add(chat, entry))
+  chat.writing = writing && element('div', { className: 'assistant' }, ...markdown(writing))
+  if (chat.writing) log.append(chat.writing)
   if (follows) goToEnd()
   byId('to-end').hidden = isAtEnd()
 }
@@ -90,15 +81,24 @@ async function refresh(chat) {
 /** Shows the conversation of a session until another one, or none, is opened. */
 export function openChat(id) {
   if (current?.id === id) return
-  if (current) drafts.set(current.id, message.value)
-  current = id && { id, tools: new Map() }
+  if (current) {
+    drafts.set(current.id, message.value)
+    current.close()
+  }
   log.replaceChildren()
   byId('to-end').hidden = true
   byId('composer-status').textContent = composer.dataset.held = ''
   message.value = drafts.get(id) ?? ''
-  if (!current) return
-  const chat = current
-  poll(() => log.hidden ? Promise.resolve() : refresh(chat), REFRESH_MS, () => current === chat)
+  if (!id) {
+    current = undefined
+    return
+  }
+  const chat = { id, tools: new Map() }
+  chat.close = follow(
+    () => `/api/sessions/${id}/chat${chat.next === undefined ? '' : `?after=${chat.next}`}`,
+    update => show(chat, update),
+    failure => { if (chat.next === undefined) log.replaceChildren(marker(failure)) })
+  current = chat
 }
 
 /** Why the composer is closed, or nothing when a message can be sent. */

@@ -14,6 +14,7 @@ use tokio::sync::oneshot;
 
 use crate::decision::{AnswerError, Decision, hook_output};
 use crate::tmux::Terminal;
+use crate::views::{FinishedView, Notices, RequestView, SessionView, Snapshot, WorkingView};
 
 /// A session killed without `SessionEnd` leaves the list after this long.
 pub const SESSION_TTL_SECS: u64 = 12 * 60 * 60;
@@ -38,6 +39,9 @@ enum EventKind {
     PostToolUseFailure { tool_name: String, tool_input: Value },
     PostToolBatch,
     SubagentStop,
+    /// A batch of lines of the message being written. The hooks run in the
+    /// background, so batches may arrive out of order.
+    MessageDisplay { message_id: String, index: u32, delta: String },
     Stop { last_assistant_message: Option<String> },
     StopFailure { last_assistant_message: Option<String> },
     Interrupt,
@@ -65,7 +69,21 @@ struct Session {
     status: Status,
     last_prompt: Option<String>,
     last_message: Option<String>,
+    /// When the current turn started.
+    started_at: Option<u64>,
+    /// When the last turn ended by itself, if that is news to the user;
+    /// cleared by the next prompt.
+    finished_at: Option<u64>,
+    /// Only its requests are worth a notification.
+    is_muted: bool,
+    writing: Option<Writing>,
     updated_at: u64,
+}
+
+#[derive(Debug)]
+struct Writing {
+    message_id: String,
+    batches: BTreeMap<u32, String>,
 }
 
 #[derive(Debug)]
@@ -78,46 +96,33 @@ struct Request {
     reply: oneshot::Sender<Value>,
 }
 
-#[derive(Debug, Serialize)]
-pub struct Snapshot<'a> {
-    sessions: Vec<SessionView<'a>>,
-    requests: Vec<RequestView<'a>>,
-}
-
-#[derive(Debug, Serialize)]
-struct SessionView<'a> {
-    id: &'a str,
-    cwd: &'a str,
-    status: Status,
-    last_prompt: Option<&'a str>,
-    last_message: Option<&'a str>,
-    has_terminal: bool,
-    updated_at: u64,
-}
-
-#[derive(Debug, Serialize)]
-struct RequestView<'a> {
-    id: &'a str,
-    session_id: &'a str,
-    tool_name: &'a str,
-    tool_input: &'a Value,
-    created_at: u64,
-}
-
 #[derive(Debug, Default)]
 pub struct State {
     sessions: BTreeMap<String, Session>,
     requests: HashMap<String, Request>,
 }
 
+impl Event {
+    /// These come many per second, and only matter to who is reading the chat.
+    pub fn is_display(&self) -> bool {
+        matches!(self.kind, EventKind::MessageDisplay { .. })
+    }
+
+    pub fn ends_turn(&self) -> bool {
+        self.agent_id.is_none() && matches!(self.kind, EventKind::Stop { .. } | EventKind::StopFailure { .. })
+    }
+}
+
 impl State {
     /// Records an event. A permission request also registers `request_id` and
     /// returns the channel its decision will arrive on; the channel closes
-    /// without a value when the request is withdrawn.
+    /// without a value when the request is withdrawn. With `is_user_here`, a
+    /// turn that ends is not worth a notification.
     pub fn apply(
         &mut self,
         event: Event,
         terminal: Option<Terminal>,
+        is_user_here: bool,
         request_id: String,
         now: u64,
     ) -> Option<oneshot::Receiver<Value>> {
@@ -137,6 +142,10 @@ impl State {
             status: Status::Working,
             last_prompt: None,
             last_message: None,
+            started_at: None,
+            finished_at: None,
+            is_muted: false,
+            writing: None,
             updated_at: now,
         });
         session.cwd = cwd;
@@ -152,14 +161,25 @@ impl State {
                 session.status = Status::Working;
                 session.last_prompt = Some(prompt);
                 session.last_message = None;
+                session.started_at = Some(now);
+                session.writing = None;
+                session.finished_at = None;
             }
             EventKind::Stop { last_assistant_message } if is_main => {
                 session.status = Status::Done;
                 session.last_message = last_assistant_message;
+                session.finished_at = (!is_user_here).then_some(now);
             }
             EventKind::StopFailure { last_assistant_message } if is_main => {
                 session.status = Status::Failed;
                 session.last_message = last_assistant_message;
+                session.finished_at = (!is_user_here).then_some(now);
+            }
+            EventKind::MessageDisplay { message_id, index, delta } if is_main => {
+                let current = session.writing.take().filter(|writing| writing.message_id == message_id);
+                let mut writing = current.unwrap_or(Writing { message_id, batches: BTreeMap::new() });
+                writing.batches.insert(index, delta);
+                session.writing = Some(writing);
             }
             EventKind::Interrupt => session.status = Status::Idle,
             EventKind::PostToolUse { .. } | EventKind::PostToolUseFailure { .. } | EventKind::PostToolBatch
@@ -192,6 +212,17 @@ impl State {
         self.requests.remove(request_id).is_some()
     }
 
+    /// Returns whether the session exists.
+    pub fn mute(&mut self, session_id: &str, is_muted: bool) -> bool {
+        self.sessions.get_mut(session_id).map(|session| session.is_muted = is_muted).is_some()
+    }
+
+    /// Forgets sessions whose Claude Code was killed, which fires no event.
+    pub fn drop_dead_sessions(&mut self) {
+        self.sessions.retain(|_, session| session.terminal.as_ref().is_none_or(Terminal::is_alive));
+        self.requests.retain(|_, request| self.sessions.contains_key(&request.session_id));
+    }
+
     pub fn is_waiting(&self, session_id: &str) -> bool {
         self.requests.values().any(|request| request.session_id == session_id)
     }
@@ -202,6 +233,12 @@ impl State {
 
     pub fn terminal(&self, session_id: &str) -> Option<&Terminal> {
         self.sessions.get(session_id)?.terminal.as_ref()
+    }
+
+    /// The message being written, up to the first batch still on its way.
+    pub fn writing(&self, session_id: &str) -> Option<String> {
+        let batches = &self.sessions.get(session_id)?.writing.as_ref()?.batches;
+        Some((0..).map_while(|index| batches.get(&index)).map(String::as_str).collect())
     }
 
     pub fn transcript_path(&self, session_id: &str) -> Option<&PathBuf> {
@@ -223,24 +260,57 @@ impl State {
                 last_prompt: session.last_prompt.as_deref(),
                 last_message: session.last_message.as_deref(),
                 has_terminal: session.terminal.is_some(),
+                is_muted: session.is_muted,
                 updated_at: session.updated_at,
             })
             .collect();
         sessions.sort_by_key(|session| std::cmp::Reverse(session.updated_at));
 
+        Snapshot { sessions, requests: self.request_views() }
+    }
+
+    pub fn notices(&self) -> Notices<'_> {
+        let audible = || self.sessions.iter().filter(|(_, session)| !session.is_muted);
+        let finished = audible().filter_map(|(session_id, session)| {
+            Some(FinishedView {
+                session_id,
+                cwd: &session.cwd,
+                status: session.status,
+                last_message: session.last_message.as_deref(),
+                has_terminal: session.terminal.is_some(),
+                finished_at: session.finished_at?,
+            })
+        });
+        // Without a terminal it is likely a script, and could not be stopped anyway.
+        let is_working = |id: &str, session: &Session| {
+            session.status == Status::Working && session.terminal.is_some() && !self.is_waiting(id)
+        };
+        let working = audible().filter(|(id, session)| is_working(id, session)).filter_map(|(session_id, session)| {
+            Some(WorkingView {
+                session_id,
+                cwd: &session.cwd,
+                prompt: session.last_prompt.as_deref(),
+                started_at: session.started_at?,
+            })
+        });
+        Notices { requests: self.request_views(), finished: finished.collect(), working: working.collect() }
+    }
+
+    fn request_views(&self) -> Vec<RequestView<'_>> {
         let mut requests: Vec<_> = self
             .requests
             .iter()
             .map(|(id, request)| RequestView {
                 id,
                 session_id: &request.session_id,
+                cwd: self.sessions.get(&request.session_id).map_or("", |session| &session.cwd),
                 tool_name: &request.tool_name,
                 tool_input: &request.tool_input,
                 created_at: request.created_at,
             })
             .collect();
         requests.sort_by_key(|request| (request.created_at, request.id));
-        Snapshot { sessions, requests }
+        requests
     }
 
     fn drop_stale_sessions(&mut self, now: u64) {
@@ -268,7 +338,7 @@ impl State {
                 | EventKind::Stop { .. }
                 | EventKind::StopFailure { .. }
                 | EventKind::Interrupt => request.agent_id != *agent_id,
-                EventKind::PermissionRequest { .. } | EventKind::Unknown => true,
+                EventKind::PermissionRequest { .. } | EventKind::MessageDisplay { .. } | EventKind::Unknown => true,
             }
         });
     }

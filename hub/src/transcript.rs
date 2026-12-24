@@ -23,13 +23,22 @@ pub enum Entry {
     Compacted,
 }
 
+impl Entry {
+    pub fn assistant_text(&self) -> Option<&str> {
+        match self {
+            Entry::Assistant { text } => Some(text),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Debug, Serialize)]
 pub struct Chat {
-    entries: Vec<Entry>,
+    pub entries: Vec<Entry>,
     /// Older entries were left out.
     is_partial: bool,
     /// Where to continue reading from.
-    next: u64,
+    pub next: u64,
 }
 
 /// Without `after`, returns the end of the conversation. The file only grows,

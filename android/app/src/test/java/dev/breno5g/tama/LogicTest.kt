@@ -1,0 +1,52 @@
+package dev.breno5g.tama
+
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class LogicTest {
+    private val token = "a1".repeat(32)
+
+    @Test
+    fun pairsOnlyWithTailscaleAddresses() {
+        assertEquals(Pairing("100.79.1.2:8263", token), Pairing.parse("tama://100.79.1.2:8263/$token"))
+        listOf(
+            "tama://100.63.1.2:8263/$token",
+            "tama://100.128.1.2:8263/$token",
+            "tama://192.168.1.2:8263/$token",
+            "tama://100.79.1.2:8263@evil.example/$token",
+            "tama://100.79.1.2.evil.example:8263/$token",
+            "tama://100.79.1.2:8263/short",
+            "http://100.79.1.2:8263/$token",
+        ).forEach { assertNull(it, Pairing.parse(it)) }
+    }
+
+    @Test
+    fun readsWhatTheHubSends() {
+        val notices = Notices.parse(
+            """{"requests":[{"id":"r1","session_id":"s1","cwd":"/work/tama","tool_name":"Bash","tool_input":{"command":"ls"},"created_at":1}],
+                "finished":[{"session_id":"s2","cwd":"/","status":"failed","last_message":null,"has_terminal":true,"finished_at":7}],
+                "working":[{"session_id":"s3","cwd":"/work/app","prompt":null,"started_at":9}]}""",
+        )
+        assertEquals(listOf(Request("r1", "s1", "tama", "Bash", Ask.Permission("ls"))), notices.requests)
+        assertEquals(listOf(Finished("s2", "/", hasFailed = true, message = "", canReply = true, finishedAt = 7)), notices.finished)
+        assertEquals(listOf(Working("s3", "app", prompt = "", startedAt = 9)), notices.working)
+    }
+
+    @Test
+    fun neverOffersToAllowACommandThatIsCut() {
+        fun bash(command: String) = Ask.parse("Bash", JSONObject().put("command", command))
+        assertEquals(Ask.OpenToRead, bash("echo ".repeat(60) + "; rm -rf ~"))
+        assertEquals(Ask.OpenToRead, bash("true\n".repeat(6) + "rm -rf ~"))
+    }
+
+    @Test
+    fun answersOnlyASingleQuestion() {
+        val question = JSONObject().put("question", "Cor?").put("options", JSONArray().put(JSONObject().put("label", "Azul")))
+        fun ask(vararg questions: JSONObject) = Ask.parse("AskUserQuestion", JSONObject().put("questions", JSONArray(questions)))
+        assertEquals(Ask.Question("Cor?", listOf("Azul")), ask(question))
+        assertEquals(Ask.OpenToRead, ask(question, question))
+    }
+}

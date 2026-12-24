@@ -1,4 +1,4 @@
-import { byId, element, projectName, request, send } from './hub.js'
+import { TOKEN_LINK, appLink, byId, element, projectName, send, stream } from './hub.js'
 import { holdComposer, openChat } from './chat.js'
 import { showRequests } from './requests.js'
 import { openTerminal } from './terminal.js'
@@ -11,9 +11,7 @@ const GROUPS = [
   ['idle', 'Parado'],
 ]
 const STATUS = Object.fromEntries(GROUPS)
-// The hub sends a keep-alive every 15s; longer silence means a dead socket.
-const SILENCE_LIMIT_MS = 40_000
-const RETRY_MS = 2_000
+const RETRY_MS = 1_000
 
 let state = { sessions: [], requests: [] }
 let isTerminal = false
@@ -61,11 +59,13 @@ function render() {
   byId('show-terminal').setAttribute('aria-pressed', isTerminal)
   byId('stop').hidden = session?.status !== 'working' || !session.has_terminal
   byId('stop').disabled = isStopping
+  byId('mute').disabled = !session
+  byId('mute').textContent = session?.is_muted ? 'Voltar a avisar' : 'Silenciar'
   byId('title').textContent = !id ? 'tama' : session ? `${projectName(session.cwd)} · ${STATUS[session.status]}` : 'Sessão encerrada'
   document.title = state.requests.length ? `(${state.requests.length}) tama` : 'tama'
-  openChat(id)
-  if (id) holdComposer(whyHeld(session))
-  else showSessions()
+  openChat(isTerminal ? undefined : id)
+  if (id && !isTerminal) holdComposer(whyHeld(session))
+  if (!id) showSessions()
   openTerminal(isTerminal ? id : undefined)
 }
 
@@ -76,17 +76,24 @@ function showView(terminal) {
 
 byId('show-chat').onclick = () => showView(false)
 byId('show-terminal').onclick = () => showView(true)
+function showFailure(failure) {
+  if (failure) byId(isTerminal ? 'keyboard-status' : 'composer-status').textContent = failure
+}
+byId('mute').onclick = async () => {
+  const session = state.sessions.find(each => each.id === openSession())
+  showFailure(await send(`/api/sessions/${session.id}/mute`, { is_muted: !session.is_muted }))
+}
 byId('stop').onclick = async () => {
   isStopping = true
   render()
   const failure = await send(`/api/sessions/${openSession()}/stop`)
   isStopping = false
   render()
-  if (failure) byId(isTerminal ? 'keyboard-status' : 'composer-status').textContent = failure
+  showFailure(failure)
 }
 addEventListener('hashchange', () => {
-  // A QR code read again while the page is open.
-  if (/^#[0-9a-f]{64}$/.test(location.hash)) location.reload()
+  // A QR code read again, or a notification tapped, while the page is open.
+  if (TOKEN_LINK.test(location.hash)) location.reload()
   else render()
 })
 
@@ -95,39 +102,15 @@ function setConnection(problem) {
   byId('connection').hidden = !problem
 }
 
-async function follow() {
-  const abort = new AbortController()
-  let lastByteAt = Date.now()
-  const watchdog = setInterval(() => {
-    if (Date.now() - lastByteAt > SILENCE_LIMIT_MS) abort.abort()
-  }, 5_000)
-  try {
-    const response = await request('/api/events', { signal: abort.signal })
-    if (response.status === 401) return 'unauthorized'
-    if (!response.ok) return 'dropped'
-    setConnection('')
-    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
-    let buffer = ''
-    for (;;) {
-      const { done, value } = await reader.read()
-      if (done) return 'dropped'
-      lastByteAt = Date.now()
-      const messages = (buffer + value).split('\n\n')
-      buffer = messages.pop()
-      const latest = messages.filter(message => message.startsWith('data: ')).pop()
-      if (!latest) continue
-      state = JSON.parse(latest.slice('data: '.length))
-      render()
-    }
-  } catch (error) {
-    if (error.name !== 'AbortError') console.warn('events', error)
-    return 'dropped'
-  } finally {
-    clearInterval(watchdog)
-  }
+function update(latest) {
+  setConnection('')
+  byId('open-app').hidden = !/Android/.test(navigator.userAgent) || /tama-app/.test(navigator.userAgent)
+  byId('open-app').firstElementChild.href = appLink
+  state = latest
+  render()
 }
 
-while (await follow() !== 'unauthorized') {
+while ((await stream('/api/events', update))?.status !== 401) {
   setConnection('Sem conexão com o hub. Tentando de novo…')
   await new Promise(resolve => setTimeout(resolve, RETRY_MS))
 }

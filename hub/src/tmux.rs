@@ -7,6 +7,7 @@
 use std::fs;
 use std::io;
 use std::os::unix::fs::MetadataExt;
+use std::path::Path;
 use std::time::Duration;
 
 use tokio::process::Command;
@@ -53,9 +54,23 @@ impl Terminal {
         })
     }
 
+    #[cfg(test)]
+    pub fn fake() -> Self {
+        Terminal { socket: String::new(), pane: "%0".into(), claude_pid: u32::MAX }
+    }
+
+    pub fn is_alive(&self) -> bool {
+        Path::new("/proc").join(self.claude_pid.to_string()).exists()
+    }
+
     pub async fn screen(&self) -> Result<String, TypeError> {
-        self.check_foreground().await?;
-        self.tmux(&["capture-pane", "-p", "-t", &self.pane]).await
+        // One tmux call for both: this runs several times per second.
+        let output = self
+            .tmux(&["display-message", "-p", "-t", &self.pane, "#{pane_tty}", ";", "capture-pane", "-p", "-t", &self.pane])
+            .await?;
+        let (pane_tty, screen) = output.split_once('\n').ok_or(TypeError::Gone)?;
+        self.check_tty(pane_tty)?;
+        Ok(screen.trim_end().into())
     }
 
     pub async fn press(&self, key: &str) -> Result<(), TypeError> {
@@ -129,7 +144,11 @@ impl Terminal {
 
     async fn check_foreground(&self) -> Result<(), TypeError> {
         let pane_tty = self.tmux(&["display-message", "-p", "-t", &self.pane, "#{pane_tty}"]).await?;
-        let pane_device = fs::metadata(pane_tty.trim()).map_err(|_| TypeError::Gone)?.rdev();
+        self.check_tty(pane_tty.trim())
+    }
+
+    fn check_tty(&self, pane_tty: &str) -> Result<(), TypeError> {
+        let pane_device = fs::metadata(pane_tty).map_err(|_| TypeError::Gone)?.rdev();
         if foreground_tty(self.claude_pid) == Some(pane_device) { Ok(()) } else { Err(TypeError::Gone) }
     }
 

@@ -24,12 +24,12 @@ fn by_agent(mut extra: Value) -> Value {
 
 fn waiting_on(call: Value) -> (State, oneshot::Receiver<Value>) {
     let mut state = State::default();
-    let decision = state.apply(event("PermissionRequest", call), None, "r1".into(), 10).unwrap();
+    let decision = state.apply(event("PermissionRequest", call), None, false, "r1".into(), 10).unwrap();
     (state, decision)
 }
 
 fn send(state: &mut State, name: &str, extra: Value) {
-    assert!(state.apply(event(name, extra), None, "unused".into(), 20).is_none());
+    assert!(state.apply(event(name, extra), None, false, "unused".into(), 20).is_none());
 }
 
 fn status(state: &State) -> Status {
@@ -138,7 +138,7 @@ fn background_subagent_does_not_reopen_a_finished_session() {
 fn drops_sessions_that_vanished_without_ending() {
     let (mut state, _decision) = waiting_on(bash("ls"));
     let other = Event { session_id: "s2".into(), ..event("Stop", json!({})) };
-    state.apply(other, None, "unused".into(), 10 + SESSION_TTL_SECS);
+    state.apply(other, None, false, "unused".into(), 10 + SESSION_TTL_SECS);
     let snapshot = state.snapshot();
     assert_eq!(snapshot.sessions.len(), 1);
     assert_eq!(snapshot.sessions[0].id, "s2");
@@ -166,4 +166,76 @@ fn approves_a_plan_with_the_chosen_mode() {
     let (mut state, _decision) = waiting_on(bash("ls"));
     let refused = state.answer("r1", Decision::Allow { mode: Some(PlanMode::AcceptEdits) });
     assert!(matches!(refused, Err(AnswerError::Invalid(_))), "a mode is not for a command");
+}
+
+#[test]
+fn notices_change_only_when_there_is_something_to_tell() {
+    let mut state = State::default();
+    let notices = |state: &State| serde_json::to_value(state.notices()).unwrap();
+    send(&mut state, "UserPromptSubmit", json!({ "prompt": "fix it" }));
+    let quiet = notices(&state);
+    assert_eq!(quiet, json!({ "requests": [], "finished": [], "working": [] }));
+    send(&mut state, "PostToolUse", bash("ls"));
+    assert_eq!(notices(&state), quiet, "a tool ran");
+
+    send(&mut state, "Stop", json!({ "last_assistant_message": "fixed" }));
+    let finished = notices(&state);
+    assert_eq!(finished["finished"][0]["finished_at"], 20);
+    state.apply(event("SubagentStop", by_agent(json!({}))), None, false, "unused".into(), 30);
+    assert_eq!(notices(&state), finished, "a background subagent ended");
+
+    let _decision = state.apply(event("PermissionRequest", bash("ls")), None, false, "r1".into(), 40);
+    assert_eq!(notices(&state)["requests"][0]["cwd"], "/work/tama");
+    send(&mut state, "UserPromptSubmit", json!({ "prompt": "again" }));
+    assert_eq!(notices(&state), quiet);
+}
+
+#[test]
+fn stays_quiet_about_what_the_user_saw_or_muted() {
+    let is_told = |state: &State| !state.notices().finished.is_empty();
+    let mut state = State::default();
+    state.apply(event("Stop", json!({})), None, true, "unused".into(), 10);
+    assert!(!is_told(&state), "the user was at the computer");
+    assert_eq!(status(&state), Status::Done);
+
+    send(&mut state, "Stop", json!({}));
+    assert!(is_told(&state));
+    assert!(state.mute("s1", true));
+    assert!(!is_told(&state));
+    let _decision = state.apply(event("PermissionRequest", bash("ls")), None, false, "r1".into(), 40);
+    assert_eq!(state.notices().requests.len(), 1, "a muted session still asks");
+    assert!(!state.mute("other", true));
+}
+
+#[test]
+fn follows_the_turn_of_a_session_in_tmux() {
+    let mut state = State::default();
+    let terminal = Terminal::fake();
+    let prompt = event("UserPromptSubmit", json!({ "prompt": "fix it" }));
+    state.apply(prompt, Some(terminal), false, "unused".into(), 10);
+    assert_eq!(state.notices().working[0].started_at, 10);
+    let _decision = state.apply(event("PermissionRequest", bash("ls")), None, false, "r1".into(), 11);
+    assert!(state.notices().working.is_empty(), "it waits for the user");
+    send(&mut state, "PostToolUse", bash("ls"));
+    assert_eq!(state.notices().working[0].started_at, 10);
+    send(&mut state, "Interrupt", json!({}));
+    assert!(state.notices().working.is_empty());
+    state.drop_dead_sessions();
+    assert!(state.snapshot().sessions.is_empty(), "its process does not exist");
+}
+
+#[test]
+fn joins_the_message_being_written() {
+    let mut state = State::default();
+    let batch = |id: &str, index: u32, delta: &str| json!({ "message_id": id, "index": index, "final": false, "delta": delta });
+    send(&mut state, "MessageDisplay", batch("m1", 0, "one\n"));
+    send(&mut state, "MessageDisplay", batch("m1", 2, "three\n"));
+    assert_eq!(state.writing("s1").as_deref(), Some("one\n"), "the second batch is late");
+    send(&mut state, "MessageDisplay", batch("m1", 1, "two\n"));
+    assert_eq!(state.writing("s1").as_deref(), Some("one\ntwo\nthree\n"));
+    send(&mut state, "MessageDisplay", by_agent(batch("m9", 0, "subagent\n")));
+    send(&mut state, "MessageDisplay", batch("m2", 0, "next\n"));
+    assert_eq!(state.writing("s1").as_deref(), Some("next\n"));
+    send(&mut state, "UserPromptSubmit", json!({ "prompt": "again" }));
+    assert_eq!(state.writing("s1"), None);
 }

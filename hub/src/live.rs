@@ -1,0 +1,122 @@
+//! Streams a session to a client that is looking at it.
+
+use std::convert::Infallible;
+use std::sync::Arc;
+use std::time::Duration;
+
+use axum::extract::{Path, Query, State};
+use axum::response::sse::{Event, KeepAlive, KeepAliveStream, Sse};
+use serde::{Deserialize, Serialize};
+use tokio::sync::mpsc;
+use tokio::time::sleep;
+use tokio_stream::wrappers::ReceiverStream;
+
+use crate::http::Hub;
+use crate::refusal::Refusal;
+use crate::transcript::{self, Entry};
+
+const CHAT_CHECK: Duration = Duration::from_millis(100);
+const SCREEN_CHECK: Duration = Duration::from_millis(150);
+
+type Updates = Sse<KeepAliveStream<ReceiverStream<Result<Event, Infallible>>>>;
+type Sender = mpsc::Sender<Result<Event, Infallible>>;
+
+#[derive(Deserialize)]
+pub struct ChatPosition {
+    after: Option<u64>,
+}
+
+#[derive(Serialize)]
+struct ChatUpdate {
+    #[serde(flatten)]
+    chat: transcript::Chat,
+    /// The message being written, which is not in the transcript yet.
+    writing: Option<String>,
+}
+
+pub async fn chat(
+    State(hub): State<Arc<Hub>>,
+    Path(id): Path<String>,
+    Query(position): Query<ChatPosition>,
+) -> Result<Updates, Refusal> {
+    hub.read(|state| state.transcript_path(&id).filter(|path| path.exists()).cloned()).ok_or(Refusal::NoSession)?;
+    Ok(updates(|sender| follow_chat(hub, id, position.after, sender)))
+}
+
+pub async fn screen(State(hub): State<Arc<Hub>>, Path(id): Path<String>) -> Result<Updates, Refusal> {
+    let terminal = hub.read(|state| state.terminal(&id).cloned()).ok_or(Refusal::NoTerminal)?;
+    let mut shown = terminal.screen().await?;
+    Ok(updates(|sender| async move {
+        while send(&sender, &shown).await {
+            loop {
+                sleep(SCREEN_CHECK).await;
+                // The client asks again and is told why it ended.
+                let Ok(latest) = terminal.screen().await else { return };
+                if sender.is_closed() {
+                    return;
+                }
+                if latest != shown {
+                    shown = latest;
+                    break;
+                }
+            }
+        }
+    }))
+}
+
+fn updates<F: Future<Output = ()> + Send + 'static>(follow: impl FnOnce(Sender) -> F) -> Updates {
+    let (sender, receiver) = mpsc::channel(1);
+    tokio::spawn(follow(sender));
+    Sse::new(ReceiverStream::new(receiver)).keep_alive(KeepAlive::default())
+}
+
+async fn send(sender: &Sender, update: &impl Serialize) -> bool {
+    let event = Event::default().json_data(update).expect("updates are plain JSON");
+    sender.send(Ok(event)).await.is_ok()
+}
+
+async fn follow_chat(hub: Arc<Hub>, id: String, mut after: Option<u64>, sender: Sender) {
+    let mut is_first = true;
+    let mut last_message = String::new();
+    let mut shown_writing = None;
+    while !sender.is_closed() {
+        let Some((path, writing)) = hub.read(|state| Some((state.transcript_path(&id)?.clone(), state.writing(&id)))) else {
+            return;
+        };
+        let reading = tokio::task::spawn_blocking(move || {
+            transcript::read_chat(&path, after).inspect_err(|e| eprintln!("chat: {}: {e}", path.display()))
+        });
+        let Ok(Ok(chat)) = reading.await else { return };
+        after = Some(chat.next);
+        if let Some(text) = chat.entries.iter().rev().find_map(Entry::assistant_text) {
+            last_message = text.into();
+        }
+        let writing = writing.filter(|writing| !is_written(writing, &last_message));
+        if is_first || !chat.entries.is_empty() || writing != shown_writing {
+            shown_writing.clone_from(&writing);
+            if !send(&sender, &ChatUpdate { chat, writing }).await {
+                return;
+            }
+        }
+        is_first = false;
+        sleep(CHAT_CHECK).await;
+    }
+}
+
+/// The transcript and the display hooks race: the last lines may arrive after
+/// the message was saved.
+fn is_written(writing: &str, last_message: &str) -> bool {
+    last_message.starts_with(writing.trim())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn does_not_repeat_a_saved_message() {
+        assert!(is_written("Done.\n", "Done."));
+        assert!(is_written("One\n", "One\nTwo"), "its last lines are still on the way");
+        assert!(!is_written("One\nTwo\n", "Before"));
+    }
+}

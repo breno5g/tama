@@ -1,6 +1,5 @@
-import { byId, element, failureOf, poll, request, send } from './hub.js'
+import { byId, element, follow, send } from './hub.js'
 
-const REFRESH_MS = 500
 const NEAR_END_PX = 40
 const KEYS = [
   ['Esc', 'Escape'], ['Tab', 'Tab'], ['⇧Tab', 'BTab', 'Shift Tab'], ['↑', 'Up', 'Seta para cima'], ['↓', 'Down', 'Seta para baixo'],
@@ -9,6 +8,7 @@ const KEYS = [
 
 const direct = byId('direct')
 let current
+let close
 let typed = ''
 let queue = Promise.resolve()
 
@@ -16,12 +16,8 @@ const ctrl = element('button', { type: 'button', onclick: () => armCtrl(ctrl.get
 const armCtrl = isArmed => ctrl.setAttribute('aria-pressed', isArmed)
 armCtrl(false)
 
-async function refresh() {
-  const id = current
-  const response = await request(`/api/sessions/${id}/screen`)
-  const text = response.ok ? (await response.text()).trimEnd() : await failureOf(response)
+function show(text) {
   const screen = byId('screen')
-  if (current !== id || screen.textContent === text) return
   // The input box is at the bottom: stay there unless the user scrolled up.
   const follows = !screen.textContent || screen.scrollHeight - screen.scrollTop - screen.clientHeight < NEAR_END_PX
   screen.textContent = text
@@ -35,7 +31,6 @@ function press(keys) {
     const failure = await send(`/api/sessions/${id}/keys`, keys)
     if (current !== id) return
     byId('keyboard-status').textContent = failure ?? ''
-    await refresh().catch(() => {})
   })
 }
 
@@ -77,10 +72,11 @@ byId('keys').append(ctrl, ...KEYS.map(([label, key, name]) => {
 /** Mirrors the terminal of a session until another one, or none, is opened. */
 export function openTerminal(id) {
   if (current === id) return
+  close?.()
   current = id
   typed = direct.value = ''
   armCtrl(false)
   byId('screen').textContent = ''
   byId('keyboard-status').textContent = ''
-  if (id) poll(refresh, REFRESH_MS, () => current === id)
+  if (id) close = follow(() => `/api/sessions/${id}/screen`, show, show)
 }

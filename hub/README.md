@@ -3,8 +3,8 @@
 A central dos agentes: roda no PC, acompanha todas as sessões do Claude Code e
 deixa responder permissões, perguntas e planos de fora do terminal. Nas sessões
 dentro do tmux, também dá para ler a conversa, mandar mensagem, parar o turno e
-usar o terminal. Enquanto o app Android não existe, o cliente é uma página que o
-próprio hub serve.
+usar o terminal. O cliente é uma página que o próprio hub serve; o
+[app Android](../android/README.md) acrescenta notificações.
 
 O diálogo continua aparecendo no terminal: vale quem responder primeiro. Sem
 resposta, ou com o hub desligado, o Claude Code segue como se ele não existisse.
@@ -65,12 +65,18 @@ reconectar basta para ficar em dia:
 ```json
 {
   "sessions": [{"id": "…", "cwd": "/work/tama", "status": "waiting", "last_prompt": "…", "last_message": null, "has_terminal": true, "updated_at": 1798066967}],
-  "requests": [{"id": "57b7…", "session_id": "…", "tool_name": "Bash", "tool_input": {"command": "ls"}, "created_at": 1798066967}]
+  "requests": [{"id": "57b7…", "session_id": "…", "cwd": "/work/tama", "tool_name": "Bash", "tool_input": {"command": "ls"}, "created_at": 1798066967}]
 }
 ```
 
 `status` é `working`, `waiting`, `done`, `failed` ou `idle` (você parou o turno).
 Sem `has_terminal`, a sessão é só leitura.
+
+`GET /api/notices` também é SSE, mas só fala quando há algo para notificar:
+`requests`, como acima, `finished`, os turnos que terminaram sozinhos, e
+`working`, os turnos em andamento. Um turno que termina com você no PC (teclado ou
+mouse no último minuto; só no GNOME) não entra em `finished`. De uma sessão
+silenciada só vêm os pedidos.
 
 `POST /api/requests/{id}` responde um pedido:
 
@@ -89,10 +95,11 @@ Rotas de uma sessão, em `/api/sessions/{id}`:
 
 | Rota | Faz |
 |---|---|
-| `GET /chat?after=<next>` | conversa em `entries`; `next` diz de onde continuar. Sem `after`, o final dela |
+| `GET /chat?after=<next>` | SSE da conversa: `entries` novas e, em `writing`, o texto que o Claude está escrevendo. `next` diz de onde continuar. Sem `after`, o final dela |
 | `POST /message` `{"text": "…"}` | envia uma mensagem |
 | `POST /stop` | para o turno |
-| `GET /screen` | a tela do painel, em texto |
+| `GET /screen` | SSE da tela do painel, em texto, a cada mudança |
+| `POST /mute` `{"is_muted": true}` | silencia a sessão, menos os pedidos |
 | `POST /keys` `{"text": "…"}` ou `{"key": "Escape"}` | digita direto no terminal |
 
 Quando não é seguro ou possível digitar, devolvem `409` com o motivo em `error`:
@@ -105,8 +112,8 @@ Quando não é seguro ou possível digitar, devolvem `409` com o motivo em `erro
   Claude Code não avisa no momento da aprovação.
 - A sessão aparece no primeiro prompt, não ao abrir o Claude.
 - O estado fica em memória. Reiniciar o hub devolve os pedidos abertos ao
-  terminal, e as sessões reaparecem no próximo evento.
-- Uma sessão morta sem encerrar some depois de 12h.
+  terminal, as sessões reaparecem no próximo evento, e as silenciadas voltam a avisar.
+- Uma sessão morta sem encerrar some em até 1 min, ou em 12h se estava fora do tmux.
 - O chat mostra as últimas 300 entradas da conversa, e ainda exibe prompts
   desfeitos com `/rewind`.
 - O hub reconhece o campo do Claude pelo desenho da tela. Se uma versão nova

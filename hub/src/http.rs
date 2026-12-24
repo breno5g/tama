@@ -7,7 +7,7 @@ use std::convert::Infallible;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use axum::extract::{DefaultBodyLimit, Path, Query, Request, State};
+use axum::extract::{DefaultBodyLimit, Path, Request, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::sse::{self, KeepAlive, Sse};
@@ -21,14 +21,19 @@ use tokio_stream::wrappers::WatchStream;
 use tokio_stream::{Stream, StreamExt};
 
 use crate::decision::{AnswerError, Decision};
+use crate::live;
 use crate::page::page_file;
+use crate::presence;
 use crate::random_hex;
+use crate::refusal::Refusal;
 use crate::state::{self, Event, Status};
 use crate::tmux::{Terminal, TypeError};
-use crate::transcript;
 
 // Tool events carry whole file contents.
 const HOOK_BODY_LIMIT_BYTES: usize = 64 * 1024 * 1024;
+/// Each one wakes a sleeping phone.
+const NOTICES_KEEP_ALIVE: Duration = Duration::from_secs(4 * 60);
+const DEAD_SESSIONS_CHECK: Duration = Duration::from_secs(60);
 const STOP_TIMEOUT: Duration = Duration::from_secs(4);
 
 pub struct Hub {
@@ -44,7 +49,7 @@ impl Hub {
         Arc::new(Hub { state: Mutex::default(), changed: watch::Sender::new(()), token, typing: Default::default() })
     }
 
-    fn read<T>(&self, look: impl FnOnce(&state::State) -> T) -> T {
+    pub fn read<T>(&self, look: impl FnOnce(&state::State) -> T) -> T {
         look(&self.state.lock().expect("hub state lock poisoned"))
     }
 
@@ -70,36 +75,11 @@ impl Hub {
     }
 }
 
-/// Why nothing was typed, or why it is not certain that it worked.
-enum Refusal {
-    NoSession,
-    NoTerminal,
-    Waiting,
-    NotWorking,
-    StillWorking,
-    Typing(TypeError),
-}
-
-impl From<TypeError> for Refusal {
-    fn from(error: TypeError) -> Self {
-        Refusal::Typing(error)
-    }
-}
-
-impl IntoResponse for Refusal {
-    fn into_response(self) -> Response {
-        let (status, error) = match self {
-            Refusal::NoSession => (StatusCode::NOT_FOUND, "no_session"),
-            Refusal::NoTerminal => (StatusCode::CONFLICT, "no_terminal"),
-            Refusal::Waiting => (StatusCode::CONFLICT, "waiting"),
-            Refusal::NotWorking => (StatusCode::CONFLICT, "not_working"),
-            Refusal::StillWorking => (StatusCode::CONFLICT, "still_working"),
-            Refusal::Typing(TypeError::Gone) => (StatusCode::CONFLICT, "gone"),
-            Refusal::Typing(TypeError::Dialog) => (StatusCode::CONFLICT, "dialog"),
-            Refusal::Typing(TypeError::Unconfirmed) => (StatusCode::CONFLICT, "unconfirmed"),
-            Refusal::Typing(TypeError::Invalid(reason)) => (StatusCode::UNPROCESSABLE_ENTITY, reason),
-        };
-        (status, Json(json!({ "error": error }))).into_response()
+pub async fn drop_dead_sessions(hub: Arc<Hub>) {
+    let mut checks = tokio::time::interval(DEAD_SESSIONS_CHECK);
+    loop {
+        checks.tick().await;
+        hub.update(state::State::drop_dead_sessions);
     }
 }
 
@@ -119,11 +99,13 @@ impl Drop for OpenRequest {
 pub fn api_routes(hub: Arc<Hub>) -> Router {
     Router::new()
         .route("/api/events", get(events))
+        .route("/api/notices", get(notices))
         .route("/api/requests/{id}", post(answer))
-        .route("/api/sessions/{id}/chat", get(chat))
+        .route("/api/sessions/{id}/chat", get(live::chat))
         .route("/api/sessions/{id}/message", post(send_message))
         .route("/api/sessions/{id}/stop", post(stop))
-        .route("/api/sessions/{id}/screen", get(screen))
+        .route("/api/sessions/{id}/mute", post(mute))
+        .route("/api/sessions/{id}/screen", get(live::screen))
         .route("/api/sessions/{id}/keys", post(press_keys))
         .route_layer(middleware::from_fn_with_state(hub.clone(), require_token))
         .with_state(hub)
@@ -161,8 +143,13 @@ fn is_same_secret(sent: &str, expected: &str) -> bool {
 async fn hook(State(hub): State<Arc<Hub>>, headers: HeaderMap, Json(event): Json<Event>) -> Json<Value> {
     let sent = |name: &str| headers.get(name).and_then(|value| value.to_str().ok()).unwrap_or_default();
     let terminal = Terminal::from_hook(sent("x-tmux"), sent("x-tmux-pane"), sent("x-claude-pid"));
+    if event.is_display() {
+        hub.state.lock().expect("hub state lock poisoned").apply(event, terminal, false, String::new(), epoch_secs());
+        return Json(json!({}));
+    }
+    let is_user_here = event.ends_turn() && presence::is_in_use().await;
     let id = random_hex(8);
-    let Some(decision) = hub.update(|state| state.apply(event, terminal, id.clone(), epoch_secs())) else {
+    let Some(decision) = hub.update(|state| state.apply(event, terminal, is_user_here, id.clone(), epoch_secs())) else {
         return Json(json!({}));
     };
     let _open = OpenRequest { hub, id };
@@ -175,6 +162,21 @@ async fn events(State(hub): State<Arc<Hub>>) -> Sse<impl Stream<Item = Result<ss
     Sse::new(changes.map(move |()| Ok(hub.snapshot_event()))).keep_alive(KeepAlive::default())
 }
 
+/// Like `events`, for a phone in the pocket: silent unless something is worth
+/// a notification.
+async fn notices(State(hub): State<Arc<Hub>>) -> Sse<impl Stream<Item = Result<sse::Event, Infallible>>> {
+    let mut sent = String::new();
+    let notices = WatchStream::new(hub.changed.subscribe()).filter_map(move |()| {
+        let latest = hub.read(|state| serde_json::to_string(&state.notices()).expect("notices are plain JSON"));
+        if latest == sent {
+            return None;
+        }
+        sent.clone_from(&latest);
+        Some(Ok(sse::Event::default().data(latest)))
+    });
+    Sse::new(notices).keep_alive(KeepAlive::new().interval(NOTICES_KEEP_ALIVE))
+}
+
 async fn answer(State(hub): State<Arc<Hub>>, Path(id): Path<String>, Json(decision): Json<Decision>) -> Response {
     match hub.update(|state| state.answer(&id, decision)) {
         Ok(()) => StatusCode::NO_CONTENT.into_response(),
@@ -183,23 +185,6 @@ async fn answer(State(hub): State<Arc<Hub>>, Path(id): Path<String>, Json(decisi
             (StatusCode::UNPROCESSABLE_ENTITY, Json(json!({ "error": reason }))).into_response()
         }
     }
-}
-
-#[derive(Deserialize)]
-struct ChatPosition {
-    after: Option<u64>,
-}
-
-async fn chat(
-    State(hub): State<Arc<Hub>>,
-    Path(id): Path<String>,
-    Query(position): Query<ChatPosition>,
-) -> Result<Json<transcript::Chat>, Refusal> {
-    let path = hub.read(|state| state.transcript_path(&id).cloned()).ok_or(Refusal::NoSession)?;
-    let chat = tokio::task::spawn_blocking(move || {
-        transcript::read_chat(&path, position.after).inspect_err(|e| eprintln!("chat: {}: {e}", path.display()))
-    });
-    chat.await.ok().and_then(Result::ok).map(Json).ok_or(Refusal::NoSession)
 }
 
 #[derive(Deserialize)]
@@ -240,9 +225,14 @@ async fn stop(State(hub): State<Arc<Hub>>, Path(id): Path<String>) -> Result<Sta
     Ok(StatusCode::NO_CONTENT)
 }
 
-async fn screen(State(hub): State<Arc<Hub>>, Path(id): Path<String>) -> Result<String, Refusal> {
-    let terminal = hub.read(|state| state.terminal(&id).cloned()).ok_or(Refusal::NoTerminal)?;
-    Ok(terminal.screen().await?)
+#[derive(Deserialize)]
+struct Mute {
+    is_muted: bool,
+}
+
+async fn mute(State(hub): State<Arc<Hub>>, Path(id): Path<String>, Json(mute): Json<Mute>) -> Result<StatusCode, Refusal> {
+    let exists = hub.update(|state| state.mute(&id, mute.is_muted));
+    if exists { Ok(StatusCode::NO_CONTENT) } else { Err(Refusal::NoSession) }
 }
 
 #[derive(Deserialize)]

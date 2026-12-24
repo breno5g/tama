@@ -1,0 +1,45 @@
+# tama para Android
+
+Mostra na tela de notificações o que os agentes precisam de você, e deixa
+responder dali mesmo. Conversa e terminal ainda são a página do
+[hub](../hub/README.md), aberta dentro do app.
+
+Fala direto com o PC pelo Tailscale. Não usa Firebase nem outro servidor.
+
+## Instalando
+
+Requer Android 12 ou mais novo, o Tailscale ligado no aparelho e o hub rodando no PC.
+
+```bash
+./gradlew assembleDebug
+tailscale file cp app/build/outputs/apk/debug/app-debug.apk NOME-DO-APARELHO:
+```
+
+O arquivo chega como uma notificação do Tailscale; abra-o e permita a instalação.
+Depois, abra a página do hub no navegador do aparelho e toque em **Usar no app
+tama, com notificações**. Aceite as notificações e a exceção de bateria: sem ela
+o Android corta a rede quando o aparelho dorme.
+
+## Notificações
+
+| Aviso | Dá para fazer |
+|---|---|
+| Pedido de permissão | Permitir ou negar |
+| Pergunta | Escolher uma opção ou escrever |
+| Plano, comando longo ou várias perguntas | Tocar para ler inteiro e responder |
+| Turno terminado | Mandar a próxima mensagem ou silenciar a sessão |
+| Turno em andamento, com cronômetro | Parar ou silenciar a sessão |
+
+Com a tela bloqueada, o conteúdo fica escondido e responder pede desbloqueio. Um comando que
+não cabe inteiro no aviso nunca mostra **Permitir**.
+
+Cada tipo tem um canal: para silenciar os turnos terminados, por exemplo,
+desligue-o nas configurações de notificação do Android.
+
+## Como fica conectado
+
+Um serviço mantém uma conexão aberta com `/api/notices`, que só fala quando há
+algo a avisar (e um sinal a cada 4 minutos). Ele reconecta quando a rede muda, e
+um alarme confere a conexão a cada 10 minutos. Volta sozinho depois de reiniciar o aparelho.
+
+Testes: `./gradlew testDebugUnitTest lintDebug`.

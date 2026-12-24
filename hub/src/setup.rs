@@ -9,13 +9,14 @@ use serde_json::{Map, Value, json};
 
 use crate::state::SESSION_TTL_SECS;
 
-const EVENTS: [&str; 10] = [
+const EVENTS: [&str; 11] = [
     "UserPromptSubmit",
     "PermissionRequest",
     "PostToolUse",
     "PostToolUseFailure",
     "PostToolBatch",
     "SubagentStop",
+    "MessageDisplay",
     "Stop",
     "StopFailure",
     "Interrupt",
@@ -67,7 +68,12 @@ fn add_hooks(settings: &mut Value, port: u16) -> Result<(), &'static str> {
             continue;
         }
         let timeout = if event == "PermissionRequest" { SESSION_TTL_SECS } else { EVENT_TIMEOUT_SECS };
-        groups.push(json!({ "hooks": [{ "type": "command", "command": command, "timeout": timeout }] }));
+        let mut hook = json!({ "type": "command", "command": command, "timeout": timeout });
+        if event == "MessageDisplay" {
+            // Otherwise Claude Code waits for it before showing each line.
+            hook["async"] = json!(true);
+        }
+        groups.push(json!({ "hooks": [hook] }));
     }
     Ok(())
 }

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">tama</string>
+    <string name="how_to_pair">Para parear, abra a página do tama no navegador deste aparelho e toque em “Usar no app tama”.\n\nAinda não abriu a página aqui? Rode “tama-hub pair” no PC e leia o QR code.</string>
+    <string name="pair_title">Parear com este PC?</string>
+    <string name="pair_message">%1$s\n\nO app vai mostrar os pedidos desse PC e enviar as suas respostas a ele.</string>
+    <string name="pair">Parear</string>
+    <string name="cancel">Cancelar</string>
+    <string name="bad_link">Este link não é de um tama-hub no Tailscale.</string>
+
+    <string name="channel_requests">Pedidos</string>
+    <string name="channel_finished">Turnos terminados</string>
+    <string name="channel_working">Turnos em andamento</string>
+    <string name="channel_connection">Conexão com o PC</string>
+    <string name="connected">Conectado ao PC</string>
+    <string name="connecting">Sem conexão com o PC. Tentando de novo…</string>
+    <string name="unauthorized">O PC não reconhece este aparelho. Pareie de novo.</string>
+
+    <string name="wants_permission">%1$s quer usar %2$s</string>
+    <string name="asks">%1$s pergunta</string>
+    <string name="has_plan">%1$s tem um plano</string>
+    <string name="finished">%1$s terminou</string>
+    <string name="working">%1$s trabalhando</string>
+    <string name="failed">%1$s falhou</string>
+    <string name="hidden_request">O Claude espera uma resposta</string>
+    <string name="hidden_finished">O Claude terminou um turno</string>
+    <string name="hidden_working">O Claude está trabalhando</string>
+    <string name="open_to_read">Longo demais para mostrar aqui. Toque para ler inteiro e responder.</string>
+    <string name="allow">Permitir</string>
+    <string name="deny">Negar</string>
+    <string name="stop">Parar</string>
+    <string name="mute">Silenciar sessão</string>
+    <string name="reply">Responder</string>
+    <string name="answered">Respondido</string>
+    <string name="sending">Enviando…</string>
+    <string name="sent">Enviado: %1$s</string>
+
+    <string name="error_offline">Sem resposta do PC. Confira na sessão antes de repetir.</string>
+    <string name="error_gone">Este pedido já foi respondido.</string>
+    <string name="error_waiting">Não enviado: há um pedido aberto nesta sessão.</string>
+    <string name="error_dialog">Não enviado: o terminal está com um menu ou diálogo aberto.</string>
+    <string name="error_terminal">Não enviado: o Claude não está mais aberto nesse painel do tmux.</string>
+    <string name="error_not_working">O turno já tinha terminado.</string>
+    <string name="error_still_working">O Claude ainda não parou. Confira na sessão.</string>
+    <string name="error_no_session">Esta sessão já terminou.</string>
+    <string name="error_unconfirmed">Não consegui confirmar. Confira na sessão antes de repetir.</string>
+    <string name="error_other">O hub recusou (%1$s).</string>
+</resources>

@@ -20,8 +20,8 @@ mude só o estado. "Hub" é o `hub/`; "V1" é o app de terminal, que continua co
 | 3. tmux e outros multiplexadores | 1 | 0 | 13 | 14 |
 | 4. Barra lateral | 0 | 0 | 11 | 11 |
 | 5. Chat | 9 | 0 | 14 | 23 |
-| 6. Central de agentes | 6 | 0 | 9 | 15 |
-| 7. Notificações | 0 | 4 | 9 | 13 |
+| 6. Central de agentes | 7 | 0 | 8 | 15 |
+| 7. Notificações | 5 | 7 | 1 | 13 |
 | 8. Código | 0 | 0 | 11 | 11 |
 | 9. Anexos e voz | 0 | 0 | 9 | 9 |
 | 10. Preview | 0 | 0 | 8 | 8 |
@@ -32,7 +32,7 @@ mude só o estado. "Hub" é o `hub/`; "V1" é o app de terminal, que continua co
 | 15. Segurança | 2 | 2 | 4 | 8 |
 | 16. App e aparência | 0 | 3 | 7 | 10 |
 | 17. Recursos do iPhone | 0 | 0 | 5 | 5 |
-| **Total** | **26** | **13** | **154** | **193** |
+| **Total** | **32** | **16** | **145** | **193** |
 
 ## 1. Conexão e rede
 
@@ -42,7 +42,7 @@ Fontes: [conexões](https://getmoshi.app/docs/connections), [redes](https://getm
 |---|---|---|---|---|
 | NET-01 | Acesso sem IP público | O celular alcança o PC de qualquer rede | ✅ Tailscale (app do sistema) | 1 |
 | NET-02 | Pareamento por QR | Ler um QR no PC basta para conectar | ✅ `tama-hub pair` | 1 |
-| NET-03 | Reconexão automática | Volta sozinho depois de sono ou troca de rede, com o estado em dia | 🟡 na página; falta no app | 3 |
+| NET-03 | Reconexão automática | Volta sozinho depois de sono ou troca de rede, com o estado em dia | 🟡 na página e nos avisos; falta no terminal nativo | 3 |
 | NET-04 | Vários PCs | Salvar, editar, duplicar, reordenar e excluir; nome e ícone por PC | ⬜ | 5 |
 | NET-05 | Estado de cada PC | Conectado, desatualizado, parado ou inacessível, com a correção sugerida | ⬜ | 5 |
 | NET-06 | Rotas por PC | Vários endereços para o mesmo PC; tenta a rede local, depois as outras | ⬜ | 6 |
@@ -166,7 +166,7 @@ Fonte: [Agents & Usages](https://getmoshi.app/docs/agents-usages)
 | AGENT-06 | Limpar o pedido em todo lugar | Respondido num aparelho, some dos outros | ✅ ¹ | 1 |
 | AGENT-07 | Arquivar | Automático depois de um tempo, ou deslizando | ⬜ | 4 |
 | AGENT-08 | Busca, filtros e agrupamento | Por agente, PC e projeto | ⬜ | 4 |
-| AGENT-09 | Resposta rápida | Mandar mensagem pela lista, sem abrir a sessão | ⬜ | 3 |
+| AGENT-09 | Resposta rápida | Mandar mensagem pela lista, sem abrir a sessão | ✅ | 3 |
 | AGENT-10 | Quadro em tela cheia | Uma coluna por estado, tela sempre ligada | ⬜ | 5 |
 | AGENT-11 | Contexto restante | Anel por sessão, com alerta quando está acabando | ⬜ | 3 |
 | AGENT-12 | Limites de uso | Janelas de 5h e 7d, por modelo, com ritmo e horário de renovação | ⬜ | 5 |
@@ -182,19 +182,19 @@ Fontes: [notificações](https://getmoshi.app/docs/notifications), [Live Activit
 
 | ID | Recurso | Pronto quando | tama | Etapa |
 |---|---|---|---|---|
-| PUSH-01 | Aviso com o app fechado | Pedido, erro e fim de turno chegam ao celular | ⬜ | 3 |
-| PUSH-02 | Permitir e negar no aviso | Sem abrir o app | ⬜ | 3 |
-| PUSH-03 | Responder no aviso | Digitar o próximo prompt na própria notificação | ⬜ | 3 |
-| PUSH-04 | Aviso fixo ao vivo | Turno em andamento na tela de bloqueio; atualiza e some no fim | ⬜ | 4 |
-| PUSH-05 | Silenciar agente ou PC | Pedidos de permissão continuam avisando | ⬜ | 4 |
+| PUSH-01 | Aviso com o app fechado | Pedido, erro e fim de turno chegam ao celular | ✅ | 3 |
+| PUSH-02 | Permitir e negar no aviso | Sem abrir o app | ✅ | 3 |
+| PUSH-03 | Responder no aviso | Digitar o próximo prompt na própria notificação | ✅ | 3 |
+| PUSH-04 | Aviso fixo ao vivo | Turno em andamento na tela de bloqueio; atualiza e some no fim | ✅ | 4 |
+| PUSH-05 | Silenciar agente ou PC | Pedidos de permissão continuam avisando | 🟡 por sessão; falta o PC inteiro | 4 |
 | PUSH-06 | Comportamento com o app aberto | Alerta, discreto ou desligado | ⬜ | 4 |
-| PUSH-07 | Quieto enquanto uso o PC | Silencia avisos com a sessão do PC desbloqueada | ⬜ | 4 |
-| PUSH-08 | Destino do toque | Abrir detalhes, sessão ou decidir pelo tipo | ⬜ | 4 |
+| PUSH-07 | Quieto enquanto uso o PC | Silencia avisos com a sessão do PC desbloqueada | ✅ só no GNOME, e só para fim de turno | 4 |
+| PUSH-08 | Destino do toque | Abrir detalhes, sessão ou decidir pelo tipo | 🟡 sempre abre a sessão | 4 |
 | PUSH-09 | Avisos de scripts | `notify "mensagem"`, com título, origem, erro e modo silencioso | 🟡 V1 (`tama say`, `watch`) | 4 |
 | PUSH-10 | Perguntar de scripts | `ask` bloqueia até você responder | 🟡 V1 (`tama ask`) | 4 |
 | PUSH-11 | Progresso de tarefa longa | `job start/update/end` numa linha ao vivo | 🟡 V1 (`progress`) | 4 |
 | PUSH-12 | Webhook com token | POST de CI ou cron vira aviso, com imagem e link | 🟡 V1 (HTTP, sem imagem nem link) | 5 |
-| PUSH-13 | Vários aparelhos | O aviso chega a todos, com liga e desliga em cada um | ⬜ | 5 |
+| PUSH-13 | Vários aparelhos | O aviso chega a todos, com liga e desliga em cada um | 🟡 chega a todos; falta desligar por aparelho no app | 5 |
 
 ## 8. Código: diff, arquivos e git
 
@@ -327,7 +327,7 @@ Fontes: [personalização](https://getmoshi.app/docs/personalization), [desktop]
 
 | ID | Recurso | Pronto quando | tama | Etapa |
 |---|---|---|---|---|
-| APP-01 | App Android | Celular e tablet | 🟡 página web provisória | 3 |
+| APP-01 | App Android | Celular e tablet | 🟡 notificações nativas; telas ainda são a página | 3 |
 | APP-02 | Tela inicial | Focada em agentes ou em terminais, à escolha | ⬜ | 3 |
 | APP-03 | Temas | Claros e escuros, no app inteiro, seguindo o sistema | 🟡 página segue o sistema | 4 |
 | APP-04 | Importar tema | QR, clipboard, link, arquivo ou JSON; paletas do iTerm2 | ⬜ | 6 |
@@ -373,9 +373,9 @@ Proponho não reproduzir. Se discordar de algum, ele vira item.
 1. **SSH e Mosh (NET-07 a NET-14).** O Moshi é um cliente SSH; o tama fala com o hub pelo
    Tailscale. O hub já dá terminal e reconexão. SSH só acrescenta máquinas onde não dá
    para instalar o hub. Por isso está na etapa 6.
-2. **Notificação sem Google (PUSH-01).** Uma conexão mantida pelo app evita terceiros, mas
-   gasta bateria e alguns fabricantes a encerram. O Firebase é mais confiável, porém passa
-   pelo Google. Testar a primeira no seu aparelho antes de decidir.
+2. **Notificação sem Google (PUSH-01).** O app mantém uma conexão própria. No emulador ela
+   resiste ao sono profundo; falta confirmar no S25 e no tablet, porque a Samsung encerra
+   apps em segundo plano. Se falhar, a alternativa é o Firebase, que passa pelo Google.
 3. **V1 e hub (PUSH-09 a PUSH-12).** `say`, `ask` e progresso existem na V1. Falta decidir
    se o hub os recebe também ou se repassa os da V1.
 4. **Lugar do pet.** O Moshi não tem um. É a primeira adaptação depois da paridade.

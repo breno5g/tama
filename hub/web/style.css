@@ -26,6 +26,9 @@ legend { font-weight: 600; padding: 0; }
 label { display: block; padding: .6rem 0; }
 .plan { max-height: 45vh; overflow: auto; }
 
+#open-app a { display: block; padding: .75rem 0; }
+.in-session #open-app { display: none; }
+
 nav { display: flex; gap: .5rem; }
 nav button { flex: 1; min-height: 2.75rem; }
 [aria-pressed=true] { outline: 2px solid; outline-offset: -4px; }
