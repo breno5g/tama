@@ -282,8 +282,8 @@ fn tells_the_model_and_how_much_context_is_taken() {
 #[test]
 fn a_script_asks_like_claude_does_even_when_quiet() {
     let mut state = State::new(true);
-    let question = Question { text: "Deploy?".into(), options: vec!["yes".into(), "no".into()], origin: Some("ci".into()) };
-    let mut answer = state.ask(&question, "q1".into(), 1);
+    let question = Question { text: "Deploy?".into(), options: vec!["yes".into(), "no".into()], origin: Some("ci".into()), caller: Default::default() };
+    let mut answer = state.ask(&question, None, "q1".into(), 1);
     state.scripts.update_job(Default::default(), 1);
     state.drop_dead_sessions();
     let notices = state.notices(0);
@@ -299,6 +299,18 @@ fn a_script_asks_like_claude_does_even_when_quiet() {
     state.scripts.alert("a2".into(), alert("later"), 7);
     assert_eq!((state.notices(0).jobs.len(), state.notices(0).alerts.len(), state.snapshot().alerts.len()), (1, 1, 2));
     assert!(state.notices(8).alerts.is_empty(), "this device had them off until 8");
+}
+
+#[test]
+fn a_script_asks_in_its_conversation_until_it_ends() {
+    let mut state = State::default();
+    send(&mut state, "UserPromptSubmit", json!({ "prompt": "go" }));
+    let question = Question { text: "Deploy?".into(), options: vec![], origin: None, caller: Default::default() };
+    let _answer = state.ask(&question, Some("s1".into()), "q1".into(), 1);
+    send(&mut state, "PostToolBatch", json!({}));
+    assert_eq!(state.snapshot().requests[0].session_id, "s1");
+    assert!(state.is_waiting("s1"));
+    assert!(state.withdraw("q1") && !state.is_waiting("s1"));
 }
 
 #[test]

@@ -16,7 +16,7 @@ use crate::devices_api;
 use crate::options::Options;
 use crate::preview_api::{Limit, PORTS};
 use crate::scripts::{JobEnd, JobUpdate, NewAlert, Shown};
-use crate::scripts_api::{ALERTS, ASKS, JOB_ENDS, JOBS, Question, SHOWS, Show};
+use crate::scripts_api::{ALERTS, ASKS, Caller, JOB_ENDS, JOBS, Question, SHOWS, Show};
 
 const ANSWER_SECS: u64 = 5;
 /// The hub may be copying an image.
@@ -122,6 +122,11 @@ fn local_address(wanted: &str) -> Option<String> {
     ["localhost:", "127.0.0.1:"].iter().find_map(|host| rest.strip_prefix(host)).map(|rest| format!("http://localhost:{rest}"))
 }
 
+fn caller() -> Caller {
+    let from = |name: &str| std::env::var(name).unwrap_or_default();
+    Caller { tmux: from("TMUX"), pane: from("TMUX_PANE") }
+}
+
 /// Puts a file or a page of this computer in the conversation, on every device.
 pub async fn show(hub: Hub, wanted: &str, args: &[String]) -> io::Result<()> {
     let address = local_address(wanted);
@@ -131,10 +136,9 @@ pub async fn show(hub: Hub, wanted: &str, args: &[String]) -> io::Result<()> {
         None if wanted.contains("://") => return Err(io::Error::other("only pages of this computer; for others, use `notify --link`")),
         None => full_path(wanted.into())?,
     };
-    let from = |name: &str| std::env::var(name).unwrap_or_default();
     let name = show.strip_prefix("http://").unwrap_or_else(|| show.rsplit('/').next().unwrap_or_default());
     let text = Args::parse(args, &[], &[]).map_err(io::Error::other)?.text("").unwrap_or_else(|_| name.into());
-    let body = Show { show, text, tmux: from("TMUX"), pane: from("TMUX_PANE") };
+    let body = Show { show, text, caller: caller() };
     hub.post(SHOWS, &body).await.map(drop).map_err(|e| match is_server {
         true => io::Error::other(format!("{e}: does a server answer at {}, and does `tama-hub preview` allow its port?", body.show)),
         false => e,
@@ -150,6 +154,7 @@ pub async fn ask(hub: Hub, args: &[String]) -> io::Result<()> {
         text: args.text("the question").map_err(io::Error::other)?,
         options: args.choices("--options"),
         origin: args.option("--from"),
+        caller: caller(),
     };
     let wait = args.option("--timeout").map(|timeout| seconds(&timeout)).transpose().map_err(io::Error::other)?;
     let mut killed = signal(SignalKind::terminate())?;

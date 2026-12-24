@@ -15,7 +15,7 @@ import { followHeads, headOf } from './heads.js'
 import { onPrefs, pref } from './prefs.js'
 import { dots, icon, playPet, symbol } from './graphics.js'
 import { followPrompts } from './usage.js'
-import { deniesByMessage, showRequests } from './requests.js'
+import { deniesByMessage, hasListCard, showRequests } from './requests.js'
 import { isSearching, matches, onSearch } from './search.js'
 import { openShown } from './shown.js'
 import { showScripts } from './scripts.js'
@@ -150,7 +150,7 @@ function byProject(sessions) {
 }
 
 /** Its request is right above, and leads to it. */
-const hasCard = session => !wide.matches && byId('grouping').value === 'status' && session.status === 'waiting'
+const hasCard = session => !wide.matches && byId('grouping').value === 'status' && session.status === 'waiting' && hasListCard(session.id)
 
 /** Those that rest are only a count, until they are asked for. */
 let isRestOpen = false
@@ -389,7 +389,7 @@ function renderSession(id) {
 }
 
 const contextOf = ({ context_percent: percent }) => Number.isInteger(percent) && `contexto ${percent}% usado`
-const showCards = id => showRequests(state, id, wide.matches, sessionId => state.sessions.find(({ id: each }) => each === sessionId)?.title)
+const showCards = id => showRequests(state, id, wide.matches, sessionId => state.sessions.find(({ id: each }) => each === sessionId))
 const setRow = (id, text) => { byId(id).firstElementChild.textContent = text }
 
 function setTitle(title, meta) {

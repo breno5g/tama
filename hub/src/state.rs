@@ -215,12 +215,16 @@ impl State {
     }
 
     /// A question of a script, in the shape of Claude's so that it is shown and answered the same way.
-    pub fn ask(&mut self, question: &Question, request_id: String, now: u64) -> oneshot::Receiver<Value> {
+    /// `session_id` is the conversation it is asked from, if any.
+    pub fn ask(&mut self, question: &Question, session_id: Option<String>, request_id: String, now: u64) -> oneshot::Receiver<Value> {
         let options: Vec<Value> = question.options.iter().map(|option| json!({ "label": option })).collect();
         let tool_input = json!({ "questions": [{ "question": question.text, "options": options }] });
         let (reply, answer) = oneshot::channel();
+        if let Some(session) = session_id.as_ref().and_then(|id| self.sessions.get_mut(id)) {
+            session.is_archived = false;
+        }
         let request = Request {
-            session_id: String::new(),
+            session_id: session_id.unwrap_or_default(),
             agent_id: None,
             tool_name: "AskUserQuestion".into(),
             tool_input,
@@ -435,7 +439,8 @@ impl State {
     // Code gains one.
     fn withdraw_settled(&mut self, session_id: &str, agent_id: &Option<String>, kind: &EventKind) {
         self.requests.retain(|_, request| {
-            if request.session_id != session_id {
+            // A script withdraws its own, by ending.
+            if request.script.is_some() || request.session_id != session_id {
                 return true;
             }
             match kind {

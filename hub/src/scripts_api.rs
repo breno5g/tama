@@ -60,15 +60,28 @@ async fn alert(State(hub): State<Arc<Hub>>, Json(mut alert): Json<NewAlert>) -> 
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// `tmux` and `pane` are the `$TMUX` and `$TMUX_PANE` of who asks: they tell which conversation it is.
-#[derive(Debug, Deserialize, Serialize)]
-pub struct Show {
-    pub show: String,
-    pub text: String,
+/// The `$TMUX` and `$TMUX_PANE` of a script: they tell which conversation it runs in.
+#[derive(Debug, Default, Deserialize, Serialize)]
+pub struct Caller {
     #[serde(default)]
     pub tmux: String,
     #[serde(default)]
     pub pane: String,
+}
+
+impl Caller {
+    fn session(&self, hub: &Hub) -> Option<String> {
+        let pane = Pane::from_env(&self.tmux, &self.pane)?;
+        hub.read(|state| state.session_in(&pane))
+    }
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+pub struct Show {
+    pub show: String,
+    pub text: String,
+    #[serde(flatten)]
+    pub caller: Caller,
 }
 
 /// The port in "http://localhost:5173/a".
@@ -77,7 +90,7 @@ fn local_port(address: &str) -> Option<u16> {
 }
 
 async fn show(State(hub): State<Arc<Hub>>, Json(wanted): Json<Show>) -> Result<StatusCode, Failure> {
-    let Show { show, text, tmux, pane } = wanted;
+    let Show { show, text, caller } = wanted;
     if show.starts_with('/') {
         if !tokio::fs::metadata(&show).await.is_ok_and(|file| file.is_file()) {
             return Err(io::Error::other("no_file").into());
@@ -91,7 +104,7 @@ async fn show(State(hub): State<Arc<Hub>>, Json(wanted): Json<Show>) -> Result<S
     }
     let is_user_here = Options::load().quiet_when_here && presence::is_in_use().await;
     let image = if is_image(&show).await { Some(show.clone()) } else { None };
-    let session_id = Pane::from_env(&tmux, &pane).and_then(|pane| hub.read(|state| state.session_in(&pane)));
+    let session_id = caller.session(&hub);
     hub.update(|state| {
         let session = session_id.as_deref().and_then(|id| state.heading(id));
         let content = NewAlert {
@@ -147,6 +160,8 @@ pub struct Question {
     pub text: String,
     pub options: Vec<String>,
     pub origin: Option<String>,
+    #[serde(flatten)]
+    pub caller: Caller,
 }
 
 /// Answers when the user does. The question goes away if the script does.
@@ -156,7 +171,8 @@ async fn ask(State(hub): State<Arc<Hub>>, Json(question): Json<Question>) -> Res
         return Err(refused(StatusCode::UNPROCESSABLE_ENTITY, "empty_question"));
     }
     let id = random_hex(8);
-    let answered = hub.update(|state| state.ask(&question, id.clone(), epoch_secs()));
+    let session = question.caller.session(&hub);
+    let answered = hub.update(|state| state.ask(&question, session, id.clone(), epoch_secs()));
     let _open = OpenRequest { hub, id };
     let answer = answered.await.map_err(|_withdrawn| refused(StatusCode::GONE, "withdrawn"))?;
     Ok(Json(json!({ "answer": answer["hookSpecificOutput"]["decision"]["updatedInput"]["answers"][&question.text] })))

@@ -115,7 +115,7 @@ function requestCard(request) {
  * Shows each request once: with the conversation at `openSession`, or in the list. With `isBeside` the list stays next
  * to the conversation, and there a session that waits is only a row. `nameOf` tells the name of a session.
  */
-export function showRequests({ requests }, openSession, isBeside, nameOf) {
+export function showRequests({ requests }, openSession, isBeside, sessionOf) {
   open = requests
   const cards = new Map([...document.querySelectorAll('article.request')].map(card => [card.dataset.id, card]))
   const ids = new Set(requests.map(({ id }) => id))
@@ -126,16 +126,33 @@ export function showRequests({ requests }, openSession, isBeside, nameOf) {
     const isHere = Boolean(openSession) && request.session_id === openSession
     const place = byId(isHere ? 'dock-requests' : 'requests')
     if (card.parentNode !== place) place.append(card)
-    card.hidden = !isHere && isBeside && Boolean(request.session_id)
+    const session = sessionOf(request.session_id)
+    card.hidden = !isHere && Boolean(session) && (isBeside || isQuestion(request))
     const from = card.firstElementChild
-    const name = nameOf(request.session_id)
-    const label = isHere ? 'Espera você' : request.session_id ? [request.project, name].filter(Boolean).join(' · ') : `${request.cwd} pergunta`
+    const label = isHere ? 'Espera você' : request.session_id ? [request.project, session?.title].filter(Boolean).join(' · ') : `${request.cwd} pergunta`
     if (from.textContent !== label) from.textContent = label
   }
   byId('waiting').hidden = ![...byId('requests').children].some(card => !card.hidden)
 }
 
+/** Keeps the field being written in view: focusing it opens the keyboard, which leaves the card less room. */
+function showField() {
+  const field = document.activeElement
+  if (!field?.matches('.request input[type=text]')) return
+  // Not scrollIntoView, which also moves the page. Which of the two scrolls depends on the height.
+  for (const box of [field.form, field.closest('#dock-requests')]) {
+    if (!box) continue
+    const [inner, outer] = [field.getBoundingClientRect(), box.getBoundingClientRect()]
+    box.scrollTop += inner.top + inner.height / 2 - outer.top - outer.height / 2
+  }
+}
+document.addEventListener('focusin', showField)
+addEventListener('resize', showField)
+
 const ofSession = id => open.filter(request => request.session_id === id)
+
+/** Whether the list has a card to answer it: a question is answered in its conversation. */
+export const hasListCard = id => ofSession(id).some(request => !isQuestion(request))
 
 /** Whether a message to this session goes as the "no" to what it asks. */
 export const deniesByMessage = id => ofSession(id).length === 1 && !isQuestion(ofSession(id)[0])

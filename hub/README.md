@@ -223,6 +223,7 @@ fora disso, em **Avisos e tarefas**. O aviso abre direto no que foi
 mostrado, e chega sem som se você está usando o PC. Um HTML que carrega outros
 arquivos precisa de um servidor local.
 
+Rodado pelo Claude, `ask` pergunta na conversa dele; fora disso, na tela inicial.
 `ask` sem `--options` aceita só texto livre. Ele sai com erro, sem imprimir nada,
 se você negar, se passar o `--timeout` (`90s`, `10m`, `2h`) ou se o hub cair;
 interrompido, a pergunta some do celular. Texto que começa com `--` vai depois de `--`:
