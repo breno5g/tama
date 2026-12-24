@@ -35,6 +35,7 @@ pub struct FinishedView<'a> {
     pub last_message: Option<&'a str>,
     pub has_terminal: bool,
     pub finished_at: u64,
+    pub suggestion: Option<&'a str>,
 }
 
 #[derive(Debug, Serialize)]
@@ -46,6 +47,7 @@ pub struct SessionView<'a> {
     pub last_message: Option<&'a str>,
     pub has_terminal: bool,
     pub is_muted: bool,
+    pub suggestion: Option<&'a str>,
     pub updated_at: u64,
 }
 

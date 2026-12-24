@@ -239,3 +239,16 @@ fn joins_the_message_being_written() {
     send(&mut state, "UserPromptSubmit", json!({ "prompt": "again" }));
     assert_eq!(state.writing("s1"), None);
 }
+
+#[test]
+fn keeps_the_suggestion_until_the_next_prompt() {
+    let suggestion = |state: &State| state.snapshot().sessions[0].suggestion.map(str::to_string);
+    let mut state = State::default();
+    send(&mut state, "Stop", json!({}));
+    state.suggest("s1", "run the tests".into());
+    assert_eq!(suggestion(&state).as_deref(), Some("run the tests"));
+    assert_eq!(state.notices().finished[0].suggestion, Some("run the tests"));
+    send(&mut state, "UserPromptSubmit", json!({ "prompt": "no" }));
+    state.suggest("s1", "read too late".into());
+    assert_eq!(suggestion(&state), None);
+}

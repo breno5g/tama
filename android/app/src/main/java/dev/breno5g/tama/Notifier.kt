@@ -43,6 +43,8 @@ class Notifier(private val context: Context) {
 
         val finished = notices.finished.associateBy { it.tag }
         (activeTags(FINISHED_ID) - finished.keys).forEach { remove(it, FINISHED_ID) }
+        val visible = activeTags(FINISHED_ID) - answeredTags
+        finished.filter { (tag, turn) -> tag in visible && shownFinished[tag] != turn }.values.forEach { post(it) }
         shownFinished.replaceWith(finished)
         // Remembered across restarts, or every reconnection would alert again.
         val alerted = seen.getStringSet(ALERTED, null)
@@ -110,7 +112,7 @@ class Notifier(private val context: Context) {
         val builder = builder(FINISHED, title, finished.message, R.string.hidden_finished, finished.sessionId, status)
         if (withActions && finished.canReply) {
             val target = Target(finished.tag, FINISHED_ID, "/api/sessions/${finished.sessionId}/message")
-            builder.addAction(reply(target, emptyList()))
+            builder.addAction(reply(target, listOfNotNull(finished.suggestion), editsChoice = true))
         }
         if (withActions) builder.addAction(mute(finished.tag, FINISHED_ID, finished.sessionId))
         manager.notify(finished.tag, FINISHED_ID, builder.build())
@@ -172,12 +174,16 @@ class Notifier(private val context: Context) {
         return action(name, PendingIntent.getForegroundService(context, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).build()
     }
 
-    private fun reply(target: Target, choices: List<String>, question: String? = null): Notification.Action {
+    private fun reply(target: Target, choices: List<String>, question: String? = null, editsChoice: Boolean = false): Notification.Action {
         val name = context.getString(R.string.reply)
         val intent = answerIntent(target, name).putExtra(HubService.QUESTION, question)
         // Mutable so Android can add the typed text; the intent is explicit.
         val pending = PendingIntent.getForegroundService(context, 0, intent, PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val input = RemoteInput.Builder(HubService.REPLY).setLabel(name).setChoices(choices.toTypedArray()).build()
+        val input = RemoteInput.Builder(HubService.REPLY).setLabel(name).setChoices(choices.toTypedArray())
+            .setEditChoicesBeforeSending(
+                if (editsChoice) RemoteInput.EDIT_CHOICES_BEFORE_SENDING_ENABLED else RemoteInput.EDIT_CHOICES_BEFORE_SENDING_AUTO,
+            )
+            .build()
         return action(name, pending).addRemoteInput(input).build()
     }
 

@@ -49,5 +49,6 @@ pre code { background: none; padding: 0; }
 
 #screen { white-space: pre; line-height: 1.25; font-size: .75rem; }
 #composer textarea { flex: 1; max-height: 30dvh; resize: none; field-sizing: content; }
+#suggestion { width: 100%; margin-bottom: .5rem; text-align: start; font-weight: normal; }
 #keys { display: flex; gap: .4rem; overflow-x: auto; margin-bottom: .5rem; }
 #keys button { flex: none; min-width: 3rem; padding: 0 .6rem; }

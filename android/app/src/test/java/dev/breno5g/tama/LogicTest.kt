@@ -27,11 +27,11 @@ class LogicTest {
     fun readsWhatTheHubSends() {
         val notices = Notices.parse(
             """{"requests":[{"id":"r1","session_id":"s1","cwd":"/work/tama","tool_name":"Bash","tool_input":{"command":"ls"},"created_at":1}],
-                "finished":[{"session_id":"s2","cwd":"/","status":"failed","last_message":null,"has_terminal":true,"finished_at":7}],
+                "finished":[{"session_id":"s2","cwd":"/","status":"failed","last_message":null,"has_terminal":true,"finished_at":7,"suggestion":"run it"}],
                 "working":[{"session_id":"s3","cwd":"/work/app","prompt":null,"started_at":9}]}""",
         )
         assertEquals(listOf(Request("r1", "s1", "tama", "Bash", Ask.Permission("ls"))), notices.requests)
-        assertEquals(listOf(Finished("s2", "/", hasFailed = true, message = "", canReply = true, finishedAt = 7)), notices.finished)
+        assertEquals(listOf(Finished("s2", "/", hasFailed = true, message = "", canReply = true, finishedAt = 7, suggestion = "run it")), notices.finished)
         assertEquals(listOf(Working("s3", "app", prompt = "", startedAt = 9)), notices.working)
     }
 

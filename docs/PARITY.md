@@ -19,7 +19,7 @@ mude só o estado. "Hub" é o `hub/`; "V1" é o app de terminal, que continua co
 | 2. Terminal | 2 | 2 | 14 | 18 |
 | 3. tmux e outros multiplexadores | 1 | 0 | 13 | 14 |
 | 4. Barra lateral | 0 | 0 | 11 | 11 |
-| 5. Chat | 9 | 0 | 14 | 23 |
+| 5. Chat | 10 | 0 | 14 | 24 |
 | 6. Central de agentes | 7 | 0 | 8 | 15 |
 | 7. Notificações | 5 | 7 | 1 | 13 |
 | 8. Código | 0 | 0 | 11 | 11 |
@@ -32,7 +32,7 @@ mude só o estado. "Hub" é o `hub/`; "V1" é o app de terminal, que continua co
 | 15. Segurança | 2 | 2 | 4 | 8 |
 | 16. App e aparência | 0 | 3 | 7 | 10 |
 | 17. Recursos do iPhone | 0 | 0 | 5 | 5 |
-| **Total** | **32** | **16** | **145** | **193** |
+| **Total** | **33** | **16** | **145** | **194** |
 
 ## 1. Conexão e rede
 
@@ -151,6 +151,7 @@ Fontes: [Chat View](https://getmoshi.app/docs/chat-view), [Claude Code](https://
 | CHAT-21 | Visuais na resposta | Gráfico ou diagrama em HTML, isolado e sem rede | ⬜ | 6 |
 | CHAT-22 | Modelo e contexto no cabeçalho | Nome do modelo e quanto resta de contexto | ⬜ | 3 |
 | CHAT-23 | Atalhos do campo | Skills, histórico, alterações, arquivos e preview | ⬜ | 4 |
+| CHAT-24 | Sugestão do Claude | O próximo prompt sugerido no terminal aparece no chat e no aviso; tocar preenche o campo (não é do Moshi) | ✅ | 3 |
 
 ## 6. Central de agentes
 

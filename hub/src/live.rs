@@ -13,10 +13,15 @@ use tokio_stream::wrappers::ReceiverStream;
 
 use crate::http::Hub;
 use crate::refusal::Refusal;
+use crate::state::Status;
 use crate::transcript::{self, Entry};
 
 const CHAT_CHECK: Duration = Duration::from_millis(100);
 const SCREEN_CHECK: Duration = Duration::from_millis(150);
+
+const SUGGESTION_CHECK: Duration = Duration::from_millis(500);
+/// Claude Code asks the model for the suggestion after the turn, or skips it.
+const SUGGESTION_CHECKS: u32 = 40;
 
 type Updates = Sse<KeepAliveStream<ReceiverStream<Result<Event, Infallible>>>>;
 type Sender = mpsc::Sender<Result<Event, Infallible>>;
@@ -62,6 +67,22 @@ pub async fn screen(State(hub): State<Arc<Hub>>, Path(id): Path<String>) -> Resu
             }
         }
     }))
+}
+
+/// No hook reports the suggestion: it is only on the screen.
+pub async fn watch_suggestion(hub: Arc<Hub>, id: String) {
+    for _ in 0..SUGGESTION_CHECKS {
+        // First, so that the end of the turn is recorded.
+        sleep(SUGGESTION_CHECK).await;
+        let Some(terminal) = hub.read(|state| {
+            state.status(&id).filter(|status| *status == Status::Done).and_then(|_| state.terminal(&id).cloned())
+        }) else {
+            return;
+        };
+        if let Ok(Some(suggestion)) = terminal.suggestion().await {
+            return hub.update(|state| state.suggest(&id, suggestion));
+        }
+    }
 }
 
 fn updates<F: Future<Output = ()> + Send + 'static>(follow: impl FnOnce(Sender) -> F) -> Updates {

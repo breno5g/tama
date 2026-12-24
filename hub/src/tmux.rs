@@ -92,7 +92,7 @@ impl Terminal {
     pub async fn send_message(&self, message: &str) -> Result<(), TypeError> {
         let message = typeable(message)?;
         self.check_foreground().await?;
-        if !self.input_box().await?.ok_or(TypeError::Dialog)?.is_empty() {
+        if !self.input_box().await?.ok_or(TypeError::Dialog)?.typed.is_empty() {
             // Claude Code puts the stashed draft back after the message is sent.
             self.send_key("C-s").await?;
             self.wait_for_box(|draft| draft.is_some_and(str::is_empty)).await?;
@@ -111,7 +111,7 @@ impl Terminal {
 
     async fn wait_for_box(&self, is_expected: impl Fn(Option<&str>) -> bool) -> Result<(), TypeError> {
         for _ in 0..REDRAW_ATTEMPTS {
-            if is_expected(self.input_box().await?.as_deref()) {
+            if is_expected(self.input_box().await?.as_ref().map(|input| input.typed.as_str())) {
                 return Ok(());
             }
             sleep(REDRAW_PAUSE).await;
@@ -119,7 +119,14 @@ impl Terminal {
         Err(TypeError::Unconfirmed)
     }
 
-    async fn input_box(&self) -> Result<Option<String>, TypeError> {
+    /// The next prompt Claude Code suggests, unless something is typed.
+    pub async fn suggestion(&self) -> Result<Option<String>, TypeError> {
+        self.check_foreground().await?;
+        let input = self.input_box().await?;
+        Ok(input.filter(|input| input.typed.is_empty() && !input.hint.is_empty()).map(|input| input.hint))
+    }
+
+    async fn input_box(&self) -> Result<Option<InputBox>, TypeError> {
         let screen = self.tmux(&["capture-pane", "-p", "-e", "-t", &self.pane]).await?;
         Ok(find_input_box(&screen))
     }
@@ -208,24 +215,37 @@ fn visible_tail(message: &str) -> String {
     squeezed[squeezed.len().saturating_sub(VISIBLE_TAIL_CHARS)..].iter().collect()
 }
 
-/// What is written in Claude Code's input box, without whitespace. The box is
-/// the text between the last two rules of the screen, and starts with "❯" or,
-/// in shell mode, "!", followed by a no-break space (menus use a plain one).
-fn find_input_box(screen: &str) -> Option<String> {
-    let lines: Vec<String> = screen.lines().map(without_hints).collect();
-    let mut rules = lines.iter().enumerate().rev().filter(|(_, line)| line.starts_with("──")).map(|(index, _)| index);
-    let (bottom, top) = (rules.next()?, rules.next()?);
-    let content = lines[top + 1..bottom].join("\n");
-    if let Some(prompt) = content.strip_prefix("❯\u{a0}") {
-        return Some(squeeze(prompt));
-    }
-    content.starts_with("!\u{a0}").then(|| squeeze(&content))
+#[derive(Debug, PartialEq)]
+struct InputBox {
+    /// Without whitespace, since the box wraps lines.
+    typed: String,
+    /// The dim text with which the box suggests a prompt.
+    hint: String,
 }
 
-/// Drops the colour codes, and the dim text with which the box suggests a prompt.
-fn without_hints(line: &str) -> String {
+/// Claude Code's input box: the text between the last two rules of the screen.
+/// It starts with "❯" or, in shell mode, "!", followed by a no-break space
+/// (menus use a plain one).
+fn find_input_box(screen: &str) -> Option<InputBox> {
+    let lines: Vec<(String, String)> = screen.lines().map(split_dim).collect();
+    let mut rules = lines.iter().enumerate().rev().filter(|(_, (text, _))| text.starts_with("──")).map(|(index, _)| index);
+    let (bottom, top) = (rules.next()?, rules.next()?);
+    let (texts, hints): (Vec<_>, Vec<_>) = lines[top + 1..bottom].iter().cloned().unzip();
+    let content = texts.join("\n");
+    let typed = match content.strip_prefix("❯\u{a0}") {
+        Some(prompt) => squeeze(prompt),
+        None if content.starts_with("!\u{a0}") => squeeze(&content),
+        None => return None,
+    };
+    let hint = hints.join(" ").split_whitespace().collect::<Vec<_>>().join(" ");
+    Some(InputBox { typed, hint })
+}
+
+/// Drops the colour codes and separates the dim text from the rest.
+fn split_dim(line: &str) -> (String, String) {
     let mut parts = line.split("\x1b[");
     let mut text = parts.next().unwrap_or_default().to_string();
+    let mut dim = String::new();
     let mut is_dim = false;
     for part in parts {
         let Some((codes, rest)) = part.split_once('m') else { continue };
@@ -234,11 +254,9 @@ fn without_hints(line: &str) -> String {
             "0" | "" | "22" => is_dim = false,
             _ => {}
         }
-        if !is_dim {
-            text.push_str(rest);
-        }
+        if is_dim { &mut dim } else { &mut text }.push_str(rest);
     }
-    text
+    (text, dim)
 }
 
 #[cfg(test)]

@@ -1,5 +1,5 @@
 import { TOKEN_LINK, appLink, byId, element, projectName, send, stream } from './hub.js'
-import { holdComposer, openChat } from './chat.js'
+import { holdComposer, openChat, suggest } from './chat.js'
 import { showRequests } from './requests.js'
 import { openTerminal } from './terminal.js'
 
@@ -64,7 +64,10 @@ function render() {
   byId('title').textContent = !id ? 'tama' : session ? `${projectName(session.cwd)} · ${STATUS[session.status]}` : 'Sessão encerrada'
   document.title = state.requests.length ? `(${state.requests.length}) tama` : 'tama'
   openChat(isTerminal ? undefined : id)
-  if (id && !isTerminal) holdComposer(whyHeld(session))
+  if (id && !isTerminal) {
+    holdComposer(whyHeld(session))
+    suggest(session?.suggestion)
+  }
   if (!id) showSessions()
   openTerminal(isTerminal ? id : undefined)
 }

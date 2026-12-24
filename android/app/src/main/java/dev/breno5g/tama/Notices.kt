@@ -70,6 +70,8 @@ data class Finished(
     val message: String,
     val canReply: Boolean,
     val finishedAt: Long,
+    /** The next prompt, as Claude Code suggests it a moment after the turn. */
+    val suggestion: String?,
 ) {
     /** Each turn has its own notification. */
     val tag get() = "$sessionId@$finishedAt"
@@ -82,6 +84,7 @@ data class Finished(
             message = if (json.isNull("last_message")) "" else json.getString("last_message"),
             canReply = json.getBoolean("has_terminal"),
             finishedAt = json.getLong("finished_at"),
+            suggestion = if (json.isNull("suggestion")) null else json.getString("suggestion"),
         )
     }
 }

@@ -64,7 +64,7 @@ impl Hub {
         })
     }
 
-    fn update<T>(&self, change: impl FnOnce(&mut state::State) -> T) -> T {
+    pub fn update<T>(&self, change: impl FnOnce(&mut state::State) -> T) -> T {
         let outcome = change(&mut self.state.lock().expect("hub state lock poisoned"));
         self.changed.send_replace(());
         outcome
@@ -146,6 +146,9 @@ async fn hook(State(hub): State<Arc<Hub>>, headers: HeaderMap, Json(event): Json
     if event.is_display() {
         hub.state.lock().expect("hub state lock poisoned").apply(event, terminal, false, String::new(), epoch_secs());
         return Json(json!({}));
+    }
+    if event.ends_turn() {
+        tokio::spawn(live::watch_suggestion(hub.clone(), event.session_id().into()));
     }
     let is_user_here = event.ends_turn() && presence::is_in_use().await;
     let id = random_hex(8);

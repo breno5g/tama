@@ -74,7 +74,8 @@ Sem `has_terminal`, a sessão é só leitura.
 
 `GET /api/notices` também é SSE, mas só fala quando há algo para notificar:
 `requests`, como acima, `finished`, os turnos que terminaram sozinhos, e
-`working`, os turnos em andamento. Um turno que termina com você no PC (teclado ou
+`working`, os turnos em andamento. `suggestion`, nas sessões e em `finished`, é o
+próximo prompt que o Claude sugere, lido da tela; aparece alguns segundos depois do fim. Um turno que termina com você no PC (teclado ou
 mouse no último minuto; só no GNOME) não entra em `finished`. De uma sessão
 silenciada só vêm os pedidos.
 

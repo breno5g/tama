@@ -14,8 +14,16 @@ fn reads_what_is_written_in_the_input_box() {
         ("\x1b[39m❯\u{a0}my draft\n  second line", "mydraftsecondline"),
         ("!\u{a0}\x1b[39mls", "!ls"),
     ] {
-        assert_eq!(find_input_box(&screen(content)).as_deref(), Some(expected), "{content:?}");
+        assert_eq!(find_input_box(&screen(content)).map(|input| input.typed).as_deref(), Some(expected), "{content:?}");
     }
+}
+
+#[test]
+fn reads_the_suggested_prompt() {
+    let hint = |content: &str| find_input_box(&screen(content)).map(|input| input.hint);
+    assert_eq!(hint("\x1b[39m❯\u{a0}\x1b[2mstart the tests\x1b[0m").as_deref(), Some("start the tests"));
+    assert_eq!(hint("❯\u{a0}\x1b[2mstart the tests and  \x1b[0m\n\x1b[2m  report\x1b[0m").as_deref(), Some("start the tests and report"));
+    assert_eq!(hint("❯\u{a0}typed").as_deref(), Some(""));
 }
 
 #[test]

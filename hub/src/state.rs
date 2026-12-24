@@ -76,6 +76,8 @@ struct Session {
     finished_at: Option<u64>,
     /// Only its requests are worth a notification.
     is_muted: bool,
+    /// The next prompt, as Claude Code suggests it after a turn.
+    suggestion: Option<String>,
     writing: Option<Writing>,
     updated_at: u64,
 }
@@ -106,6 +108,10 @@ impl Event {
     /// These come many per second, and only matter to who is reading the chat.
     pub fn is_display(&self) -> bool {
         matches!(self.kind, EventKind::MessageDisplay { .. })
+    }
+
+    pub fn session_id(&self) -> &str {
+        &self.session_id
     }
 
     pub fn ends_turn(&self) -> bool {
@@ -145,6 +151,7 @@ impl State {
             started_at: None,
             finished_at: None,
             is_muted: false,
+            suggestion: None,
             writing: None,
             updated_at: now,
         });
@@ -163,6 +170,7 @@ impl State {
                 session.last_message = None;
                 session.started_at = Some(now);
                 session.writing = None;
+                session.suggestion = None;
                 session.finished_at = None;
             }
             EventKind::Stop { last_assistant_message } if is_main => {
@@ -217,6 +225,13 @@ impl State {
         self.sessions.get_mut(session_id).map(|session| session.is_muted = is_muted).is_some()
     }
 
+    pub fn suggest(&mut self, session_id: &str, suggestion: String) {
+        // The next turn may have started while the screen was being read.
+        if let Some(session) = self.sessions.get_mut(session_id).filter(|session| session.status == Status::Done) {
+            session.suggestion = Some(suggestion);
+        }
+    }
+
     /// Forgets sessions whose Claude Code was killed, which fires no event.
     pub fn drop_dead_sessions(&mut self) {
         self.sessions.retain(|_, session| session.terminal.as_ref().is_none_or(Terminal::is_alive));
@@ -261,6 +276,7 @@ impl State {
                 last_message: session.last_message.as_deref(),
                 has_terminal: session.terminal.is_some(),
                 is_muted: session.is_muted,
+                suggestion: session.suggestion.as_deref(),
                 updated_at: session.updated_at,
             })
             .collect();
@@ -279,6 +295,7 @@ impl State {
                 last_message: session.last_message.as_deref(),
                 has_terminal: session.terminal.is_some(),
                 finished_at: session.finished_at?,
+                suggestion: session.suggestion.as_deref(),
             })
         });
         // Without a terminal it is likely a script, and could not be stopped anyway.

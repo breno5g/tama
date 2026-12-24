@@ -101,6 +101,26 @@ export function openChat(id) {
   current = chat
 }
 
+let suggested
+
+/** Offers the prompt Claude Code suggests, while nothing is typed. */
+export function suggest(text) {
+  const wasAtEnd = isAtEnd()
+  suggested = text
+  const button = byId('suggestion')
+  button.hidden = !text || Boolean(message.value) || sendButton.disabled
+  button.textContent = `Sugestão: ${text}`
+  if (wasAtEnd) goToEnd()
+}
+
+message.addEventListener('input', () => suggest(suggested))
+// Fills the field instead of sending, like Tab in the terminal.
+byId('suggestion').onclick = () => {
+  message.value = suggested
+  suggest(suggested)
+  message.focus()
+}
+
 /** Why the composer is closed, or nothing when a message can be sent. */
 export function holdComposer(reason) {
   sendButton.disabled = Boolean(reason) || composer.dataset.sending === 'true'
