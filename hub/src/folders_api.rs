@@ -51,6 +51,7 @@ pub fn routes() -> Router<Arc<Hub>> {
         .route("/api/folders", get(list))
         .route("/api/folders/files", post(receive).layer(DefaultBodyLimit::disable()))
         .route("/api/files/rename", post(rename))
+        .route("/api/files/trash", post(trash))
         .route("/api/downloads", post(ticket))
 }
 
@@ -76,6 +77,11 @@ async fn receive(Query(new): Query<Named>, content: Body) -> Result<Json<Value>,
 
 async fn rename(Json(to): Json<Named>) -> Result<StatusCode, Failure> {
     folders::rename(&to.path, &to.name)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn trash(Json(place): Json<Place>) -> Result<StatusCode, Failure> {
+    folders::trash(&place.path).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 

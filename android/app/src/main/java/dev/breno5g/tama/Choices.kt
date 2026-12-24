@@ -28,6 +28,11 @@ private val LINKED = Regex("""tama://open(/[sp]/[\w-]+|/t/[^/?#]+(/\d+)?)""")
 /** From tama://open/s/<session>, /p/<pane> or /t/<tmux session>/<window>. It only shows something, so any app may ask. */
 fun linkedPlace(link: String) = LINKED.matchEntire(link)?.groupValues?.get(1)
 
+const val SHORTCUT = "dev.breno5g.tama.Shortcut"
+
+/** What the shortcuts of the app icon open. */
+fun shortcutPlace(link: String) = link.removePrefix("tama://shortcut").takeIf { it in setOf("/last", "/dictate", "/board") }
+
 /** Where the page goes after a tap. What belongs to no session only exists in the list. */
 fun placeOf(tap: Choices.Tap, sessionId: String?, itemId: String?) = when {
     itemId != null && (tap == Choices.Tap.ITEM || sessionId == null) -> "/n/$itemId"

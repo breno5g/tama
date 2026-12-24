@@ -176,12 +176,14 @@ class MainActivity : Activity() {
     }
 
     private fun show(intent: Intent) {
-        val link = intent.data?.takeIf { it.scheme == "tama" }
+        // Only the system opens the alias, for the user: a link of a website must not turn the microphone on.
+        val shortcut = intent.data?.takeIf { intent.component?.className == SHORTCUT }?.let { shortcutPlace(it.toString()) }
+        val link = intent.data?.takeIf { it.scheme == "tama" && shortcut == null }
         // Handled once: turning the screen or coming back must not ask again.
         setIntent(Intent())
         if (link != null && link.host != "open") return confirmPairing(link.toString())
         val pairing = Pairing.load(this) ?: return showText(R.string.how_to_pair)
-        val place = link?.let { linkedPlace(it.toString()) }
+        val place = shortcut ?: link?.let { linkedPlace(it.toString()) }
             ?: placeOf(Choices(this).tap, intent.getStringExtra(SESSION), intent.getStringExtra(ITEM))
         if (!Pairing.isDevice(this)) {
             return register(pairing) { failure ->

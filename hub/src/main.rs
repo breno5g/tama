@@ -26,6 +26,7 @@ mod project;
 mod refusal;
 mod review_api;
 mod rewind;
+mod saved;
 mod screen;
 mod scripts;
 mod scripts_api;
@@ -65,6 +66,7 @@ const DEFAULT_PORT: u16 = 8263; // the TUI's HTTP server owns 8262
 const TAILSCALE_RETRY: Duration = Duration::from_secs(10);
 const USAGE: &str = "usage: tama-hub                     run the hub
        tama-hub <folder>            open the tmux session of a project, or go back to it
+       tama-hub restore             open tmux again as it was before it ended
        tama-hub setup [<folder>]    add its hooks to Claude Code, or only to a project
        tama-hub uninstall [<folder>]
                                     remove them
@@ -153,6 +155,7 @@ async fn run(port: u16) -> io::Result<()> {
     tokio::spawn(serve_phone(hub.clone(), port));
     tokio::spawn(http::drop_dead_sessions(hub.clone()));
     tokio::spawn(options_api::fetch_often(hub.clone()));
+    tokio::spawn(saved::save_often(hub.clone()));
     screen::restore_all();
     review_api::drop_old_uploads();
     axum::serve(listener, http::local_routes(hub).into_make_service_with_connect_info::<SocketAddr>()).await
@@ -179,6 +182,7 @@ async fn run_command() -> io::Result<()> {
         ["uninstall"] => setup::uninstall(port, None),
         ["uninstall", project] => setup::uninstall(port, Some(project.as_ref())),
         ["skill"] => setup::install_skill(),
+        ["restore"] => cli::Hub { port }.post("/api/saved-tmux/restore", &json!({})).await.map(drop),
         ["options"] => cli::show_options(&Options::load()),
         ["set", name, value] => cli::show_options(&Options::set(name, value)?),
         ["service", "install"] => service::install(port),

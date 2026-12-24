@@ -40,6 +40,7 @@ use crate::random_hex;
 use crate::refusal::Refusal;
 use crate::folders_api::{self, Tickets};
 use crate::review_api;
+use crate::saved;
 use crate::scripts_api;
 use crate::event::Event;
 use crate::session_api;
@@ -67,13 +68,15 @@ pub struct Hub {
     pub spending: Spending,
     /// Two messages typed at once would mix.
     pub typing: tokio::sync::Mutex<()>,
+    /// Held while the saved tmux is read, opened or replaced.
+    pub restoring: tokio::sync::Mutex<()>,
 }
 
 impl Hub {
     /// `quiet_mark` is a file that exists while this computer is silenced.
     pub fn new(devices: Arc<Devices>, previews: Arc<Previews>, quiet_mark: PathBuf) -> Arc<Self> {
         let state = state::State::new(quiet_mark.exists());
-        Arc::new(Hub { state: Mutex::new(state), quiet_mark, changed: watch::Sender::new(()), devices, previews, tickets: Default::default(), spending: Default::default(), typing: Default::default() })
+        Arc::new(Hub { state: Mutex::new(state), quiet_mark, changed: watch::Sender::new(()), devices, previews, tickets: Default::default(), spending: Default::default(), typing: Default::default(), restoring: Default::default() })
     }
 
     pub fn read<T>(&self, look: impl FnOnce(&state::State) -> T) -> T {
@@ -162,6 +165,7 @@ pub fn api_routes(hub: Arc<Hub>) -> Router {
         .merge(usage_api::routes())
         .merge(session_api::routes())
         .merge(options_api::routes())
+        .merge(saved::routes())
         .merge(devices_api::routes())
         .merge(scripts_api::routes())
         .route_layer(middleware::from_fn_with_state(hub.clone(), require_token))

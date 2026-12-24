@@ -66,6 +66,14 @@ class LogicTest {
     }
 
     @Test
+    fun shortcutsAreNotLinks() {
+        assertEquals("/dictate", shortcutPlace("tama://shortcut/dictate"))
+        assertNull(shortcutPlace("tama://shortcut/other"))
+        assertNull(linkedPlace("tama://shortcut/dictate"))
+        assertNull(linkedPlace("tama://open/dictate"))
+    }
+
+    @Test
     fun opensLinksOnlyToPlaces() {
         assertEquals("/t/my%20work/2", linkedPlace("tama://open/t/my%20work/2"))
         assertEquals("/p/7", linkedPlace("tama://open/p/7"))

@@ -1,7 +1,7 @@
 // The token travels in the fragment, which browsers never send to a server.
 // The app adds where to go: #<token>/s/<session>, /p/<pane>,
-// /t/<tmux session>/<window>, or /n/<request, alert or session, in the list>.
-const TOKEN_LINK = /^#([0-9a-f]{64})(\/[snp]\/[\w-]+|\/t\/[^/]+(?:\/\d+)?)?$/
+// /t/<tmux session>/<window>, /last, /dictate, /board, or /n/<request, alert or session, in the list>.
+const TOKEN_LINK = /^#([0-9a-f]{64})(\/[snp]\/[\w-]+|\/t\/[^/]+(?:\/\d+)?|\/(?:last|dictate|board))?$/
 /** 0 in a browser. */
 export const appVersion = Number(navigator.userAgent.match(/tama-app(?:\/(\d+))?/)?.[1] ?? 0)
 export const isApp = /tama-app/.test(navigator.userAgent)
@@ -65,6 +65,8 @@ const REASONS = {
   diverged: 'O remoto tem commits que faltam aqui, ou o contrário. Nada mudou. Junte os dois pelo terminal ou peça ao Claude.',
   exists: 'Já existe algo com esse nome.',
   bad_name: 'Esse nome não serve.',
+  no_trash: 'Não consegui mandar para a lixeira do PC. Nada foi excluído.',
+  not_this_folder: 'Essa pasta contém tudo o que é seu e não pode ser excluída.',
   too_slow: 'Demorou demais e foi interrompido. Confira no PC antes de repetir.',
   no_server: 'Nada responde nessa porta do PC.',
   port_not_allowed: 'Essa porta não pode ser aberta. No PC, "tama-hub preview" mostra e muda quais podem.',

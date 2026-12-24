@@ -88,6 +88,30 @@ pub fn rename(path: &Path, name: &str) -> io::Result<()> {
     std::fs::rename(&path, free_place(folder, name)?)
 }
 
+/// The real place of what may go to the trash: never the home folder, nor one that has it inside.
+fn disposable(path: &Path, home: &Path) -> io::Result<PathBuf> {
+    let home = home.canonicalize()?;
+    let path = full_path(path)?;
+    // Without ".." or a link on the way, so that what is refused below stays refused.
+    let (Some(folder), Some(name)) = (path.parent(), path.file_name()) else { return Err(failure("no_file")) };
+    let path = folder.canonicalize().map_err(|_| failure("no_file"))?.join(name);
+    path.symlink_metadata().map_err(|_| failure("no_file"))?;
+    if home.starts_with(&path) { Err(failure("not_this_folder")) } else { Ok(path) }
+}
+
+/// To the trash of the desktop, from where it can come back.
+pub async fn trash(path: &Path) -> io::Result<()> {
+    let home = std::env::home_dir().ok_or_else(|| failure("no_trash"))?;
+    let path = disposable(path, &home)?;
+    let moving = Command::new("gio").arg("trash").arg("--").arg(&path).stdin(Stdio::null()).output();
+    let output = moving.await.map_err(|_| failure("no_trash"))?;
+    if output.status.success() {
+        return Ok(());
+    }
+    eprintln!("trash {}: {}", path.display(), String::from_utf8_lossy(&output.stderr).trim());
+    Err(failure("no_trash"))
+}
+
 /// A file being received. What did not arrive whole does not stay.
 struct Partial(Option<PathBuf>);
 
@@ -225,6 +249,13 @@ mod tests {
         assert_eq!(rename(&dir.join("b.txt"), "c").unwrap_err().to_string(), "exists");
         rename(&dir.join("b.txt"), "A.txt").unwrap();
         assert_eq!(names(), ["Sub", "A.txt", "c"]);
+
+        // Only asks what may go: a test never deletes.
+        let home = dir.join("Sub");
+        for (path, error) in [(home.clone(), "not_this_folder"), (dir.clone(), "not_this_folder"), (home.join("../../"), "no_file"), (dir.join("none"), "no_file"), ("/".into(), "no_file")] {
+            assert_eq!(disposable(&path, &home).unwrap_err().to_string(), error, "{}", path.display());
+        }
+        assert_eq!(disposable(&home.join("../A.txt"), &home).unwrap(), dir.join("A.txt"));
 
         let (name, body) = send(&dir.join("A.txt")).await.unwrap();
         assert_eq!((name.as_str(), &axum::body::to_bytes(body, 100).await.unwrap()[..]), ("A.txt", &b"hello"[..]));

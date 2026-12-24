@@ -19,7 +19,9 @@ const BURST_CHARS: usize = 200;
 const BURST_PAUSE: Duration = Duration::from_millis(20);
 const PASTE_BUFFER: &str = "tama-paste";
 const MAX_NAME_CHARS: usize = 60;
-const NEW_SESSION_SIZE: [&str; 4] = ["-x", "120", "-y", "40"];
+const NEW_SESSION_SIZE: (u32, u32) = (120, 40);
+// The shell can tell that the phone opened it.
+const FROM_PHONE: [&str; 2] = ["-e", "TAMA_CLIENT=phone"];
 const FIELDS: &str = "#{pane_id}\t#{session_name}\t#{window_index}\t#{window_name}\t#{pane_current_command}\t#{pane_current_path}\t#{session_attached}\t#{pane_active}\t#{window_activity}\t#{pane_left},#{pane_top},#{pane_width},#{pane_height},#{window_width},#{window_height}";
 const PEEK_LINES: usize = 8;
 const COPIED_BYTES: usize = 100_000;
@@ -157,6 +159,15 @@ impl Pane {
         Ok(())
     }
 
+    /// Typed into the shell, so the user's own PATH and aliases apply, and the shell stays when it ends.
+    pub async fn run(&self, command: &str) -> io::Result<()> {
+        let typing = async {
+            self.type_text(command).await?;
+            self.press("Enter").await
+        };
+        typing.await.map_err(|_| io::Error::other("the new pane closed at once"))
+    }
+
     /// Pasted whole, so that programs do not take each line as an Enter.
     pub async fn paste(&self, text: &str) -> Result<(), TypeError> {
         // An escape code could end the paste and type the rest.
@@ -257,7 +268,7 @@ pub async fn copied(name: &str) -> Option<String> {
 }
 
 /// A name that tmux takes as it is: it would expand "#" and end the command at a final ";".
-fn literal(name: &str) -> Result<String, TypeError> {
+pub fn literal(name: &str) -> Result<String, TypeError> {
     let name = name.trim();
     if name.is_empty() || name.chars().count() > MAX_NAME_CHARS || name.chars().any(char::is_control) {
         return Err(TypeError::Invalid("not a name"));
@@ -275,32 +286,41 @@ pub async fn open(cwd: &Path, program: Program, session: Option<&str>) -> io::Re
         None => None,
     };
     let is_new = session.is_some() && existing.is_none();
-    // The shell can tell that the phone opened it.
-    let place = ["-d", "-P", "-F", "#{pane_id}", "-e", "TAMA_CLIENT=phone", "-c"];
+    let place = ["-d", "-P", "-F", "#{pane_id}", FROM_PHONE[0], FROM_PHONE[1], "-c"];
     let target = existing.iter().flat_map(|id| ["-t".to_string(), format!("{id}:")]);
     let mut new_window = Command::new("tmux");
     new_window.args(["-u", "-S", &user_socket(), "new-window"]).args(place).arg(cwd).args(target);
     let window = if is_new { None } else { run(&mut new_window).await.ok() };
     let id = match window {
         Some(id) => id,
-        // tmux, or that session, is not running. In a scope of its own, it outlives the hub's service.
-        None => {
-            let mut tmux = Command::new("systemd-run");
-            tmux.args(["--user", "--scope", "--quiet", "--collect", "tmux", "-u", "-L", "default", "new-session"]);
-            tmux.args(new_name.iter().flat_map(|name| ["-s", name]));
-            run(tmux.args(NEW_SESSION_SIZE).args(place).arg(cwd).env_remove("TMUX")).await?
-        }
+        // tmux, or that session, is not running.
+        None => start_session(new_name.as_deref(), NEW_SESSION_SIZE, cwd, &FROM_PHONE).await?,
     };
     let pane = Pane::new(&user_socket(), id.trim()).ok_or_else(|| io::Error::other("tmux did not say which pane it opened"))?;
     if let Some(command) = program.command() {
-        // Typed into the shell, so the user's own PATH and aliases apply, and the shell stays when it ends.
-        let typing = async {
-            pane.type_text(command).await?;
-            pane.press("Enter").await
-        };
-        typing.await.map_err(|_| io::Error::other("the new pane closed at once"))?;
+        pane.run(command).await?;
     }
     id.trim().trim_start_matches('%').parse().map_err(io::Error::other)
+}
+
+/// In the background, and in a scope of its own: it outlives the hub's service. Returns its pane.
+async fn start_session(name: Option<&str>, (width, height): (u32, u32), cwd: &Path, extra: &[&str]) -> io::Result<String> {
+    let mut tmux = Command::new("systemd-run");
+    tmux.args(["--user", "--scope", "--quiet", "--collect", "tmux", "-u", "-L", "default", "new-session", "-d", "-P", "-F", "#{pane_id}"]);
+    tmux.args(name.iter().flat_map(|name| ["-s", name]));
+    tmux.args(["-x", &width.to_string(), "-y", &height.to_string()]).args(extra).arg("-c").arg(cwd).env_remove("TMUX");
+    Ok(run(&mut tmux).await?.trim().into())
+}
+
+/// Like `start_session`, with a name as the user wrote it.
+pub async fn new_session(name: Option<&str>, size: (u32, u32), cwd: &Path) -> io::Result<String> {
+    let name = name.map(literal).transpose().map_err(|_| io::Error::other("not a session name"))?;
+    start_session(name.as_deref(), size, cwd, &[]).await
+}
+
+/// A command to the user's own tmux server.
+pub async fn user_tmux(args: &[&str]) -> io::Result<String> {
+    run(Command::new("tmux").args(["-u", "-S", &user_socket()]).args(args)).await
 }
 
 /// How tmux names a session in commands: its own name may have characters that mean something else there.

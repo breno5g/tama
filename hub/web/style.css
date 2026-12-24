@@ -246,3 +246,6 @@ pre code { background: none; padding: 0; }
 #voice-settings { margin-block: .75rem; }
 #board-columns { flex: 1; min-height: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(15rem, 1fr); gap: .75rem; overflow: auto; }
 #board-columns ul { padding: 0; list-style: none; }
+#saved-tmux { padding: .75rem; border: 1px solid var(--alert); border-radius: .5rem; }
+#saved-tmux p { margin: 0 0 .5rem; }
+#file-trash { margin-top: 1.5rem; }

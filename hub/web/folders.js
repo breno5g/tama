@@ -40,6 +40,18 @@ byId('file-mention').onclick = () => {
   addToDraft(chosen.sessionId, /\s/.test(chosen.path) ? `"${chosen.path}"` : `@${chosen.path}`)
   status.textContent = 'Está na mensagem do Chat.'
 }
+byId('file-trash').onclick = async () => {
+  const { entry, path, refresh } = chosen
+  const what = entry.is_folder ? `a pasta ${path} e tudo o que há nela` : path
+  if (!await confirmed(`Excluir ${what}? Vai para a lixeira do PC, de onde dá para restaurar.`, 'Excluir')) return
+  const failure = await send('/api/files/trash', { path })
+  if (failure) {
+    status.textContent = failure
+    return
+  }
+  dialog.close()
+  refresh()
+}
 byId('file-rename').onsubmit = async event => {
   event.preventDefault()
   const { path, refresh } = chosen

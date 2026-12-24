@@ -2,6 +2,7 @@ import { byId, confirmed, element, failureOf, follow, projectName, request, send
 
 import { updateOrganizer, organize } from './organize.js'
 import { pref } from './prefs.js'
+import { checkSaved } from './saved.js'
 import { matches } from './search.js'
 
 let panes = []
@@ -55,6 +56,8 @@ export function followPanes(changed) {
   onChange = changed
   close?.()
   close = follow(() => '/api/panes', latest => {
+    // When tmux ends, or starts anew, there may be something to open again.
+    if (!isLoaded || !latest.length || !panes.length) checkSaved()
     panes = latest
     isLoaded = true
     showPanes()

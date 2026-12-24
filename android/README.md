@@ -70,6 +70,11 @@ costuma errar. Os últimos 30 ditados ficam no aparelho, em **Ditados anteriores
 **Uso e custo** mostra na tela inicial os limites do plano e o custo de hoje. Atualiza
 quando há novidade no PC, a cada meia hora ou com um toque.
 
+## Atalhos
+
+Segure o ícone do tama: **Ditar** abre a última conversa já ouvindo, e há também **Última
+conversa** e **Quadro**. Arraste um deles para a tela inicial para ter um botão só dele.
+
 ## Links
 
 `tama://open/t/<sessão do tmux>` abre a sessão no app; `/<número>` no fim escolhe a

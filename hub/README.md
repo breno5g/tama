@@ -91,6 +91,11 @@ Acima das teclas ficam:
 
 Os gestos e os cantos das setas se escolhem em **Editar**.
 
+O hub guarda o desenho do tmux a cada 30 segundos. Se ele fechar, como ao reiniciar o PC,
+a lista oferece **Reabrir**: voltam sessões, janelas, painéis e pastas, e cada Claude
+retoma a sua conversa. Outros programas não voltam; o painel abre com o shell na mesma
+pasta. No PC, `tama-hub restore` faz o mesmo.
+
 Com um teclado físico, as teclas vão direto ao terminal, com Alt como Meta, e a fila de
 botões some até o próximo toque. `Ctrl+Shift+1`, `2` e `3` trocam entre Chat, Terminal
 e Código; `Ctrl+Shift+K` mostra os abertos.
@@ -127,6 +132,9 @@ nunca forçado. Se os dois lados divergiram, o git recusa e nada muda.
 Um arquivo abre com o código colorido. Imagens, vídeos, áudios e PDFs abrem prontos; PDF
 pede o `poppler` no PC. Markdown, SVG e HTML têm **Ver pronto**. Em **Commits**, dá para
 abrir os arquivos como eram.
+
+Em **Arquivos**, **⋯ › Excluir** manda para a lixeira do PC (pede o `gio`, do GNOME). A sua
+pasta pessoal e as que a contêm são recusadas.
 
 No Chat, um bloco `html` ou `svg` do Claude também tem **Ver pronto**. Ele roda isolado:
 não lê a página nem o hub, e não busca nada na rede.
@@ -347,6 +355,8 @@ Rotas do seu tmux (o servidor padrão):
 | `GET /api/prompts?dir=&text=` | o que você já digitou no projeto, do mais novo ao mais velho |
 | `GET /api/files/pdf?path&page` | uma página de um PDF, em PNG |
 | `GET /api/git/tree` e `/api/git/file` `?dir&hash&path` | pasta e arquivo como eram num commit |
+| `POST /api/files/trash` `{"path": "/a/b"}` | manda para a lixeira do PC |
+| `GET /api/saved-tmux` | o tmux que fechou e pode ser reaberto, ou `null`; `POST` em `/restore` reabre e em `/forget` dispensa |
 | `GET /api/panes` | SSE com todos os painéis; `claude` é a sessão que roda em cada um |
 | `POST /api/panes` `{"cwd": "~/projeto", "program": "claude"}` | abre uma janela; `program` é `claude`, `continue` ou `shell`; `session`, se vier, é a sessão do tmux, criada se não existir |
 | `/api/panes/{id}/` com `screen`, `history` ou `keys` | como nas sessões, em qualquer painel |

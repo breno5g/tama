@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:icon="@drawable/shortcut_dictate"
+        android:shortcutId="dictate"
+        android:shortcutLongLabel="@string/shortcut_dictate_long"
+        android:shortcutShortLabel="@string/shortcut_dictate">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="tama://shortcut/dictate"
+            android:targetClass="dev.breno5g.tama.Shortcut"
+            android:targetPackage="dev.breno5g.tama" />
+    </shortcut>
+    <shortcut
+        android:icon="@drawable/shortcut_last"
+        android:shortcutId="last"
+        android:shortcutLongLabel="@string/shortcut_last_long"
+        android:shortcutShortLabel="@string/shortcut_last">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="tama://shortcut/last"
+            android:targetClass="dev.breno5g.tama.Shortcut"
+            android:targetPackage="dev.breno5g.tama" />
+    </shortcut>
+    <shortcut
+        android:icon="@drawable/shortcut_board"
+        android:shortcutId="board"
+        android:shortcutLongLabel="@string/shortcut_board_long"
+        android:shortcutShortLabel="@string/shortcut_board">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="tama://shortcut/board"
+            android:targetClass="dev.breno5g.tama.Shortcut"
+            android:targetPackage="dev.breno5g.tama" />
+    </shortcut>
+</shortcuts>

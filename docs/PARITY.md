@@ -17,12 +17,12 @@ mude só o estado. "Hub" é o `hub/`; "V1" é o app de terminal, que continua co
 |---|---|---|---|---|---|
 | 1. Conexão e rede | 4 | 0 | 0 | 13 | 17 |
 | 2. Terminal | 15 | 1 | 0 | 2 | 18 |
-| 3. tmux e outros multiplexadores | 8 | 0 | 0 | 6 | 14 |
+| 3. tmux e outros multiplexadores | 9 | 0 | 0 | 5 | 14 |
 | 4. Barra lateral | 9 | 0 | 0 | 2 | 11 |
 | 5. Chat | 24 | 0 | 0 | 0 | 24 |
 | 6. Central de agentes | 14 | 1 | 0 | 0 | 15 |
 | 7. Notificações | 13 | 0 | 0 | 0 | 13 |
-| 8. Código | 9 | 1 | 0 | 1 | 11 |
+| 8. Código | 10 | 0 | 0 | 1 | 11 |
 | 9. Anexos e voz | 7 | 0 | 0 | 2 | 9 |
 | 10. Preview | 5 | 0 | 0 | 3 | 8 |
 | 11. Gestos e runas | 2 | 0 | 0 | 3 | 5 |
@@ -31,8 +31,8 @@ mude só o estado. "Hub" é o `hub/`; "V1" é o app de terminal, que continua co
 | 14. Hub no PC | 9 | 0 | 0 | 3 | 12 |
 | 15. Segurança | 6 | 0 | 0 | 2 | 8 |
 | 16. App e aparência | 4 | 0 | 0 | 6 | 10 |
-| 17. Recursos do iPhone | 1 | 0 | 0 | 4 | 5 |
-| **Total** | **132** | **3** | **0** | **59** | **194** |
+| 17. Recursos do iPhone | 1 | 1 | 0 | 3 | 5 |
+| **Total** | **134** | **3** | **0** | **57** | **194** |
 
 ## 1. Conexão e rede
 
@@ -98,7 +98,7 @@ Fontes: [matriz](https://getmoshi.app/docs/multiplexer), [tmux](https://getmoshi
 | MUX-07 | Opções do tmux | Aplicar título, mouse e barra ao conectar; prefixo configurável; sockets extras | ➖ seu tmux.conf já cuida disso | 5 |
 | MUX-08 | Lançador de projeto | `tama-hub <pasta>` abre ou retoma o tmux do projeto | ✅ `tama-hub <pasta>` | 4 |
 | MUX-09 | Links diretos | Abrir sessão, janela ou painel por URL (`tama://`) | ✅ `tama://open/…` | 5 |
-| MUX-10 | Salvar e restaurar | Layout e conversas voltam depois de reiniciar o PC | ➖ fora do uso atual | 6 |
+| MUX-10 | Salvar e restaurar | Layout e conversas voltam depois de reiniciar o PC | ✅ layout, pastas e conversas do Claude; outros programas não | 6 |
 | MUX-11 | Zellij | Detectar, listar, trocar abas, aprovar | ➖ você usa tmux | 6 |
 | MUX-12 | Herdr e Herdr Core | Idem, com o estado dos agentes | ➖ você usa tmux | 6 |
 | MUX-13 | Rex | Idem | ➖ você usa tmux | 6 |
@@ -212,7 +212,7 @@ Fontes: [diff](https://getmoshi.app/docs/diff-viewer), [arquivos](https://getmos
 | CODE-07 | Navegar arquivos | Árvore ao vivo, com sintaxe colorida, também em commits antigos | ✅ | 5 |
 | CODE-08 | Prévia de imagem, vídeo e PDF | Alternando com o código-fonte | ✅ PDF pede o poppler no PC | 5 |
 | CODE-09 | Enviar e baixar | Arquivos para uma pasta; pasta baixa como zip | ✅ | 5 |
-| CODE-10 | Renomear, excluir, copiar caminho | Com confirmação ao excluir | 🟡 falta excluir | 5 |
+| CODE-10 | Renomear, excluir, copiar caminho | Com confirmação ao excluir | ✅ excluir manda para a lixeira do PC | 5 |
 | CODE-11 | Limites de acesso | Só a home e pastas de agentes ativos; exceções e itens ocultos configuráveis | ➖ quem tem acesso já tem um terminal, que abre tudo | 5 |
 
 ## 9. Anexos e voz
@@ -225,11 +225,11 @@ Fontes: [imagens](https://getmoshi.app/docs/image-paste), [voz](https://getmoshi
 | INPUT-02 | Marcar imagem | Recortar e desenhar, com desfazer | ✅ | 5 |
 | INPUT-03 | Ditado | Fala vira texto no campo, revisável antes de enviar | ✅ ² | 4 |
 | INPUT-04 | Ditado no aparelho | Modelo offline (Whisper ou Parakeet), sem mandar áudio para fora | ✅ pelo reconhecedor do Android; sem o idioma baixado, só com o seu aceite usa o online | 5 |
-| INPUT-05 | Ditado com chave própria | Provedor à escolha ou endpoint compatível com OpenAI | ➖ exige pagar um serviço externo | 6 |
+| INPUT-05 | Ditado com chave própria | Provedor à escolha ou endpoint compatível com OpenAI | ➖ aceitaria um servidor seu, mas o ditado do Android já cobre | 6 |
 | INPUT-06 | Ajustes do ditado | Idioma, envio automático, troca de palavras, repetir se falhar | ✅ | 5 |
 | INPUT-07 | Histórico de ditado | Rever e reenviar | ✅ | 5 |
 | INPUT-08 | Ler resposta em voz alta | Voz do sistema, pulando código e tabelas | ✅ | 5 |
-| INPUT-09 | Vozes externas | ElevenLabs, Gemini ou servidor próprio | ➖ exige pagar um serviço externo | 6 |
+| INPUT-09 | Vozes externas | ElevenLabs, Gemini ou servidor próprio | ➖ aceitaria um servidor seu, mas a voz do Android já cobre | 6 |
 
 ² Além do botão, o microfone do teclado do Android já dita em qualquer campo de texto.
 
@@ -349,7 +349,7 @@ equivalente. O aviso ao vivo da tela de bloqueio está em PUSH-04.
 | OS-01 | [Apple Watch](https://getmoshi.app/docs/apple-watch): aprovar, responder e ditar | Wear OS | ➖ pede um aparelho que você não usa | 6 |
 | OS-02 | Mostrador do relógio com uso | Complicação do Wear OS | ➖ pede um aparelho que você não usa | 6 |
 | OS-03 | Widgets de uso e custo | Widgets do Android | ✅ limites do plano e custo de hoje | 5 |
-| OS-04 | [Siri e Atalhos](https://getmoshi.app/docs/siri-shortcuts): mandar e ouvir por voz | Atalhos do app e assistente do Android | ➖ pede um aparelho que você não usa | 6 |
+| OS-04 | [Siri e Atalhos](https://getmoshi.app/docs/siri-shortcuts): mandar e ouvir por voz | Atalhos do app e assistente do Android | 🟡 atalhos no ícone: ditar, última conversa e quadro; falta o assistente | 6 |
 | OS-05 | [CarPlay](https://getmoshi.app/docs/carplay) | Android Auto | ➖ pede um aparelho que você não usa | 6 |
 
 ## Fora da paridade
@@ -368,8 +368,8 @@ algo mudar, como um segundo PC ligado ou outro agente, o item volta para ⬜.
 
 Três continuam parciais:
 
-- **CODE-10:** falta excluir arquivos. Uma checagem automática recusou a exclusão pelo
-  celular durante o desenvolvimento; ela só entra se você pedir.
+- **OS-04:** o ícone do app tem atalhos, mas falar com o assistente do Android ainda não
+  chega ao tama.
 - **AGENT-12:** o Claude Code não informa a semana por modelo.
 - **TERM-14:** a tela cheia não tem o anel de botões.
 

@@ -177,8 +177,25 @@ function followName() {
   location.replace(pane ? hrefOf(pane) : '#/')
 }
 
+/** A shortcut of the app icon, once what it needs is known. */
+let wantsDictation = false
+function followShortcut() {
+  const [, name] = location.hash.match(/^#\/(last|dictate|board)$/) ?? []
+  if (!name || !isStateKnown) return
+  if (name === 'board') {
+    location.replace('#/')
+    if (!byId('board').open) byId('open-board').click()
+    return
+  }
+  const latest = state.sessions.toSorted((a, b) => b.updated_at - a.updated_at)[0]
+  if (latest) view = 'chat'
+  wantsDictation = Boolean(latest) && name === 'dictate'
+  location.replace(latest ? `#/s/${latest.id}` : '#/')
+}
+
 function render() {
   followName()
+  followShortcut()
   leaveIfGone()
   const paneId = openPaneId()
   const pane = paneId && paneById(Number(paneId))
@@ -208,6 +225,10 @@ function render() {
   showItem()
   showMap()
   showBoard(boardGroups)
+  if (wantsDictation && openSession() && view === 'chat') {
+    wantsDictation = false
+    byId('dictate').click()
+  }
 }
 
 function renderPane(id, pane) {

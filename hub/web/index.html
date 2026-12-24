@@ -267,6 +267,7 @@
     <label>Nome <input id="file-name" required maxlength="255" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
     <button>Renomear</button>
   </form>
+  <button id="file-trash">Excluir…</button>
 </dialog>
 
 <dialog id="board" class="sheet" aria-labelledby="board-title">
@@ -410,6 +411,14 @@
   </details>
   <section id="terminals" aria-labelledby="terminals-title">
     <h2 id="terminals-title">Terminais do tmux</h2>
+    <div id="saved-tmux" hidden>
+      <p></p>
+      <div class="row">
+        <button id="saved-restore">Reabrir</button>
+        <button id="saved-forget">Dispensar</button>
+      </div>
+      <p id="saved-status" role="status"></p>
+    </div>
     <div id="panes"></div>
   </section>
   <details id="usage">

@@ -74,4 +74,11 @@
     <string name="widget_at">Visto %1$s · tocar atualiza</string>
     <string name="widget_offline">Sem resposta do PC · tocar tenta de novo</string>
     <string name="widget_unpaired">Abra o tama e conecte ao PC</string>
+
+    <string name="shortcut_dictate">Ditar</string>
+    <string name="shortcut_dictate_long">Ditar para a última conversa</string>
+    <string name="shortcut_last">Última conversa</string>
+    <string name="shortcut_last_long">Abrir a última conversa</string>
+    <string name="shortcut_board">Quadro</string>
+    <string name="shortcut_board_long">Abrir o quadro das sessões</string>
 </resources>
