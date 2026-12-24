@@ -1,0 +1,69 @@
+# DESIGN.md · tama V2
+
+> Se este arquivo e o código discordarem, o código vale até a pessoa decidir. Anote o conflito em Perguntas em aberto.
+
+Vale para a V2: a página do hub (`hub/web`) e o app Android. A V1, no terminal, mantém o visual e os bichos dela.
+
+## Produto
+
+Central para acompanhar e responder, do celular ou do tablet, às conversas do Claude Code que rodam no computador.
+Trabalho da tela mais usada: mostrar o que espera por você e deixar responder ali mesmo.
+
+## Público e voz
+
+- O autor, longe do computador (assumido: uma pessoa só).
+- Português (Brasil) e inglês, como a V1. O que vem do Claude aparece no idioma em que veio.
+- Frases curtas. Botões dizem o que acontece ("Permitir edição"). Erros são diretos, sem piada (regra da família).
+
+## Clima
+
+Sólido, preciso, premium (da família). Nunca como: um painel SaaS, um tema hacker ou neon, uma lista de JSON.
+
+## Marca
+
+Design system source: `~/Development/projects/design-system` (Graticule). O app carrega a marca inteira: superfícies,
+cores e fontes próprias, claro e escuro. As peças móveis entraram lá em 2026-12-24
+(`guide-mobile.html`); `design/v2/mobile.css` guarda só o que é do tama.
+
+## Referências
+
+- **Moshi** (getmoshi.app). Pegar: conversas agrupadas pelo que pedem; responder da lista; ações resumidas que abrem;
+  uma fila só de teclas no terminal; colunas ajustáveis no tablet. Evitar: verde em tudo; aprovar edição vendo só o
+  nome do arquivo; falha de conexão calada; linhas largas demais; diff cortado.
+- As referências do Graticule (PrimoDock, Nothing, Playdate e Panic) valem aqui.
+
+## Restrições
+
+- Android 12 ou mais novo, celular a partir de 360 px e tablet nos dois sentidos. A tela é uma página dentro do app.
+- Toque de 44 px de altura; contraste AA; tudo com nome para leitor de tela; respeita movimento reduzido.
+- Uma coluna no celular, duas no tablet em pé (a partir de 700 px), três deitado (a partir de 1100 px).
+- As fontes precisam ir junto com o hub: a página não busca nada fora dele.
+
+## Decisões
+
+- 2026-12-24 — Base no Graticule, a pedido do autor, que quer usar este primeiro app móvel para melhorar o sistema.
+- 2026-12-24 — O protótipo não altera o design system: as peças novas ficam em `design/v2/mobile.css` até a aprovação.
+- 2026-12-24 — O pedido traz a prova: o diff ou o comando inteiro, com quebra de linha, junto dos botões.
+- 2026-12-24 — O autor viu três caminhos mais próximos do Moshi (caixa de entrada, uma de cada vez, sem tela inicial) e
+  manteve a primeira versão, no estilo atual do Graticule.
+- 2026-12-24 — Organização: início para conversas, Computador para o que é do PC, Ajustes para preferências. Tocar no título
+  da conversa abre as opções dela. Opções e confirmações abrem numa folha, embaixo no celular e no centro no tablet.
+- 2026-12-24 — As peças seguem a largura do painel, não a da tela. Teclas do terminal: sete num painel estreito, separadas por
+  uso (o autor achou as oito coladas), dez a partir de 700 px, e o resto em "Mais teclas".
+- 2026-12-24 — Com menos de 560 px de altura (teclado aberto, celular deitado) o pedido entra na conversa e rola com ela, com o
+  diff inteiro antes dos botões. Só a barra do app e a caixa de mensagem ficam presas.
+- 2026-12-24 — Toda tela é conferida também com a letra "Muito grande" e com nomes longos. Nome longo quebra ou termina em "…",
+  nunca empurra a tela. Letra maior pede tokens em rem no app; no protótipo é um atalho em `scaleText()`.
+- 2026-12-24 — Numa folha que rola, a ação principal fica presa embaixo. Folha com três ações rola inteira.
+- 2026-12-24 — "Terminal" e "código" continuam como dois botões na barra da conversa, mesmo cortando o título no celular: o autor
+  prefere os dois a um toque.
+- 2026-12-24 — Visual do protótipo confirmado pelo autor. Peças móveis aprovadas e levadas ao Graticule: 9 peças, 3
+  variantes e 4 valores, com a JetBrains Mono para código, sem ligaduras. O protótipo passou a usar as oficiais.
+- 2026-12-24 — O que espera por você aparece sempre no início, inclusive a pergunta de um script.
+- 2026-12-24 — Âmbar espera você, jade está ao vivo ou deu certo, vermelho falhou. Sem conexão, nada fica em jade "ao vivo".
+
+## Perguntas em aberto
+
+- Mascote: o protótipo usa a coruja da família. A V1 tem 11 bichos, à escolha; eles entram na V2?
+- Os três quadrados do medidor contam passos na família. Uma conversa do Claude não tem total de passos: o que contar?
+- O nome "tama" fica, ou o app entra na família com nome de instrumento?

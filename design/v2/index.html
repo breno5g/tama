@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tama V2 · protótipo</title>
+<link rel="stylesheet" href="../../../design-system/tokens.css">
+<link rel="stylesheet" href="../../../design-system/components.css">
+<style>
+body { margin: 0; background: var(--color-surface-raised); color: var(--color-text); font: var(--text-body); display: grid; grid-template-columns: 248px minmax(0, 1fr); height: 100vh; }
+aside { overflow: auto; background: var(--color-surface); border-right: 1px solid var(--color-border); padding: 18px 8px 32px; } aside .wordmark { padding: 0 10px; } aside .nav { width: auto; }
+.nav-item { min-height: 32px; border: 0; background: none; text-align: left; width: 100%; } .nav-item:hover:not(.is-selected) { background: var(--color-tint-hover-soft); } .nav-item:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+.right { overflow: auto; } .bar { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: end; gap: 12px 20px; padding: 14px 24px; background: var(--color-surface); border-bottom: 1px solid var(--color-border); }
+fieldset { border: 0; margin: 0; padding: 0; } legend, .top { font: var(--text-small); color: var(--color-text-muted); padding: 0 0 4px; display: block; }
+.segmented label { position: relative; padding: 0 12px; white-space: nowrap; min-height: 32px; } .segmented input { position: absolute; opacity: 0; } .segmented label:has(:checked) { color: var(--color-text); background: var(--color-tint-selected); border-color: var(--color-accent); } .segmented label:has(:focus-visible) { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+select.input { width: auto; min-height: 40px; padding: 6px 10px; } option { background: var(--color-surface); } .bar .btn { margin-left: auto; text-decoration: none; min-height: 40px; }
+#stage { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 32px 24px; padding: 28px 24px 56px; } #stage h2 { flex: 1 0 100%; margin: 12px 0 -14px; font: var(--text-heading); }
+figure { margin: 0; } figcaption { font: var(--text-small); color: var(--color-text-muted); padding: 0 0 8px; }
+.device { position: relative; overflow: hidden; border-radius: 22px; outline: 1px solid var(--color-border-hover); background: var(--color-bg); } iframe { display: block; border: 0; transform-origin: 0 0; }
+.device button { position: absolute; inset: 0; width: 100%; background: none; border: 0; border-radius: 22px; } .device button:is(:hover, :focus-visible) { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+</style>
+</head>
+<body>
+<aside><span class="wordmark">tama</span><nav class="nav" id="nav" aria-label="Telas"></nav></aside>
+<div class="right"><form class="bar" id="bar">
+  <div><label class="top" for="scene">Situação</label><select class="input" id="scene" name="scene"><option value="edit">Pedido de edição</option><option value="command">Pedido de comando</option><option value="question">Pergunta</option><option value="plan">Plano para aprovar</option><option value="script">Pergunta de um script</option><option value="working">Trabalhando</option><option value="done">Terminou</option><option value="calm">Nada ao vivo</option><option value="offline">Sem conexão</option><option value="empty">Primeiro uso</option></select></div>
+  <fieldset><legend>Tema</legend><div class="segmented"><label><input type="radio" name="theme" value="dark" checked>Escuro</label><label><input type="radio" name="theme" value="light">Claro</label></div></fieldset>
+  <div><label class="top" for="device">Aparelho</label><select class="input" id="device" name="device"><option value="all">Celular e tablets</option><option value="phone">Celular, 390 × 844</option><option value="small">Celular estreito, 360 × 740</option><option value="keyboard">Celular com teclado aberto</option><option value="lying">Celular deitado</option><option value="portrait">Tablet em pé</option><option value="landscape">Tablet deitado</option></select></div>
+  <div><label class="top" for="texto">Letra</label><select class="input" id="texto" name="texto"><option value="0">Pequena</option><option value="1" selected>Normal</option><option value="2">Grande</option><option value="3">Muito grande</option></select></div>
+  <a class="btn btn-secondary" id="alone" target="_blank" href="app.html">Abrir só a tela</a></form>
+<div id="stage"></div></div>
+<script>
+const P = 'screen=page&page=', C = 'screen=chat&sheet=';
+const GROUPS = [
+  ['Conversas', [['Início', 'screen=home'], ['Conversa', 'screen=chat'], ['Terminal', 'screen=chat&view=term'], ['Opções da conversa', C + 'conversa'], ['Abertos aqui', C + 'abertos'], ['Suas mensagens', C + 'mensagens'], ['Voltar no tempo', C + 'voltar'], ['Em segundo plano', P + 'segundo'], ['Subagente', P + 'subagente'], ['Saída de um comando', P + 'saida'], ['Nova conversa', 'screen=home&sheet=nova'], ['Buscar', P + 'buscar'], ['Quadro', P + 'quadro'], ['Avisos e tarefas', P + 'avisos'], ['Arquivadas', P + 'arquivadas']]],
+  ['Escrever', [['Anexar e atalhos', C + 'anexar'], ['Skills e comandos', C + 'skills'], ['Ditado', C + 'ditado'], ['Marcar a imagem', P + 'marcar'], ['Atalhos do terminal', 'screen=chat&view=term&sheet=atalhos'], ['Colar no terminal', 'screen=chat&view=term&sheet=colar']]],
+  ['Código', [['Mudanças', 'screen=code&code=1'], ['Comentar uma linha', 'screen=code&code=1&sheet=comentar'], ['Arquivos', 'screen=code&code=1&tab=files'], ['Um arquivo', 'screen=code&code=1&tab=files&file=package.json'], ['Opções do arquivo', 'screen=code&code=1&sheet=arquivo'], ['Histórico', 'screen=code&code=1&tab=history'], ['Branches e PRs', 'screen=code&code=1&tab=branches']]],
+  ['Computador', [['Computador', P + 'computador'], ['Terminais', P + 'terminais'], ['Organizar o tmux', P + 'organizar'], ['Servidores locais', P + 'servidores'], ['Prévia do site', P + 'previa'], ['Saúde do PC', P + 'saude'], ['Uso e custo', P + 'uso']]],
+  ['Ajustes', [['Ajustes', P + 'ajustes'], ['Aparência e lista', P + 'aparencia'], ['Uma escolha', P + 'aparencia&sheet=escolha-tema'], ['Notificações', P + 'notificar'], ['Terminal e gestos', P + 'teclas'], ['Tecla da barra', P + 'teclas&sheet=tecla'], ['Voz e ditado', P + 'voz'], ['Opções do hub', P + 'hub'], ['Aparelhos', P + 'aparelhos'], ['Tirar o acesso', P + 'aparelhos&sheet=revogar']]],
+  ['No Android', [['Ligar ao computador', P + 'parear'], ['Confirmar o par', P + 'parear&sheet=parear'], ['Bloqueio', P + 'bloqueio'], ['Avisos na tela de bloqueio', P + 'notificacoes'], ['Widget e atalhos', P + 'widget']]],
+];
+const DEVICES = { phone: ['Celular', 390, 844], small: ['Celular estreito', 360, 740], keyboard: ['Celular com teclado aberto', 390, 430], lying: ['Celular deitado', 844, 390], portrait: ['Tablet em pé', 824, 1318], landscape: ['Tablet deitado', 1318, 824] };
+const bar = document.getElementById('bar'), stage = document.getElementById('stage'), nav = document.getElementById('nav');
+const SCREENS = GROUPS.flatMap(([, items]) => items);
+let current = Number(new URLSearchParams(location.search).get('tela') ?? -1);
+const address = query => `app.html#${query}&scene=${bar.elements.scene.value}&theme=${bar.elements.theme.value}&texto=${bar.elements.texto.value}`;
+const frame = (name, query, [, width, height], scale, over = '') => `<div class="device" style="width:${width * scale}px;height:${height * scale}px"><iframe loading="lazy" title="${name}" ${over ? 'tabindex="-1"' : ''} src="${address(query)}" style="width:${width}px;height:${height}px;transform:scale(${scale})"></iframe>${over}</div>`;
+function draw() {
+  let n = -1;
+  nav.innerHTML = `<button class="nav-item ${current < 0 ? 'is-selected' : ''}" data-n="-1">Ver todas<span class="count">${SCREENS.length}</span></button>` + GROUPS.map(([title, items]) => `<div class="nav-section">${title}</div>${items.map(([name]) => `<button class="nav-item ${++n === current ? 'is-selected' : ''}" data-n="${n}">${name}</button>`).join('')}`).join('');
+  const chosen = bar.elements.device.value, room = stage.clientWidth - 48;
+  if (current < 0) {
+    const device = DEVICES[chosen === 'all' ? 'phone' : chosen], scale = Math.min(1, (({ portrait: 380, landscape: 560, lying: 560 })[chosen] ?? 250) / device[1]);
+    n = -1;
+    stage.innerHTML = GROUPS.map(([title, items]) => `<h2>${title}</h2>${items.map(([name, query]) => `<figure><figcaption>${name}</figcaption>${frame(name, query, device, scale, `<button data-n="${++n}" aria-label="Abrir ${name}"></button>`)}</figure>`).join('')}`).join('');
+  } else {
+    const [name, query] = SCREENS[current], shown = chosen === 'all' ? [DEVICES.phone, DEVICES.portrait, DEVICES.landscape] : [DEVICES[chosen]];
+    const scale = Math.min(1, (room - 24 * (shown.length - 1)) / shown.reduce((sum, d) => sum + d[1], 0));
+    stage.innerHTML = shown.map(d => `<figure><figcaption>${d[0]}</figcaption>${frame(`${name}, ${d[0]}`, query, d, scale)}</figure>`).join('');
+  }
+  document.getElementById('alone').href = address(SCREENS[Math.max(0, current)][1]);
+}
+document.addEventListener('click', event => { const el = event.target.closest('[data-n]'); if (!el) return; current = Number(el.dataset.n); draw(); document.querySelector('.right').scrollTop = 0; nav.querySelector('.is-selected').focus(); });
+bar.addEventListener('change', draw); bar.addEventListener('submit', event => event.preventDefault());
+let wait; addEventListener('resize', () => { clearTimeout(wait); wait = setTimeout(draw, 200); });
+draw();
+</script>
+</body>
+</html>
