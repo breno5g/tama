@@ -179,6 +179,8 @@ export async function stream(path, onMessage, signal) {
   }
 }
 
+const REFUSED_RETRY_MS = 15_000
+
 /**
  * Keeps a stream open while the page is visible, until the returned function is
  * called. `path` is asked again for each connection, so it can say where to
@@ -187,7 +189,8 @@ export async function stream(path, onMessage, signal) {
 export function follow(path, onMessage, onRefused) {
   let connection
   let isActive = true
-  const retry = () => new Promise(resolve => setTimeout(resolve, RETRY_MS))
+  let wait = RETRY_MS
+  const retry = () => new Promise(resolve => setTimeout(resolve, wait))
   const shown = () => new Promise(resolve => document.addEventListener('visibilitychange', resolve, { once: true }))
   const pause = () => { if (document.hidden) connection?.abort() }
   document.addEventListener('visibilitychange', pause)
@@ -200,7 +203,10 @@ export function follow(path, onMessage, onRefused) {
       connection = new AbortController()
       const response = await stream(path(), message => { if (isActive) onMessage(message) }, connection.signal)
       if (!isActive) return
-      if (response && !response.ok) onRefused(await failureOf(response))
+      const isRefused = response && !response.ok
+      // What was closed on the computer rarely comes back: asking every second would only use the battery.
+      wait = isRefused ? Math.min(wait * 2, REFUSED_RETRY_MS) : RETRY_MS
+      if (isRefused) onRefused(await failureOf(response))
       if (!document.hidden) await retry()
     }
   }

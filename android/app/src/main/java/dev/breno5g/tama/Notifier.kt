@@ -318,8 +318,8 @@ class Notifier(private val context: Context) {
         const val JOB_ID = 5
         const val ALERT_ID = 6
         private const val CONNECTION = "connection"
-        private const val REQUESTS = "requests"
-        private const val FINISHED = "finished"
+        private const val REQUESTS = "requests_vibrating"
+        private const val FINISHED = "finished_vibrating"
         private const val WORKING = "working"
         private const val ALERTS = "alerts"
         private const val SILENT = "silent"
@@ -330,17 +330,30 @@ class Notifier(private val context: Context) {
         private const val PICTURE_PX = 1_024
 
         fun createChannels(context: Context) {
-            context.getSystemService(NotificationManager::class.java).createNotificationChannels(
+            val manager = context.getSystemService(NotificationManager::class.java)
+            manager.createNotificationChannels(
                 listOf(
-                    NotificationChannel(REQUESTS, context.getString(R.string.channel_requests), NotificationManager.IMPORTANCE_HIGH),
-                    NotificationChannel(FINISHED, context.getString(R.string.channel_finished), NotificationManager.IMPORTANCE_DEFAULT),
+                    vibrating(manager, REQUESTS, context.getString(R.string.channel_requests), NotificationManager.IMPORTANCE_HIGH),
+                    vibrating(manager, FINISHED, context.getString(R.string.channel_finished), NotificationManager.IMPORTANCE_DEFAULT),
                     NotificationChannel(ALERTS, context.getString(R.string.channel_alerts), NotificationManager.IMPORTANCE_DEFAULT),
                     NotificationChannel(SILENT, context.getString(R.string.channel_silent), NotificationManager.IMPORTANCE_LOW),
                     NotificationChannel(WORKING, context.getString(R.string.channel_working), NotificationManager.IMPORTANCE_LOW),
                     NotificationChannel(CONNECTION, context.getString(R.string.channel_connection), NotificationManager.IMPORTANCE_MIN),
                 ),
             )
+            listOf(REQUESTS, FINISHED).forEach { manager.deleteNotificationChannel(silentWhenVibrating(it)) }
         }
+
+        /** Up to 0.13 these channels did not vibrate, and Android lets no app change a channel: a new one takes what the user chose. */
+        private fun vibrating(manager: NotificationManager, id: String, name: String, importance: Int): NotificationChannel {
+            val before = manager.getNotificationChannel(silentWhenVibrating(id))
+            return NotificationChannel(id, name, before?.importance ?: importance).apply {
+                enableVibration(true)
+                before?.let { setSound(it.sound, it.audioAttributes) }
+            }
+        }
+
+        private fun silentWhenVibrating(id: String) = id.removeSuffix("_vibrating")
     }
 }
 

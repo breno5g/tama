@@ -103,11 +103,12 @@ cores e fontes próprias, claro e escuro. As peças móveis entraram lá em 2026
   toque duplo espera pelo terceiro), e dois dedos para baixo fecham o teclado. Nenhum toque aperta tecla. Segurar, parar a
   rolagem e tocar num link ou numa seleção não contam.
 - 2026-12-24 — O projeto de uma conversa é o repositório, mesmo quando o Claude está numa subpasta.
+- 2026-12-24 — O app continua a se chamar "tama". Os nove pontos mostram o contexto usado, agora em definitivo.
+- 2026-12-24 — O cartão com linhas, os números grandes e as colunas por dia ficam só no tama, até outro app precisar deles.
+- 2026-12-24 — Pedidos e fins de turno vibram, além de tocar: com o celular no modo Vibrar, um pedido passava despercebido.
+- 2026-12-24 — Mascotes da V2: a coruja, que é o padrão e o ícone, e o gato, o original da V1. Os outros bichos da V1 e os dois
+  esboços guardados no Graticule não entram. Cada aparelho guarda a sua escolha.
 
 ## Perguntas em aberto
 
 - Temas de cor do app: adiados pelo autor. As opções estão em `design/v2/cores.html`.
-- O cartão com linhas, os números grandes e as colunas por dia nasceram aqui (`hub/web/style.css`); levar ao Graticule?
-- Mascote: o protótipo usa a coruja da família. A V1 tem 11 bichos, à escolha; eles entram na V2?
-- Os três quadrados do medidor contam passos na família. Uma conversa do Claude não tem total de passos: o que contar?
-- O nome "tama" fica, ou o app entra na família com nome de instrumento?
