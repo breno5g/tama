@@ -1,84 +1,129 @@
-# tama
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/images/banner-light.svg">
+    <img src="docs/images/banner-dark.svg" width="480" alt="tama, with a pixel-art owl that blinks">
+  </picture>
+</p>
 
-Acompanhe e responda ao Claude Code de longe do computador. E tenha um bichinho
-no terminal.
+<p align="center">Answer Claude Code from your phone. Keep a pet in your terminal.</p>
 
-O tama tem três partes:
+<p align="center">
+  <a href="https://github.com/breno5g/tama/releases/latest"><img src="https://img.shields.io/github/v/release/breno5g/tama?label=android&color=118a5c" alt="Latest Android release"></a>
+  <a href="https://github.com/breno5g/tama/actions/workflows/tests.yml"><img src="https://github.com/breno5g/tama/actions/workflows/tests.yml/badge.svg?branch=main" alt="Tests"></a>
+</p>
 
-| Parte | O que é | Documentação |
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/images/wide-light.png">
+    <img src="docs/images/wide-dark.png" alt="tama on a tablet: the conversations on the left, one waiting for permission to edit a file in the middle, and the changed code on the right.">
+  </picture>
+</p>
+
+Claude Code stops to ask, and you're not at your desk. tama brings the question to your phone, with
+the whole diff or command next to the buttons. The dialog stays open in the terminal too: whoever
+answers first wins, and nothing is ever approved by itself.
+
+It started as a tamagotchi for the terminal, and that pet still lives here.
+
+| Part | What it does | Docs |
 |---|---|---|
-| **Hub** | Roda no PC, acompanha as sessões do Claude Code e serve a página que você abre no celular ou no tablet | [hub/README.md](hub/README.md) |
-| **App Android** | Abre a página do hub e traz notificações que se respondem ali mesmo, voz, câmera e widget | [android/README.md](android/README.md) |
-| **Terminal** | O tamagotchi que deu origem ao projeto: um pet que também fala, pergunta e mostra progresso para os seus scripts | [docs/terminal.md](docs/terminal.md) |
+| **Hub** | Runs on your computer, follows your Claude Code sessions and serves the page you open on the phone | [hub](hub/README.md) |
+| **Android app** | Opens that page and adds notifications you can answer, voice, camera and a widget | [android](android/README.md) |
+| **Terminal pet** | A pixel-art pet that speaks, asks and shows progress for your scripts. Works on its own | [terminal](docs/terminal.md) |
 
-O app precisa do hub. O pet do terminal funciona sozinho.
+<sub>The hub's page, the app and the detailed docs are in Portuguese. The terminal pet speaks Portuguese and English.</sub>
 
-## O que dá para fazer do celular
+## From your phone
 
-- **Responder** a permissões, perguntas e planos, pela notificação ou pela página.
-  O diálogo continua no terminal, e vale quem responder primeiro.
-- **Conversar** com as sessões abertas no tmux: mandar mensagens, fotos e arquivos,
-  ditar, parar o turno ou voltar para antes de uma mensagem.
-- **Usar o terminal**, com teclas e gestos próprios, e organizar janelas e painéis do tmux.
-- **Ver o código**: diffs, arquivos, commits, branches e pull requests.
-- **Abrir servidores locais** do PC e comentar nos elementos da página.
-- **Acompanhar** o uso, o custo, os limites do plano e a saúde do PC.
-- **Receber avisos dos seus scripts**, com `tama-hub notify`, `ask`, `show` e `job`.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/images/list-light.png">
+    <img src="docs/images/list-dark.png" width="32%" alt="The list: a request to edit a file, with its diff and the buttons to deny or allow, above the running conversations.">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/images/chat-light.png">
+    <img src="docs/images/chat-dark.png" width="32%" alt="A conversation: Claude explains the bug and asks to edit the file.">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/images/code-light.png">
+    <img src="docs/images/code-dark.png" width="32%" alt="The uncommitted changes of a project, with coloured code.">
+  </picture>
+</p>
 
-## Começando
+- **Answer** permissions, questions and plans, from the notification or the page.
+- **Talk** to sessions running in tmux: send messages, photos and files, dictate, stop a turn or
+  rewind to an earlier message.
+- **Use the terminal** with your own keys and gestures, and arrange tmux windows and panes.
+- **Read the code**: diffs, files, commits, branches and pull requests.
+- **Open local servers** running on your computer, and comment on the elements of the page.
+- **Keep an eye** on usage, cost, plan limits and the computer's health.
+- **Hear from your scripts** with `tama-hub notify`, `ask`, `show` and `job`.
 
-### Hub e app
+## Getting started
 
-No PC, você precisa de Linux, [Rust](https://rustup.rs), `tmux`, `curl` e
-[Tailscale](https://tailscale.com). No aparelho, de Android 12 ou mais novo e do
-Tailscale na mesma conta.
+You need Linux with [Rust](https://rustup.rs), `tmux`, `curl` and [Tailscale](https://tailscale.com),
+plus a device with Android 12 or newer on the same Tailscale account.
+
+**1. On your computer**
 
 ```bash
 git clone https://github.com/breno5g/tama && cd tama
-cargo install --path hub      # instala o tama-hub
-tama-hub setup                # adiciona os hooks ao Claude Code, com backup
-tama-hub service install      # roda em segundo plano e sobe com o sistema
-tama-hub pair                 # mostra o QR code que conecta o aparelho
+cargo install --path hub      # installs tama-hub
+tama-hub setup                # adds the hooks to Claude Code, with a backup
+tama-hub service install      # runs in the background and starts with the system
+tama-hub pair                 # shows the QR code that connects a device
 ```
 
-No aparelho, instale o `.apk` da
-[última release](https://github.com/breno5g/tama/releases/latest), abra o app e toque em
-**Ler QR code**. Sem o app, a câmera abre a página no navegador, sem notificações.
+**2. On your phone**
 
-Reinicie as sessões do Claude Code que já estavam abertas: só as novas têm os hooks. Se
-algo não funcionar, `tama-hub doctor` diz o que corrigir.
+Install the `.apk` from the [latest release](https://github.com/breno5g/tama/releases/latest), open
+the app and tap **Ler QR code**. Without the app, the camera opens the page in the browser, with no
+notifications.
 
-> Um aparelho pareado aprova comandos e digita nas suas sessões, o que equivale a usar o
-> seu PC. A conversa vai direto de um ao outro pelo Tailscale, e o hub não escuta na rede
-> local. Se perder o aparelho, rode `tama-hub revoke all`.
+**3. Restart the Claude Code sessions that were already open.** Only new ones have the hooks. If
+something doesn't work, `tama-hub doctor` tells you what to fix.
 
-### Pet no terminal
+> [!IMPORTANT]
+> A paired device can approve commands and type in your sessions, which is the same as using your
+> computer. It talks to the hub straight through Tailscale, and the hub doesn't listen on your local
+> network. If you lose the device, run `tama-hub revoke all`.
+
+## The terminal pet
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/images/pets-light.svg">
+    <img src="docs/images/pets-dark.svg" alt="The eleven pets: cat, dog, bunny, dragon, ghost, frog, owl, fox, penguin, octopus and panda.">
+  </picture>
+</p>
+
+Pick one of eleven species, name it, and feed it, wash it or play with it. It gets hungry while you
+work, and it speaks for any program that can run a command:
 
 ```bash
 cargo install --path .
-tama                                               # escolha a espécie e o nome
-tama say "deploy concluído!" --type success        # em outro terminal
-tama ask "subir pra produção?" --options sim,nao   # espera e imprime a resposta
+tama                                             # pick a species and a name
+tama say "deploy finished!" --type success       # from another terminal
+tama ask "ship it?" --options yes,no             # waits, then prints the answer
+tama watch cargo test                            # reports how it went
+tama pomodoro 25m --break 5m                     # the pet naps on your breaks
 ```
 
-São 11 espécies, em português e inglês. O pet também recebe mensagens por HTTP e
-roda no Termux.
+It also takes messages over HTTP and runs on Termux.
 
-## Desenvolvendo
+## Development
 
-| Pasta | Conteúdo | Testes |
+| Folder | What's in it | Tests |
 |---|---|---|
-| `src/` | pet do terminal, em Rust | `cargo test` |
-| `hub/src/` | hub, em Rust | `cd hub && cargo test` |
-| `hub/web/` | página do hub, em JavaScript sem build | `node --test hub/web/` |
-| `android/` | app, em Kotlin | `cd android && ./gradlew testDebugUnitTest lintDebug` |
-| `scripts/` | hooks do Claude Code para o pet e instalação no Termux | |
-| `design/` | protótipos das telas | |
+| `src/` | the terminal pet, in Rust | `cargo test` |
+| `hub/src/` | the hub, in Rust | `cd hub && cargo test` |
+| `hub/web/` | the hub's page, in JavaScript with no build step | `node --test hub/web/` |
+| `android/` | the app, in Kotlin | `cd android && ./gradlew testDebugUnitTest lintDebug` |
+| `scripts/` | Claude Code hooks for the pet, and the Termux setup | |
+| `design/` | prototypes of the screens | |
 
-A action de testes roda tudo isso a cada push. O visual do hub e do app segue o
-[DESIGN.md](DESIGN.md), e o [docs/PARITY.md](docs/PARITY.md) lista os recursos feitos e
-os que ficaram de fora.
+Every push runs all of these tests, and a `v*` tag [publishes the app](android/README.md#lançando-uma-versão).
+[DESIGN.md](DESIGN.md) holds the design decisions, and [docs/PARITY.md](docs/PARITY.md) what's done and
+what was left out.
 
-Uma tag `v*` publica o APK em
-[Releases](https://github.com/breno5g/tama/releases). O passo a passo está em
-[Lançando uma versão](android/README.md#lançando-uma-versão).
+The owl, the colours and the fonts come from **Graticule**, the design system of my family of apps.
