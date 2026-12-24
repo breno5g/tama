@@ -157,7 +157,19 @@ class HubActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         val page = page
-        if (page?.canGoBack() == true) page.goBack() else moveTaskToBack(true)
+        if (page == null) {
+            moveTaskToBack(true)
+            return
+        }
+        val canGoBack = page.canGoBack()
+        page.evaluateJavascript("window.stepBack?.($canGoBack)") { isHandled ->
+            when {
+                isHandled == "true" -> Unit
+                // Neither does an older hub answer, nor a page that did not load.
+                isHandled != "false" && canGoBack -> page.goBack()
+                else -> moveTaskToBack(true)
+            }
+        }
     }
 
     @Deprecated("Deprecated in Java")

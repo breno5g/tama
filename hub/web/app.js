@@ -1,4 +1,5 @@
 import { ago, becomeDevice, byId, element, isApp, projectName, send, stream, takeToken } from './hub.js'
+import './back.js'
 import { followBoard, showBoard } from './board.js'
 import { holdComposer, openChat, showAgents, showCleared, suggest } from './chat.js'
 import { openCode } from './code.js'
