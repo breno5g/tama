@@ -13,6 +13,7 @@ use tokio::signal::unix::{SignalKind, signal};
 use crate::args::{Args, seconds};
 use crate::devices;
 use crate::devices_api;
+use crate::options::Options;
 use crate::preview_api::{Limit, PORTS};
 use crate::scripts::{JobEnd, JobUpdate, NewAlert};
 use crate::scripts_api::{ALERTS, ASKS, JOB_ENDS, JOBS, Question};
@@ -71,6 +72,11 @@ impl Hub {
             _ => Err(io::Error::other(format!("the hub refused {path}"))),
         }
     }
+}
+
+pub fn show_options(options: &Options) -> io::Result<()> {
+    println!("{}", serde_json::to_string_pretty(options)?);
+    Ok(())
 }
 
 /// Without `ports`, only says what they are.

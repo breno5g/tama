@@ -13,26 +13,26 @@ mude só o estado. "Hub" é o `hub/`; "V1" é o app de terminal, que continua co
 
 ## Resumo
 
-| Área | ✅ | 🟡 | ⬜ | Total |
-|---|---|---|---|---|
-| 1. Conexão e rede | 2 | 1 | 14 | 17 |
-| 2. Terminal | 9 | 0 | 9 | 18 |
-| 3. tmux e outros multiplexadores | 4 | 1 | 9 | 14 |
-| 4. Barra lateral | 5 | 1 | 5 | 11 |
-| 5. Chat | 22 | 1 | 1 | 24 |
-| 6. Central de agentes | 12 | 2 | 1 | 15 |
-| 7. Notificações | 13 | 0 | 0 | 13 |
-| 8. Código | 7 | 3 | 1 | 11 |
-| 9. Anexos e voz | 5 | 1 | 3 | 9 |
-| 10. Preview | 5 | 0 | 3 | 8 |
-| 11. Gestos e runas | 1 | 0 | 4 | 5 |
-| 12. Chief | 0 | 1 | 8 | 9 |
-| 13. Outros agentes | 2 | 0 | 3 | 5 |
-| 14. Hub no PC | 4 | 0 | 8 | 12 |
-| 15. Segurança | 6 | 0 | 2 | 8 |
-| 16. App e aparência | 0 | 3 | 7 | 10 |
-| 17. Recursos do iPhone | 0 | 0 | 5 | 5 |
-| **Total** | **97** | **14** | **83** | **194** |
+| Área | ✅ | 🟡 | ⬜ | ➖ | Total |
+|---|---|---|---|---|---|
+| 1. Conexão e rede | 2 | 1 | 14 | 0 | 17 |
+| 2. Terminal | 10 | 0 | 8 | 0 | 18 |
+| 3. tmux e outros multiplexadores | 5 | 1 | 8 | 0 | 14 |
+| 4. Barra lateral | 5 | 1 | 5 | 0 | 11 |
+| 5. Chat | 22 | 1 | 1 | 0 | 24 |
+| 6. Central de agentes | 12 | 2 | 1 | 0 | 15 |
+| 7. Notificações | 13 | 0 | 0 | 0 | 13 |
+| 8. Código | 7 | 3 | 1 | 0 | 11 |
+| 9. Anexos e voz | 5 | 1 | 3 | 0 | 9 |
+| 10. Preview | 5 | 0 | 3 | 0 | 8 |
+| 11. Gestos e runas | 1 | 0 | 4 | 0 | 5 |
+| 12. Chief | 0 | 1 | 8 | 0 | 9 |
+| 13. Outros agentes | 2 | 0 | 3 | 0 | 5 |
+| 14. Hub no PC | 9 | 0 | 3 | 0 | 12 |
+| 15. Segurança | 6 | 0 | 2 | 0 | 8 |
+| 16. App e aparência | 0 | 3 | 7 | 0 | 10 |
+| 17. Recursos do iPhone | 0 | 0 | 5 | 0 | 5 |
+| **Total** | **104** | **14** | **76** | **0** | **194** |
 
 ## 1. Conexão e rede
 
@@ -81,7 +81,7 @@ Fontes: [sessões](https://getmoshi.app/docs/terminal-sessions), [rolagem](https
 | TERM-15 | Mouse por toque | Arrastar e clique direito chegam ao programa, com lupa | ⬜ | 6 |
 | TERM-16 | Campo de composição | Escrever e revisar antes de enviar; Enter opcional; correção automática configurável | ✅ | 2 |
 | TERM-17 | Teclados CJK (IME) | Composição funciona no terminal e no campo de texto | ⬜ | 6 |
-| TERM-18 | Variável de ambiente do cliente | O shell sabe que foi aberto pelo app | ⬜ | 6 |
+| TERM-18 | Variável de ambiente do cliente | O shell sabe que foi aberto pelo app | ✅ `TAMA_CLIENT=phone` | 6 |
 
 ## 3. tmux e outros multiplexadores
 
@@ -96,7 +96,7 @@ Fontes: [matriz](https://getmoshi.app/docs/multiplexer), [tmux](https://getmoshi
 | MUX-05 | Voltar à mesma sessão | Ao reabrir o app, entra na sessão do tmux de antes | ⬜ | 3 |
 | MUX-06 | Zoom no painel e miniatura | Pinça foca um painel; mapa mostra a divisão | 🟡 zoom ao ajustar à tela; falta a miniatura | 4 |
 | MUX-07 | Opções do tmux | Aplicar título, mouse e barra ao conectar; prefixo configurável; sockets extras | ⬜ | 5 |
-| MUX-08 | Lançador de projeto | `tama-hub <pasta>` abre ou retoma o tmux do projeto | ⬜ | 4 |
+| MUX-08 | Lançador de projeto | `tama-hub <pasta>` abre ou retoma o tmux do projeto | ✅ `tama-hub <pasta>` | 4 |
 | MUX-09 | Links diretos | Abrir sessão, janela ou painel por URL (`tama://`) | ⬜ | 5 |
 | MUX-10 | Salvar e restaurar | Layout e conversas voltam depois de reiniciar o PC | ⬜ | 6 |
 | MUX-11 | Zellij | Detectar, listar, trocar abas, aprovar | ⬜ | 6 |
@@ -296,16 +296,16 @@ Fontes: [instalação](https://getmoshi.app/docs/install-moshi-hook), [opções]
 |---|---|---|---|---|
 | HUB-01 | Instalar hooks | Preserva os seus e faz backup | ✅ `tama-hub setup` | 1 |
 | HUB-02 | Remover hooks | Um comando desfaz só o que é nosso | ✅ | 2 |
-| HUB-03 | Hooks só num projeto | Instala no `settings.local.json` da pasta | ⬜ | 5 |
+| HUB-03 | Hooks só num projeto | Instala no `settings.local.json` da pasta | ✅ `setup <pasta>` | 5 |
 | HUB-04 | Rodar como serviço | Sobe com o sistema e reinicia se cair | ✅ | 2 |
 | HUB-05 | Instalação em uma linha | Binário pronto, sem compilar | ⬜ | 5 |
 | HUB-06 | Atualização | Automática, só avisar ou desligada; espera pedidos abertos | ⬜ | 5 |
 | HUB-07 | Diagnóstico | `doctor` diz o que funciona, por quê e como corrigir | ✅ `tama-hub doctor` | 4 |
-| HUB-08 | Opções persistentes | Arquivo de configuração e `set`, também pelo app | ⬜ | 4 |
-| HUB-09 | Ignorar agentes aninhados | Agente aberto por outro não avisa | ⬜ | 5 |
-| HUB-10 | Git em segundo plano | Fetch periódico, desligado por padrão | ⬜ | 6 |
+| HUB-08 | Opções persistentes | Arquivo de configuração e `set`, também pelo app | ✅ `tama-hub set` e na página | 4 |
+| HUB-09 | Ignorar agentes aninhados | Agente aberto por outro não avisa | ✅ | 5 |
+| HUB-10 | Git em segundo plano | Fetch periódico, desligado por padrão | ✅ `fetch_minutes` | 6 |
 | HUB-11 | macOS, WSL e Windows | Além de Linux | ⬜ | 6 |
-| HUB-12 | Skill para agentes | Ensina o agente a preparar o PC para o app | ⬜ | 6 |
+| HUB-12 | Skill para agentes | Ensina o agente a preparar o PC para o app | ✅ `tama-hub skill` | 6 |
 
 ## 15. Segurança
 

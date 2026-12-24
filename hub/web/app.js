@@ -2,6 +2,7 @@ import { becomeDevice, byId, element, isApp, projectName, send, stream, takeToke
 import { holdComposer, openChat, showAgents, suggest } from './chat.js'
 import { openCode } from './code.js'
 import './devices.js'
+import './options.js'
 import { closePane, followPanes, paneById, paneOf, showPanes } from './panes.js'
 import { followSessions } from './preview.js'
 import { showShells } from './shells.js'

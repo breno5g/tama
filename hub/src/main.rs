@@ -13,6 +13,8 @@ mod git;
 mod health;
 mod http;
 mod live;
+mod options;
+mod options_api;
 mod page;
 mod pane;
 mod panes_api;
@@ -20,6 +22,7 @@ mod peer;
 mod presence;
 mod preview;
 mod preview_api;
+mod project;
 mod refusal;
 mod review_api;
 mod rewind;
@@ -55,13 +58,19 @@ use tokio::process::Command;
 use cli::data_dir;
 use devices::Devices;
 use http::Hub;
+use options::Options;
 use preview::Previews;
 
 const DEFAULT_PORT: u16 = 8263; // the TUI's HTTP server owns 8262
 const TAILSCALE_RETRY: Duration = Duration::from_secs(10);
 const USAGE: &str = "usage: tama-hub                     run the hub
-       tama-hub setup               add its hooks to Claude Code
-       tama-hub uninstall           remove its hooks from Claude Code
+       tama-hub <folder>            open the tmux session of a project, or go back to it
+       tama-hub setup [<folder>]    add its hooks to Claude Code, or only to a project
+       tama-hub uninstall [<folder>]
+                                    remove them
+       tama-hub skill               teach Claude Code to use the commands for scripts
+       tama-hub options             show the options
+       tama-hub set <option> <value>
        tama-hub service install     run it in the background, at every login
        tama-hub service uninstall   stop doing that
        tama-hub pair                show the QR code that opens it on the phone
@@ -143,6 +152,7 @@ async fn run(port: u16) -> io::Result<()> {
     println!("hooks: http://127.0.0.1:{port}/hook");
     tokio::spawn(serve_phone(hub.clone(), port));
     tokio::spawn(http::drop_dead_sessions(hub.clone()));
+    tokio::spawn(options_api::fetch_often(hub.clone()));
     screen::restore_all();
     review_api::drop_old_uploads();
     axum::serve(listener, http::local_routes(hub).into_make_service_with_connect_info::<SocketAddr>()).await
@@ -164,8 +174,13 @@ async fn run_command() -> io::Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
         [] => run(port).await,
-        ["setup"] => setup::install(port),
-        ["uninstall"] => setup::uninstall(port),
+        ["setup"] => setup::install(port, None),
+        ["setup", project] => setup::install(port, Some(project.as_ref())),
+        ["uninstall"] => setup::uninstall(port, None),
+        ["uninstall", project] => setup::uninstall(port, Some(project.as_ref())),
+        ["skill"] => setup::install_skill(),
+        ["options"] => cli::show_options(&Options::load()),
+        ["set", name, value] => cli::show_options(&Options::set(name, value)?),
         ["service", "install"] => service::install(port),
         ["service", "uninstall"] => service::uninstall(),
         ["pair"] => pair(port).await,
@@ -180,6 +195,7 @@ async fn run_command() -> io::Result<()> {
         ["statusline", ref original @ ..] => std::process::exit(statusline::run(port, original.first().copied()).await?),
         ["doctor"] => doctor::run(cli::Hub { port }).await,
         ["token"] => devices::load_or_create_shared(&data_dir()?).map(|token| println!("{token}")),
+        [folder] if folder.contains(['/', '.', '~']) || std::path::Path::new(folder).is_dir() => project::open(folder),
         _ => {
             eprintln!("{USAGE}");
             std::process::exit(2);

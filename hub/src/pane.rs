@@ -244,7 +244,8 @@ pub async fn open(cwd: &Path, program: Program, session: Option<&str>) -> io::Re
         None => None,
     };
     let is_new = session.is_some() && existing.is_none();
-    let place = ["-d", "-P", "-F", "#{pane_id}", "-c"];
+    // The shell can tell that the phone opened it.
+    let place = ["-d", "-P", "-F", "#{pane_id}", "-e", "TAMA_CLIENT=phone", "-c"];
     let target = existing.iter().flat_map(|id| ["-t".to_string(), format!("{id}:")]);
     let mut new_window = Command::new("tmux");
     new_window.args(["-u", "-S", &user_socket(), "new-window"]).args(place).arg(cwd).args(target);

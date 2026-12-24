@@ -181,6 +181,25 @@ as perguntas, até você voltar a avisar. Vale para todos os aparelhos e continu
 depois de reiniciar o hub. O que aconteceu no silêncio fica na página, sem
 notificação atrasada.
 
+## Opções
+
+`tama-hub options` mostra e `tama-hub set <opção> <valor>` muda; também em **Opções do
+hub**, na página. Ficam em `~/.local/share/tama/hub-options.json` e valem na hora.
+
+| Opção | Padrão | Efeito |
+|---|---|---|
+| `quiet_when_here` | `on` | não avisa fim de turno enquanto você usa o PC (só no GNOME) |
+| `nested_agents` | `off` | avisa também de agentes abertos por outro agente; desligado, eles nascem silenciados |
+| `fetch_minutes` | `0` | intervalo do `git fetch` nos projetos com sessão aberta; `0` desliga |
+
+Outros comandos:
+
+- `tama-hub <pasta>` abre a sessão do tmux daquele projeto, ou volta a ela.
+- `tama-hub setup <pasta>` põe os hooks só naquele projeto, em `.claude/settings.local.json`.
+- `tama-hub skill` ensina o Claude Code a usar `notify`, `ask` e `job`.
+
+Um terminal aberto pelo celular tem `TAMA_CLIENT=phone` no ambiente.
+
 ## Quando algo não funciona
 
 `tama-hub doctor` confere os programas, o serviço, os hooks, o Tailscale e os
@@ -317,6 +336,7 @@ Rotas do seu tmux (o servidor padrão):
 | `POST /api/files/rename` `{"path": "…", "name": "…"}` | renomeia, sem sobrescrever |
 | `GET /api/usage?days=7&offset_secs=-10800` | gasto por dia e modelo, e as 15 sessões mais caras; até 30 dias, que viram à meia-noite de quem pede |
 | `GET /api/limits` | `five_hour` e `seven_day`, com `used_percentage` e `resets_at`; `null` se desconhecidos |
+| `GET` e `POST /api/options` `{"name": "fetch_minutes", "value": 15}` | mostra e muda as opções |
 | `GET /api/health` | CPU, memória, disco, rede e processos, medidos na hora |
 | `GET /api/servers` | servidores web do seu usuário, e `ports`, as portas permitidas |
 | `POST /api/servers/stop` `{"port": 5173, "pid": 123}` | encerra o processo, se ainda for ele naquela porta |

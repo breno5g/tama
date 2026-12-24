@@ -354,6 +354,20 @@
       <button>Abrir</button>
     </form>
   </details>
+  <details id="options">
+    <summary>Opções do hub</summary>
+    <label><input type="checkbox" name="quiet_when_here"> Não avisar fim de turno enquanto uso o PC</label>
+    <label><input type="checkbox" name="nested_agents"> Avisar também de agentes abertos por outro agente</label>
+    <label>Buscar novidades nos remotos do git
+      <select name="fetch_minutes">
+        <option value="0">Nunca</option>
+        <option value="5">A cada 5 min</option>
+        <option value="15">A cada 15 min</option>
+        <option value="60">A cada hora</option>
+      </select>
+    </label>
+    <p id="options-status" role="status"></p>
+  </details>
   <details id="devices">
     <summary>Aparelhos com acesso</summary>
     <ul></ul>

@@ -28,6 +28,8 @@ use crate::decision::{AnswerError, Decision};
 use crate::devices::{Caller, Devices};
 use crate::devices_api;
 use crate::live;
+use crate::options::Options;
+use crate::options_api;
 use crate::page::page_file;
 use crate::panes_api;
 use crate::peer;
@@ -159,6 +161,7 @@ pub fn api_routes(hub: Arc<Hub>) -> Router {
         .merge(preview_api::routes())
         .merge(usage_api::routes())
         .merge(session_api::routes())
+        .merge(options_api::routes())
         .merge(devices_api::routes())
         .merge(scripts_api::routes())
         .route_layer(middleware::from_fn_with_state(hub.clone(), require_token))
@@ -217,9 +220,20 @@ async fn hook(State(hub): State<Arc<Hub>>, headers: HeaderMap, Json(event): Json
     if event.agent_id.is_none() && event.context_window.is_some() {
         tokio::spawn(live::measure_context(hub.clone(), event.session_id.clone()));
     }
-    let is_user_here = event.ends_turn() && presence::is_in_use().await;
+    let options = Options::load();
+    let is_user_here = event.ends_turn() && options.quiet_when_here && presence::is_in_use().await;
+    let session = event.session_id.clone();
+    let claude = sent("x-claude-pid").parse().ok();
+    let is_nested = || !options.nested_agents && claude.is_some_and(peer::is_nested_claude);
+    let starts_muted = hub.read(|state| state.status(&session).is_none()) && is_nested();
     let id = random_hex(8);
-    let Some(decision) = hub.update(|state| state.apply(event, terminal, is_user_here, id.clone(), epoch_secs())) else {
+    let Some(decision) = hub.update(|state| {
+        let decision = state.apply(event, terminal, is_user_here, id.clone(), epoch_secs());
+        if starts_muted {
+            state.mute(&session, true);
+        }
+        decision
+    }) else {
         return Json(json!({}));
     };
     let _open = OpenRequest { hub, id };

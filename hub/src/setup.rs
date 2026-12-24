@@ -2,7 +2,7 @@
 
 use std::fs;
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::{Map, Value, json};
@@ -108,21 +108,25 @@ pub fn claude_dir() -> io::Result<PathBuf> {
     }
 }
 
-fn settings_path() -> io::Result<PathBuf> {
-    let path = claude_dir()?.join("settings.json");
+/// The user's settings, or those of a project that stay out of its repository.
+fn settings_path(project: Option<&Path>) -> io::Result<PathBuf> {
+    let path = match project {
+        Some(project) => project.canonicalize()?.join(".claude/settings.local.json"),
+        None => claude_dir()?.join("settings.json"),
+    };
     // Follow a dotfiles symlink instead of replacing it.
     if path.exists() { path.canonicalize() } else { Ok(path) }
 }
 
-pub fn install(port: u16) -> io::Result<()> {
-    edit_settings(|settings| add_hooks(settings, port))?;
+pub fn install(port: u16, project: Option<&Path>) -> io::Result<()> {
+    edit_settings(project, |settings| add_hooks(settings, port))?;
     println!("restart open Claude Code sessions so they use the hooks");
     Ok(())
 }
 
 /// Whether installing would change nothing.
 pub fn is_current(port: u16) -> io::Result<bool> {
-    let path = settings_path()?;
+    let path = settings_path(None)?;
     if !path.exists() {
         return Ok(false);
     }
@@ -132,8 +136,8 @@ pub fn is_current(port: u16) -> io::Result<bool> {
     Ok(settings == current)
 }
 
-pub fn uninstall(port: u16) -> io::Result<()> {
-    edit_settings(|settings| {
+pub fn uninstall(port: u16, project: Option<&Path>) -> io::Result<()> {
+    edit_settings(project, |settings| {
         statusline::unwrap(settings)?;
         remove_hooks(settings, port)
     })
@@ -141,14 +145,24 @@ pub fn uninstall(port: u16) -> io::Result<()> {
 
 pub fn follow_limits(port: u16, is_on: bool) -> io::Result<()> {
     let program = std::env::current_exe()?;
-    edit_settings(|settings| match is_on {
+    edit_settings(None, |settings| match is_on {
         true => statusline::wrap(settings, program.to_str().ok_or("the path of tama-hub is not text")?, port),
         false => statusline::unwrap(settings),
     })
 }
 
-fn edit_settings(edit: impl FnOnce(&mut Value) -> Result<(), &'static str>) -> io::Result<()> {
-    let path = settings_path()?;
+/// Teaches Claude Code the commands for scripts.
+pub fn install_skill() -> io::Result<()> {
+    let folder = claude_dir()?.join("skills/tama-hub");
+    fs::create_dir_all(&folder)?;
+    let path = folder.join("SKILL.md");
+    fs::write(&path, include_str!("skill.md"))?;
+    println!("wrote {}", path.display());
+    Ok(())
+}
+
+fn edit_settings(project: Option<&Path>, edit: impl FnOnce(&mut Value) -> Result<(), &'static str>) -> io::Result<()> {
+    let path = settings_path(project)?;
     let exists = path.exists();
     let current: Value = if exists { serde_json::from_str(&fs::read_to_string(&path)?)? } else { json!({}) };
     let mut settings = current.clone();
