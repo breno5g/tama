@@ -2,4 +2,8 @@
 <resources>
     <!-- The background of the page, seen behind the system bars and before it loads. -->
     <color name="page">#f6f4ef</color>
+    <!-- The colours of the state, as on the page. -->
+    <color name="live">#0b6e49</color>
+    <color name="waiting">#8a5a12</color>
+    <color name="failed">#a3302b</color>
 </resources>

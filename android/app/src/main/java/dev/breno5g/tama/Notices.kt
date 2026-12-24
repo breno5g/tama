@@ -25,7 +25,7 @@ data class Notices(
     }
 }
 
-data class Request(val id: String, val sessionId: String, val project: String, val tool: String, val ask: Ask) {
+data class Request(val id: String, val sessionId: String, val project: String, val tool: String, val ask: Ask, val title: String? = null) {
     companion object {
         fun parse(json: JSONObject) = Request(
             id = json.getString("id"),
@@ -33,6 +33,7 @@ data class Request(val id: String, val sessionId: String, val project: String, v
             project = projectName(json.getString("cwd")),
             tool = json.getString("tool_name"),
             ask = Ask.parse(json.getString("tool_name"), json.getJSONObject("tool_input"), json.getString("cwd")),
+            title = json.stringOrNull("title"),
         )
     }
 }
@@ -55,7 +56,7 @@ sealed interface Ask {
 
         fun parse(tool: String, input: JSONObject, folder: String): Ask = when (tool) {
             "AskUserQuestion" -> parseQuestion(input.getJSONArray("questions"))
-            "ExitPlanMode" -> Plan(input.optString("plan"))
+            "ExitPlanMode" -> Plan(plainText(input.optString("plan")))
             else -> {
                 val detail = describe(tool, input, folder)
                 if (fits(detail)) Permission(detail) else OpenToRead
@@ -98,6 +99,7 @@ data class Finished(
     val finishedAt: Long,
     /** The next prompt, as Claude Code suggests it a moment after the turn. */
     val suggestion: String?,
+    val title: String? = null,
 ) {
     /** Each turn has its own notification. */
     val tag get() = "$sessionId@$finishedAt"
@@ -107,21 +109,23 @@ data class Finished(
             sessionId = json.getString("session_id"),
             project = projectName(json.getString("cwd")),
             hasFailed = json.getString("status") == "failed",
-            message = json.stringOrNull("last_message").orEmpty(),
+            message = plainText(json.stringOrNull("last_message").orEmpty()),
             canReply = json.getBoolean("has_terminal"),
             finishedAt = json.getLong("finished_at"),
             suggestion = json.stringOrNull("suggestion"),
+            title = json.stringOrNull("title"),
         )
     }
 }
 
-data class Working(val sessionId: String, val project: String, val prompt: String, val startedAt: Long) {
+data class Working(val sessionId: String, val project: String, val prompt: String, val startedAt: Long, val title: String? = null) {
     companion object {
         fun parse(json: JSONObject) = Working(
             sessionId = json.getString("session_id"),
             project = projectName(json.getString("cwd")),
             prompt = json.stringOrNull("prompt").orEmpty(),
             startedAt = json.getLong("started_at"),
+            title = json.stringOrNull("title"),
         )
     }
 }
@@ -164,6 +168,16 @@ data class Job(val id: String, val title: String, val text: String, val percent:
         )
     }
 }
+
+private val MARKS = Regex("\\*\\*|`|^#+ ", RegexOption.MULTILINE)
+
+/** Without the marks of Markdown, which a notification shows as they are. Never for what is being allowed. */
+fun plainText(markdown: String) = markdown.replace(MARKS, "").trim()
+
+/** The start of what was asked, for a glance. */
+fun glance(text: String) = text.trim().replace(Regex("\\s+"), " ").let { if (it.length > GLANCE_CHARS) it.take(GLANCE_CHARS).trimEnd() + "…" else it }
+
+private const val GLANCE_CHARS = 70
 
 fun projectName(cwd: String) = cwd.trimEnd('/').substringAfterLast('/').ifEmpty { cwd }
 

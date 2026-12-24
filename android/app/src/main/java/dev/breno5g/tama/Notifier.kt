@@ -47,6 +47,9 @@ class Notifier(private val context: Context) {
         .setContentTitle(context.getString(text))
         .setContentIntent(open(null, null))
         .setOngoing(true)
+        // Android hides the summary of a group with one turn, and makes it the header of several.
+        // Without a connection it stands alone, or a turn that may have ended would hide it.
+        .apply { if (text == R.string.connected) setGroup(TURNS).setGroupSummary(true) }
         .build()
 
     @Synchronized
@@ -139,14 +142,16 @@ class Notifier(private val context: Context) {
             Ask.OpenToRead -> context.getString(R.string.wants_permission, request.project, request.tool) to
                 context.getString(R.string.open_to_read)
         }
-        val builder = builder(REQUESTS, title, text, R.string.hidden_request, open(request.sessionId.ifEmpty { null }, request.id), status)
+        val builder = builder(REQUESTS, title, text, R.string.hidden_request, open(request.sessionId.ifEmpty { null }, request.id), status ?: request.title)
+            .setColor(context.getColor(R.color.waiting))
         if (withActions) actions(request).forEach(builder::addAction)
         manager.notify(request.id, REQUEST_ID, builder.build())
     }
 
     private fun post(finished: Finished, status: String? = null, withActions: Boolean = true) {
-        val title = context.getString(if (finished.hasFailed) R.string.failed else R.string.finished, finished.project)
-        val builder = builder(FINISHED, title, finished.message, R.string.hidden_finished, open(finished.sessionId, finished.sessionId), status)
+        val title = context.getString(if (finished.hasFailed) R.string.failed else R.string.finished, finished.title ?: finished.project)
+        val builder = builder(FINISHED, title, finished.message, R.string.hidden_finished, open(finished.sessionId, finished.sessionId), status ?: finished.project)
+            .setColor(context.getColor(if (finished.hasFailed) R.color.failed else R.color.live))
         if (withActions && finished.canReply) {
             val target = Target(finished.tag, FINISHED_ID, "/api/sessions/${finished.sessionId}/message")
             builder.addAction(reply(target, listOfNotNull(finished.suggestion), editsChoice = true))
@@ -156,9 +161,9 @@ class Notifier(private val context: Context) {
     }
 
     private fun post(working: Working, status: String? = null, withActions: Boolean = true) {
-        val title = context.getString(R.string.working, working.project)
         val builder = ongoing(
-            builder(WORKING, title, working.prompt, R.string.hidden_working, open(working.sessionId, working.sessionId), status),
+            builder(WORKING, working.title ?: working.project, glance(working.prompt), R.string.hidden_working, open(working.sessionId, working.sessionId), status ?: context.getString(R.string.working, working.project))
+                .setGroup(TURNS),
             working.startedAt,
         )
         if (withActions) {
@@ -220,6 +225,7 @@ class Notifier(private val context: Context) {
 
     private fun ongoing(builder: Notification.Builder, startedAt: Long) = builder
         .setOngoing(true)
+        .setColor(context.getColor(R.color.live))
         // The phone counts by itself: no message has to wake it up.
         .setUsesChronometer(true)
         .setShowWhen(true)
@@ -317,6 +323,7 @@ class Notifier(private val context: Context) {
         private const val WORKING = "working"
         private const val ALERTS = "alerts"
         private const val SILENT = "silent"
+        private const val TURNS = "turns"
         private const val SEEN_FINISHED = "finished"
         private const val SEEN_ALERTS = "alerts"
         private const val ANSWERED_LINGER_MS = 1_500L

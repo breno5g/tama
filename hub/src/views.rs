@@ -29,6 +29,8 @@ pub struct Notices<'a> {
 pub struct WorkingView<'a> {
     pub session_id: &'a str,
     pub cwd: &'a str,
+    /// What Claude Code calls the conversation, once it does.
+    pub title: Option<&'a str>,
     pub prompt: Option<&'a str>,
     pub started_at: u64,
 }
@@ -37,6 +39,8 @@ pub struct WorkingView<'a> {
 pub struct FinishedView<'a> {
     pub session_id: &'a str,
     pub cwd: &'a str,
+    /// What Claude Code calls the conversation, once it does.
+    pub title: Option<&'a str>,
     pub status: Status,
     pub last_message: Option<&'a str>,
     pub has_terminal: bool,
@@ -69,6 +73,8 @@ pub struct RequestView<'a> {
     /// Empty when a script asks; `cwd` is then its name.
     pub session_id: &'a str,
     pub cwd: &'a str,
+    /// What Claude Code calls the conversation, once it does.
+    pub title: Option<&'a str>,
     pub tool_name: &'a str,
     pub tool_input: &'a Value,
     pub created_at: u64,

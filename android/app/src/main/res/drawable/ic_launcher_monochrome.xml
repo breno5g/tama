@@ -1,0 +1,4 @@
+<!-- A simpler owl: the details of the other one blur in a single colour. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M30,33.5h4v4h-4zM74,33.5h4v4h-4zM30,37.5h48v4h-48zM30,41.5h4v4h-4zM46,41.5h16v4h-16zM74,41.5h4v4h-4zM30,45.5h4v4h-4zM38,45.5h4v4h-4zM50,45.5h8v4h-8zM66,45.5h4v4h-4zM74,45.5h4v4h-4zM30,49.5h4v4h-4zM50,49.5h8v4h-8zM74,49.5h4v4h-4zM30,53.5h8v4h-8zM46,53.5h16v4h-16zM70,53.5h8v4h-8zM30,57.5h20v4h-20zM58,57.5h20v4h-20zM30,61.5h48v4h-48zM34,65.5h40v4h-40zM38,69.5h8v4h-8zM62,69.5h8v4h-8z" />
+</vector>

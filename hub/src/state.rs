@@ -343,6 +343,7 @@ impl State {
             Some(FinishedView {
                 session_id,
                 cwd: &session.cwd,
+                title: session.title.as_deref(),
                 status: session.status,
                 last_message: session.last_message.as_deref(),
                 has_terminal: session.terminal.is_some(),
@@ -358,6 +359,7 @@ impl State {
             Some(WorkingView {
                 session_id,
                 cwd: &session.cwd,
+                title: session.title.as_deref(),
                 prompt: session.last_prompt.as_deref(),
                 started_at: session.started_at?,
             })
@@ -381,6 +383,7 @@ impl State {
                 cwd: request.script.as_deref().unwrap_or_else(|| {
                     self.sessions.get(&request.session_id).map_or("", |session| &session.cwd)
                 }),
+                title: self.sessions.get(&request.session_id).and_then(|session| session.title.as_deref()),
                 tool_name: &request.tool_name,
                 tool_input: &request.tool_input,
                 created_at: request.created_at,

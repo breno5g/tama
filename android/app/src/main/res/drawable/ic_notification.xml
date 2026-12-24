@@ -1,3 +1,4 @@
+<!-- A simpler owl, on whole pixels: the one of the launcher blurs at this size. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M4,3 L8,6 H16 L20,3 V18 A3,3 0 0 1 17,21 H7 A3,3 0 0 1 4,18 Z M8,11 V14 H10 V11 Z M14,11 V14 H16 V11 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M0,2h2v2h-2zM22,2h2v2h-2zM0,4h24v2h-24zM0,6h2v2h-2zM8,6h8v2h-8zM22,6h2v2h-2zM0,8h2v2h-2zM4,8h2v2h-2zM10,8h4v2h-4zM18,8h2v2h-2zM22,8h2v2h-2zM0,10h2v2h-2zM10,10h4v2h-4zM22,10h2v2h-2zM0,12h4v2h-4zM8,12h8v2h-8zM20,12h4v2h-4zM0,14h10v2h-10zM14,14h10v2h-10zM0,16h24v2h-24zM2,18h20v2h-20zM4,20h4v2h-4zM16,20h4v2h-4z" />
 </vector>

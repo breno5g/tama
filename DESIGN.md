@@ -94,13 +94,17 @@ cores e fontes próprias, claro e escuro. As peças móveis entraram lá em 2026
 - 2026-12-24 — Arquivos com etiqueta: a extensão num quadrado, com a cor do tipo de arquivo, longe de verde, âmbar e vermelho.
   As cores do código e o balão neutro continuam como estavam.
 - 2026-12-24 — Nas três colunas, a do meio é um cartão arredondado.
+- 2026-12-24 — Avisos: o título é o nome da conversa e o projeto vai na linha de cima. O pedido aparece em até 70 letras; o
+  que o Claude faz a cada passo fica de fora, porque acordaria o celular a cada ferramenta. Com um turno em andamento,
+  "Conectado ao PC" some.
+- 2026-12-24 — Ícone: a coruja da família sobre jade, escolhida entre ela, o "t" do letreiro e os nove pontos. Na barra do
+  topo e no ícone de uma cor só vai um desenho mais simples, porque os detalhes borram.
 
 ## Perguntas em aberto
 
 - Temas de cor do app: adiados pelo autor. As opções estão em `design/v2/cores.html`.
 - Gestos: toque simples, triplo e deslizar para baixo entram, mas falta fechar como.
 - O cartão com linhas, os números grandes e as colunas por dia nasceram aqui (`hub/web/style.css`); levar ao Graticule?
-
 - Mascote: o protótipo usa a coruja da família. A V1 tem 11 bichos, à escolha; eles entram na V2?
 - Os três quadrados do medidor contam passos na família. Uma conversa do Claude não tem total de passos: o que contar?
 - O nome "tama" fica, ou o app entra na família com nome de instrumento?

@@ -32,9 +32,9 @@
     <string name="wants_permission">%1$s quer usar %2$s</string>
     <string name="asks">%1$s pergunta</string>
     <string name="has_plan">%1$s tem um plano</string>
-    <string name="finished">%1$s terminou</string>
-    <string name="working">%1$s trabalhando</string>
-    <string name="failed">%1$s falhou</string>
+    <string name="finished">Pronto: %1$s</string>
+    <string name="working">trabalhando em %1$s</string>
+    <string name="failed">Falhou: %1$s</string>
     <string name="hidden_request">O PC espera uma resposta</string>
     <string name="hidden_finished">O Claude terminou um turno</string>
     <string name="hidden_working">O Claude está trabalhando</string>
