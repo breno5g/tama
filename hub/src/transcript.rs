@@ -33,6 +33,8 @@ pub enum Entry {
     Finished { duration_ms: u64 },
     Interrupted,
     Compacted,
+    /// What a command of Claude Code itself answered, like /context.
+    Output { text: String },
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -272,6 +274,7 @@ fn entries_of(record: &Value) -> Vec<Entry> {
                 record["durationMs"].as_u64().map(|duration_ms| Entry::Finished { duration_ms }).into_iter().collect()
             }
             Some("compact_boundary") => vec![Entry::Compacted],
+            Some("local_command") => record["content"].as_str().and_then(typed_by_user).into_iter().collect(),
             _ => vec![],
         },
         // A message sent while Claude was working.
@@ -370,6 +373,10 @@ fn typed_by_user(text: &str) -> Option<Entry> {
         "<artifact-content-",
     ];
     let text = text.trim();
+    if let Some(output) = text.strip_prefix("<local-command-stdout>") {
+        let output = without_colours(output.trim_end_matches("</local-command-stdout>").trim_matches('\n'));
+        return (!output.trim().is_empty()).then_some(Entry::Output { text: output });
+    }
     if text.is_empty() || NOTICES.iter().any(|notice| text.starts_with(notice)) {
         return None;
     }
@@ -384,6 +391,13 @@ fn typed_by_user(text: &str) -> Option<Entry> {
         text.into()
     };
     Some(Entry::User { text, at: None })
+}
+
+/// Without the "ESC[1m" of terminals.
+fn without_colours(text: &str) -> String {
+    let mut parts = text.split("\u{1b}[");
+    let start = parts.next().unwrap_or_default().to_string();
+    parts.fold(start, |plain, part| plain + part.split_once(|c: char| c.is_ascii_alphabetic()).map_or("", |(_, rest)| rest))
 }
 
 fn tag<'a>(text: &'a str, name: &str) -> Option<&'a str> {

@@ -258,6 +258,7 @@ function add(chat, entry) {
       if (folder) showPictures(chat.answer, folder)
       return log.append(chat.answer)
     case 'finished': return log.append(marker(`Trabalhou por ${duration(entry.duration_ms)}`))
+    case 'output': return log.append(element('pre', { className: 'output wrap', tabIndex: 0 }, entry.text))
     case 'interrupted': return log.append(marker('Interrompido'))
     case 'compacted': return log.append(marker('Conversa compactada'))
   }

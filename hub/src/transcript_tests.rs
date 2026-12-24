@@ -167,3 +167,14 @@ fn drops_the_prompts_undone_with_rewind() {
     assert_eq!(texts(&news)[1..], ["two, better", "three", "after compacting"]);
     std::fs::remove_file(path).unwrap();
 }
+
+#[test]
+fn shows_what_a_command_of_claude_code_answers() {
+    let record = |content: &str| json!({ "type": "system", "subtype": "local_command", "content": content });
+    let output = |text: &str| vec![Entry::Output { text: text.into() }];
+    assert_eq!(entries_of(&record("<local-command-stdout>\u{1b}[1mContext\u{1b}[22m 20%\n  tools</local-command-stdout>")), output("Context 20%\n  tools"));
+    assert_eq!(entries_of(&user(json!("<local-command-stdout>Goal set</local-command-stdout>"))), output("Goal set"));
+    assert_eq!(entries_of(&record("<local-command-stdout></local-command-stdout>")), vec![]);
+    let command = "<command-name>/rename</command-name>\n<command-args>Teste</command-args>";
+    assert_eq!(entries_of(&record(command)), vec![Entry::User { text: "/rename Teste".into(), at: None }]);
+}

@@ -59,6 +59,10 @@ volta para o campo.
 **Em segundo plano** lista os comandos que o Claude deixou rodando, com a saída e o
 código de saída. **Parar** encerra os processos daquele comando.
 
+Digitar `/` no começo da mensagem lista as skills e os comandos; tocar em um o escreve
+no campo. O que um comando do Claude Code responde, como `/context`, aparece na conversa.
+`/clear` e os que só abrem um menu não estão na lista: use **Nova conversa** e o Terminal.
+
 O **＋** também põe skills, comandos e mensagens anteriores no campo, pula para uma
 mensagem sua e abre alterações, arquivos e servidores.
 

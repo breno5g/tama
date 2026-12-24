@@ -146,6 +146,7 @@ button.app-bar-text { width: calc(100% + 8px); padding-block: 0; }
 #chat .assistant > :last-child { margin-bottom: 0; }
 #chat .assistant :is(ul, ol) { padding-left: 22px; }
 #chat .assistant li + li { margin-top: var(--space-1); }
+#chat .output { margin: 0; padding: var(--space-3); border-radius: var(--radius-sm); background: var(--color-fill-1); font: var(--text-small); font-family: var(--font-mono); }
 #chat .marker { align-self: center; margin: 0; font: var(--text-small); color: var(--color-text-muted); text-align: center; }
 .tool, .thinking, .tasks { font: var(--text-small); color: var(--color-text-muted); }
 .interim > .answer-actions { display: none; }
@@ -167,6 +168,11 @@ button.app-bar-text { width: calc(100% + 8px); padding-block: 0; }
 .dock { position: relative; width: 100%; max-width: calc(var(--width-reading) + 32px); box-sizing: border-box; margin: 0 auto; padding: 0 var(--space-3) var(--space-3); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
 #dock-requests { display: grid; gap: var(--space-2); max-height: 70dvh; overflow: auto; }
 #dock-requests:empty { display: none; }
+#commands { max-height: min(288px, 40dvh); overflow: auto; overscroll-behavior: contain; margin: 0 0 var(--space-2); padding: var(--space-1); list-style: none; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-raised); }
+#commands li { display: grid; align-content: center; min-height: 48px; padding: 0 var(--space-3); border-radius: var(--radius-sm); cursor: default; }
+#commands li[aria-selected=true] { background: var(--color-tint-pressed); }
+#commands :is(strong, small) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#commands small { font: var(--text-small); color: var(--color-text-muted); }
 #dock-shown { display: grid; grid-template-columns: minmax(0, 1fr); max-height: 148px; overflow: auto; margin: 0; padding: 0; list-style: none; }
 #dock-shown:empty { display: none; }
 #dock-shown li { display: flex; align-items: center; gap: var(--space-2); min-height: 48px; padding-left: var(--space-1); }

@@ -1,5 +1,6 @@
 import { fillMessage, goBack, openFolder, pastPrompts, promptsOnScreen } from './chat.js'
 import { byId, element, failureOf, request } from './hub.js'
+import { BUILT_IN, matching, typedCommand } from './slash.js'
 import { dictations, forgetDictations } from './voice.js'
 
 const menu = byId('attach-menu')
@@ -41,7 +42,7 @@ async function load(path, params) {
 }
 
 const has = (text, wanted) => text.toLowerCase().includes(wanted.toLowerCase())
-const BUILT_IN = [{ name: 'compact', description: 'Resume a conversa para liberar contexto' }]
+const commandsOf = async dir => [...BUILT_IN, ...await load('/api/skills', { dir })]
 
 byId('pick-dictation').onclick = () => pick('Ditados neste aparelho', async wanted => {
   const known = dictations()
@@ -52,11 +53,76 @@ byId('pick-dictation').onclick = () => pick('Ditados neste aparelho', async want
 })
 
 byId('pick-skill').onclick = () => {
-  const known = load('/api/skills', { dir: openFolder() })
-  pick('Skills e comandos', async wanted => [...BUILT_IN, ...await known]
+  const known = commandsOf(openFolder())
+  pick('Skills e comandos', async wanted => (await known)
     .filter(({ name, description }) => has(`${name} ${description}`, wanted))
     .map(({ name, description }) => ({ title: `/${name}`, detail: description, onPick: () => fillMessage(typed => `/${name} ${typed}`) })))
 }
+
+const message = byId('message')
+const options = byId('commands')
+/** The commands of the folder open when the "/" was typed. */
+let known
+let chosen = 0
+
+function closeCommands() {
+  known = undefined
+  options.hidden = true
+  options.replaceChildren()
+  message.removeAttribute('aria-activedescendant')
+}
+
+function choose(index) {
+  const rows = [...options.children]
+  chosen = (index + rows.length) % rows.length
+  for (const [at, row] of rows.entries()) row.ariaSelected = at === chosen
+  message.setAttribute('aria-activedescendant', rows[chosen].id)
+  rows[chosen].scrollIntoView({ block: 'nearest' })
+}
+
+function useCommand(name) {
+  closeCommands()
+  message.value = `/${name} `
+  message.dispatchEvent(new Event('input'))
+  message.focus()
+}
+
+async function offerCommands() {
+  const typed = typedCommand(message.value)
+  // With a request open the message is the reason for the "no".
+  if (typed === undefined || byId('composer').classList.contains('is-denying')) return closeCommands()
+  known ??= commandsOf(openFolder()).catch(error => {
+    console.warn('commands', error)
+    return BUILT_IN
+  })
+  const asked = known
+  const found = matching(await asked, typed)
+  if (asked !== known || typed !== typedCommand(message.value)) return
+  options.replaceChildren(...found.map(({ name, description }, index) =>
+    element('li', { id: `command-${index}`, role: 'option', onclick: () => useCommand(name) }, element('strong', {}, `/${name}`), element('small', {}, description))))
+  options.hidden = !found.length
+  if (found.length) choose(0)
+}
+
+message.addEventListener('input', offerCommands)
+message.addEventListener('blur', closeCommands)
+message.addEventListener('focus', offerCommands)
+// Keeps the focus, and the keyboard of the phone, in the message.
+options.onpointerdown = event => event.preventDefault()
+message.addEventListener('keydown', event => {
+  if (options.hidden || event.isComposing) return
+  const act = {
+    ArrowDown: () => choose(chosen + 1),
+    ArrowUp: () => choose(chosen - 1),
+    Enter: () => options.children[chosen].click(),
+    Tab: () => options.children[chosen].click(),
+    Escape: closeCommands,
+  }[event.key]
+  if (!act) return
+  event.preventDefault()
+  event.stopPropagation()
+  act()
+})
 
 byId('pick-prompt').onclick = () => pick('Mensagens anteriores', async text => (await load('/api/prompts', { dir: openFolder(), text }))
   .map(prompt => ({ title: prompt, onPick: () => fillMessage(typed => [typed, prompt].filter(Boolean).join('\n')) })))

@@ -162,11 +162,12 @@
     <form id="composer">
       <p id="composer-status" role="status"></p>
       <button type="button" id="suggestion" class="btn btn-secondary block" hidden></button>
+      <ul id="commands" role="listbox" aria-label="Comandos" hidden></ul>
       <ul id="attachments"></ul>
       <div class="composer">
         <button type="button" id="attach" class="icon-btn touch" aria-label="Anexar e atalhos" title="Anexar e atalhos"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-plus"/></svg></button>
         <button type="button" id="write" class="icon-btn touch" aria-label="Escrever" title="Escrever"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-write"/></svg></button>
-        <textarea id="message" rows="1" aria-label="Mensagem para o Claude" placeholder="Mensagem para o Claude"></textarea>
+        <textarea id="message" rows="1" aria-controls="commands" aria-autocomplete="list" aria-label="Mensagem para o Claude" placeholder="Mensagem para o Claude"></textarea>
         <button type="button" id="dictate" class="icon-btn touch" aria-label="Ditar" title="Ditar" aria-pressed="false" hidden><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-mic"/></svg></button>
         <button id="send" class="icon-btn touch send" aria-label="Enviar" title="Enviar"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-send"/></svg></button>
       </div>
