@@ -45,3 +45,12 @@ test('leaves symbols that are not marks alone', () => {
 test('ends on unfinished input', () => {
   for (const text of ['```', '- ', '|', '| a\n|-', '**', '>', '#', '  x', '- a\n\n']) parse(text)
 })
+
+test('opens files, not code that looks like one', () => {
+  const file = (path, text = path) => ({ type: 'file', path, text })
+  assert.deepEqual(parseInline('see `hub/src/a.rs:12` or [the page](web/app.js) ![shot](/tmp/x.png)'),
+    ['see ', file('hub/src/a.rs:12'), ' or ', file('web/app.js', 'the page'), ' ', file('/tmp/x.png', 'shot')])
+  for (const code of ['state.writing', 'a.rs()', 'npm test', '//a.rs', 'v1.2', '/etc/hosts']) {
+    assert.deepEqual(parseInline(`\`${code}\``), [{ type: 'code', text: code }])
+  }
+})

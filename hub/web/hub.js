@@ -21,6 +21,10 @@ const REASONS = {
   no_folder: 'Essa pasta não existe no PC.',
   no_tmux: 'Não consegui abrir o tmux no PC. Veja o log do hub.',
   no_repository: 'Esta pasta não está num repositório git.',
+  no_file: 'Não achei esse arquivo no PC.',
+  no_image: 'Não achei essa imagem.',
+  binary: 'Este arquivo não é texto nem imagem.',
+  too_big: 'Esta imagem é grande demais.',
   not_working: 'O turno já tinha terminado.',
 }
 

@@ -17,11 +17,12 @@ pub async fn page_file(Path(file): Path<String>) -> Response {
         "code.js" => ("text/javascript", include_str!("../web/code.js")),
         "diff.js" => ("text/javascript", include_str!("../web/diff.js")),
         "chat.js" => ("text/javascript", include_str!("../web/chat.js")),
+        "viewer.js" => ("text/javascript", include_str!("../web/viewer.js")),
         "terminal.js" => ("text/javascript", include_str!("../web/terminal.js")),
         "markdown.js" => ("text/javascript", include_str!("../web/markdown.js")),
         _ => return StatusCode::NOT_FOUND.into_response(),
     };
-    let policy = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+    let policy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src blob: data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
     let headers = [
         (header::CONTENT_TYPE, format!("{kind}; charset=utf-8")),
         (header::CONTENT_SECURITY_POLICY, policy.into()),

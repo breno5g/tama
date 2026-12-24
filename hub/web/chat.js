@@ -1,5 +1,6 @@
 import { byId, element, failureOf, follow, request, send } from './hub.js'
-import { markdown } from './markdown.js'
+import { isFile, markdown } from './markdown.js'
+import { openFile, openImage } from './viewer.js'
 
 const NEAR_END_PX = 80
 
@@ -12,6 +13,8 @@ const drafts = new Map()
 /** Files already on the computer, by session: `{ name, path }`. */
 const attachments = new Map()
 let current
+/** The folder of the open session, where the files Claude mentions are. */
+let folder
 
 const isAtEnd = () => log.scrollHeight - log.scrollTop - log.clientHeight < NEAR_END_PX
 const goToEnd = () => { log.scrollTop = log.scrollHeight }
@@ -42,8 +45,10 @@ function addTool(chat, entry) {
     log.append(chat.group.node)
   }
   const { group } = chat
+  const isPath = isFile(entry.input)
   const card = element('details', {},
     element('summary', {}, element('strong', {}, entry.name), ` ${firstLine(entry.input)}`),
+    ...(isPath ? [element('button', { type: 'button', className: 'file-link', value: entry.input }, 'Abrir o arquivo')] : []),
     element('pre', { className: 'wrap', tabIndex: 0 }, entry.input))
   card.open = detail.value === 'open'
   group.node.open ||= card.open
@@ -99,14 +104,53 @@ function showTask(chat, { id, subject, status }) {
   else node.remove()
 }
 
+// Loaded when it is about to be seen: a long conversation may have hundreds.
+const pictures = new IntersectionObserver(seen => seen.filter(({ isIntersecting }) => isIntersecting).forEach(({ target }) => {
+  pictures.unobserve(target)
+  target.load()
+}))
+
+function addImage(chat, { at, index, tool_id }) {
+  const card = tool_id && chat.tools.get(tool_id)?.card
+  if (tool_id && !card) return
+  const title = tool_id ? 'Imagem da ferramenta' : 'Imagem enviada'
+  const picture = element('button', { type: 'button', className: tool_id ? 'picture' : 'picture sent' }, 'Carregando imagem…')
+  picture.load = async () => {
+    try {
+      const response = await request(`${chat.path}/image?at=${at}&index=${index}`)
+      if (!response.ok) throw new Error(await failureOf(response))
+      const { media_type, data } = await response.json()
+      const src = `data:${media_type};base64,${data}`
+      picture.replaceChildren(element('img', { src, alt: title }))
+      picture.onclick = () => openImage(src, title)
+    } catch (error) {
+      picture.textContent = `${error.message} Toque para tentar de novo.`
+      picture.onclick = picture.load
+    }
+  }
+  if (card) card.append(picture)
+  else log.append(picture)
+  pictures.observe(picture)
+}
+
+/** What Claude says before more work is not the final answer. */
+function markInterim(chat, entry) {
+  if (entry.kind === 'tool' || entry.kind === 'assistant') chat.answer?.classList.add('interim')
+  if (['tool', 'assistant', 'user', 'finished'].includes(entry.kind)) chat.answer = undefined
+}
+
 function add(chat, entry) {
+  markInterim(chat, entry)
+  if (entry.kind === 'image') return addImage(chat, entry)
   if (entry.kind === 'tool') return addTool(chat, entry)
   if (entry.kind === 'result') return addResult(chat, entry)
   if (entry.kind === 'task') return showTask(chat, entry)
   chat.group = undefined
   switch (entry.kind) {
     case 'user': return log.append(element('div', { className: 'user' }, entry.text))
-    case 'assistant': return log.append(element('div', { className: 'assistant' }, ...markdown(entry.text)))
+    case 'assistant':
+      chat.answer = element('div', { className: 'assistant' }, ...markdown(entry.text))
+      return log.append(chat.answer)
     case 'thinking': return log.append(element('details', { className: 'thinking', open: detail.value === 'open' },
       element('summary', {}, 'Raciocínio'), element('div', {}, ...markdown(entry.text))))
     case 'finished': return log.append(marker(`Trabalhou por ${duration(entry.duration_ms)}`))
@@ -123,17 +167,62 @@ function show(chat, { entries, is_partial, next, writing }) {
   entries.forEach(entry => add(chat, entry))
   chat.writing = writing && element('div', { className: 'assistant' }, ...markdown(writing))
   if (chat.writing) log.append(chat.writing)
+  linkAgents(chat)
   if (follows) goToEnd()
   byId('to-end').hidden = isAtEnd()
 }
 
-/** Shows the conversation of a session until another one, or none, is opened. */
-export function openChat(id) {
-  if (current?.id === id) return
+let agents = []
+
+/** From the call that started a subagent to its conversation. */
+function linkAgents(chat) {
+  for (const { id, tool_id } of agents) {
+    const card = chat.tools.get(tool_id)?.card
+    if (chat.agent || !card || card.querySelector('.agent')) continue
+    card.append(element('a', { className: 'agent', href: `#/s/${chat.id}/a/${id}` }, 'Ver a conversa do subagente'))
+  }
+}
+
+/** Lists the subagents of the open session again when `updatedAt` changes. */
+export async function showAgents(updatedAt) {
+  const chat = current
+  const box = byId('agents')
+  if (!chat || chat.agent) {
+    box.hidden = true
+    return
+  }
+  if (chat.agentsAt === updatedAt) return
+  chat.agentsAt = updatedAt
+  const response = await request(`${chat.path}/agents`).catch(() => undefined)
+  if (current !== chat) return
+  if (!response?.ok) {
+    chat.agentsAt = undefined
+    return
+  }
+  agents = await response.json()
+  if (current !== chat) return
+  const working = agents.filter(agent => !agent.is_finished).length
+  box.hidden = !agents.length
+  box.firstChild.textContent = `Subagentes: ${agents.length}${working ? ` · ${working} sem terminar` : ''}`
+  box.lastChild.replaceChildren(...agents.map(({ id, kind, description, is_finished }) => element('li', {},
+    element('a', { href: `#/s/${chat.id}/a/${id}` }, `${is_finished ? '✓' : '▸'} ${description ?? kind} · ${kind}${is_finished ? '' : ' · sem terminar'}`))))
+  linkAgents(chat)
+}
+
+/**
+ * Shows the conversation of a session, or of one of its subagents, until
+ * another one, or none, is opened. `cwd` is where the session works.
+ */
+export function openChat(id, agent, cwd) {
+  folder = cwd
+  if (current?.id === id && current?.agent === agent) return
   if (current) {
-    drafts.set(current.id, message.value)
+    if (!current.agent) drafts.set(current.id, message.value)
     current.close()
   }
+  pictures.disconnect()
+  agents = []
+  byId('agents').hidden = true
   log.replaceChildren()
   byId('to-end').hidden = true
   byId('composer-status').textContent = composer.dataset.held = ''
@@ -143,9 +232,10 @@ export function openChat(id) {
     current = undefined
     return
   }
-  const chat = { id, tools: new Map() }
+  const path = `/api/sessions/${id}${agent ? `/agents/${agent}` : ''}`
+  const chat = { id, agent, path, tools: new Map() }
   chat.close = follow(
-    () => `/api/sessions/${id}/chat${chat.next === undefined ? '' : `?after=${chat.next}`}`,
+    () => `${path}/chat${chat.next === undefined ? '' : `?after=${chat.next}`}`,
     update => show(chat, update),
     failure => { if (chat.next === undefined) log.replaceChildren(marker(failure)) })
   current = chat
@@ -243,6 +333,40 @@ composer.onsubmit = async event => {
   if (message.value.trim() === typed) message.value = ''
   showAttachments(chat.id)
   goToEnd()
+}
+
+log.addEventListener('click', event => {
+  const link = event.target.closest('.file-link')
+  if (link && folder) openFile(folder, link.value)
+})
+
+const quote = byId('quote')
+let excerpt = ''
+
+document.addEventListener('selectionchange', () => {
+  const selection = getSelection()
+  const isIn = id => byId(id).contains(selection.anchorNode)
+  excerpt = isIn('chat') || isIn('screen') ? selection.toString().trim() : ''
+  quote.hidden = !excerpt || !openSessionId()
+})
+const openSessionId = () => location.hash.match(/^#\/s\/([\w-]+)/)?.[1]
+// Keeps the selection until the click.
+quote.onpointerdown = event => event.preventDefault()
+quote.onclick = event => {
+  const answer = event.target.closest('button')
+  if (!answer) return
+  const text = `${excerpt.split('\n').map(line => `> ${line}`).join('\n')}\n${answer.value}`
+  const isWriting = current && !current.agent
+  if (isWriting) message.value = [message.value.trim(), text].filter(Boolean).join('\n\n')
+  else addToDraft(openSessionId(), text)
+  getSelection().removeAllRanges()
+  quote.hidden = true
+  if (isWriting) {
+    suggest(suggested)
+    if (!answer.value) message.focus()
+  } else {
+    byId('keyboard-status').textContent = 'O trecho está na mensagem do Chat.'
+  }
 }
 
 log.onscroll = () => { byId('to-end').hidden = log.hidden || isAtEnd() }

@@ -16,10 +16,10 @@ mude só o estado. "Hub" é o `hub/`; "V1" é o app de terminal, que continua co
 | Área | ✅ | 🟡 | ⬜ | Total |
 |---|---|---|---|---|
 | 1. Conexão e rede | 2 | 1 | 14 | 17 |
-| 2. Terminal | 6 | 1 | 11 | 18 |
+| 2. Terminal | 7 | 1 | 10 | 18 |
 | 3. tmux e outros multiplexadores | 1 | 4 | 9 | 14 |
 | 4. Barra lateral | 2 | 1 | 8 | 11 |
-| 5. Chat | 14 | 1 | 9 | 24 |
+| 5. Chat | 18 | 1 | 5 | 24 |
 | 6. Central de agentes | 9 | 0 | 6 | 15 |
 | 7. Notificações | 5 | 7 | 1 | 13 |
 | 8. Código | 4 | 1 | 6 | 11 |
@@ -32,7 +32,7 @@ mude só o estado. "Hub" é o `hub/`; "V1" é o app de terminal, que continua co
 | 15. Segurança | 2 | 2 | 4 | 8 |
 | 16. App e aparência | 0 | 3 | 7 | 10 |
 | 17. Recursos do iPhone | 0 | 0 | 5 | 5 |
-| **Total** | **50** | **23** | **121** | **194** |
+| **Total** | **55** | **23** | **116** | **194** |
 
 ## 1. Conexão e rede
 
@@ -75,7 +75,7 @@ Fontes: [sessões](https://getmoshi.app/docs/terminal-sessions), [rolagem](https
 | TERM-09 | Painel de atalhos | Abas por multiplexador e por agente | ⬜ | 4 |
 | TERM-10 | Teclado físico | Atalhos do app, Alt como Meta, barra some sozinha | ⬜ | 5 |
 | TERM-11 | Selecionar e copiar | Toque longo, alças, abrir e copiar link | ✅ | 3 |
-| TERM-12 | Comentar seleção | O trecho vira citação na próxima mensagem | ⬜ | 4 |
+| TERM-12 | Comentar seleção | O trecho vira citação na próxima mensagem | ✅ | 4 |
 | TERM-13 | Clipboard remoto (OSC 52) | Copiar no PC cai no clipboard do celular | ⬜ | 4 |
 | TERM-14 | Modo zen | Só o terminal; botões num anel ao tocar e segurar | ⬜ | 6 |
 | TERM-15 | Mouse por toque | Arrastar e clique direito chegam ao programa, com lupa | ⬜ | 6 |
@@ -138,16 +138,16 @@ Fontes: [Chat View](https://getmoshi.app/docs/chat-view), [Claude Code](https://
 | CHAT-08 | Mini diff nas edições | Edit e Write mostram o que mudou | ✅ | 3 |
 | CHAT-09 | Lista de tarefas | O estado da lista a cada mudança | ✅ quando o Claude usa a lista | 3 |
 | CHAT-10 | Raciocínio | Recolhido, com opção de abrir sempre | ✅ | 3 |
-| CHAT-11 | Nível de detalhe | Mostrar tudo, esconder o que deu certo, esconder tudo ou só respostas finais | 🟡 falta só respostas finais | 4 |
+| CHAT-11 | Nível de detalhe | Mostrar tudo, esconder o que deu certo, esconder tudo ou só respostas finais | ✅ | 4 |
 | CHAT-12 | Status do turno | "Trabalhando", duração, resumo, interrompido e compactado | ✅ | 2 |
 | CHAT-13 | Seguir o fim | Acompanha a mensagem nova; ao subir, aparece um botão para voltar | ✅ | 2 |
 | CHAT-14 | Mapa dos prompts | Trilha lateral para pular entre suas mensagens | ⬜ | 5 |
-| CHAT-15 | Imagens | As do prompt, das ferramentas e do Markdown, com zoom | ⬜ | 4 |
-| CHAT-16 | Subagentes | Lista com estado e a conversa de cada um, só leitura | ⬜ | 4 |
+| CHAT-15 | Imagens | As do prompt, das ferramentas e do Markdown, com zoom | 🟡 as do prompt e das ferramentas; no Markdown, o link abre a do PC | 4 |
+| CHAT-16 | Subagentes | Lista com estado e a conversa de cada um, só leitura | ✅ | 4 |
 | CHAT-17 | Shells em segundo plano | Ver a saída, o código de saída e parar | ⬜ | 5 |
 | CHAT-18 | Voltar no tempo (rewind) | Só a conversa ou também o código, a partir de um prompt | ⬜ | 5 |
-| CHAT-19 | Comentar trecho | Sim, Não, Explique, Não sei ou texto próprio | ⬜ | 4 |
-| CHAT-20 | Abrir arquivo citado | Tocar num arquivo ou link abre a visualização | ⬜ | 4 |
+| CHAT-19 | Comentar trecho | Sim, Não, Explique, Não sei ou texto próprio | ✅ | 4 |
+| CHAT-20 | Abrir arquivo citado | Tocar num arquivo ou link abre a visualização | ✅ | 4 |
 | CHAT-21 | Visuais na resposta | Gráfico ou diagrama em HTML, isolado e sem rede | ⬜ | 6 |
 | CHAT-22 | Modelo e contexto no cabeçalho | Nome do modelo e quanto resta de contexto | ✅ | 3 |
 | CHAT-23 | Atalhos do campo | Skills, histórico, alterações, arquivos e preview | ⬜ | 4 |

@@ -1,5 +1,7 @@
+mod agents;
 mod decision;
 mod event;
+mod files;
 mod git;
 mod http;
 mod live;

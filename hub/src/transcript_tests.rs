@@ -28,7 +28,7 @@ fn shows_what_the_user_wrote_and_hides_notices() {
     for flag in ["isMeta", "isSidechain", "isCompactSummary"] {
         let mut hidden = user(json!("hidden"));
         hidden[flag] = json!(true);
-        assert_eq!(entries_of(&hidden), [], "{flag}");
+        assert!(is_hidden(&hidden, Thread::Main), "{flag}");
     }
     let queued = json!({ "type": "attachment", "attachment": { "type": "queued_command", "prompt": "also this" } });
     assert_eq!(entries_of(&queued), said("also this"));
@@ -51,16 +51,16 @@ fn continues_where_it_stopped_and_waits_for_whole_lines() {
     for index in 0..OPENING_ENTRIES + 5 {
         writeln!(file, "{}", user(json!(format!("m{index}")))).unwrap();
     }
-    let opening = read_chat(&path, None).unwrap();
+    let opening = read_chat(&path, Thread::Main, None).unwrap();
     assert!(opening.is_partial);
     assert_eq!(opening.entries.len(), OPENING_ENTRIES);
 
     let (start, end) = (r#"{"type":"user","mess"#, r#"age":{"content":"late"}}"#);
     write!(file, "{start}").unwrap();
-    let waiting = read_chat(&path, Some(opening.next)).unwrap();
+    let waiting = read_chat(&path, Thread::Main, Some(opening.next)).unwrap();
     assert_eq!((waiting.entries.len(), waiting.next), (0, opening.next));
     writeln!(file, "{end}").unwrap();
-    assert_eq!(read_chat(&path, Some(waiting.next)).unwrap().entries, said("late"));
+    assert_eq!(read_chat(&path, Thread::Main, Some(waiting.next)).unwrap().entries, said("late"));
     std::fs::remove_file(&path).unwrap();
 }
 
@@ -91,7 +91,7 @@ fn follows_the_task_list_from_the_start_of_the_conversation() {
         writeln!(file, "{}", user(json!("later"))).unwrap();
     }
     writeln!(file, "{}", result(json!({ "taskId": "1", "statusChange": { "from": "pending", "to": "completed" } }))).unwrap();
-    let entries = read_chat(&path, None).unwrap().entries;
+    let entries = read_chat(&path, Thread::Main, None).unwrap().entries;
     std::fs::remove_file(&path).unwrap();
     let task = |subject: Option<&str>, status: &str| Entry::Task { id: "1".into(), subject: subject.map(Into::into), status: status.into() };
     assert_eq!(entries.first(), Some(&task(Some("Fix"), "pending")));
@@ -106,4 +106,29 @@ fn measures_the_context_by_the_last_answer() {
     answer["isSidechain"] = json!(true);
     assert_eq!(context_used(&answer), None);
     assert_eq!(context_used(&assistant(json!({ "type": "text", "text": "API error" }))), None);
+}
+
+#[test]
+fn finds_images_again() {
+    let image = |data: &str| json!({ "type": "image", "source": { "type": "base64", "media_type": "image/png", "data": data } });
+    let path = std::env::temp_dir().join(format!("tama-images-{}.jsonl", std::process::id()));
+    let mut file = File::create(&path).unwrap();
+    writeln!(file, "{}", user(json!("before"))).unwrap();
+    writeln!(file, "{}", user(json!([{ "type": "text", "text": "see" }, image("one"), image("two")]))).unwrap();
+    let mut shot = user(json!([{ "type": "tool_result", "tool_use_id": "t1", "content": [image("three")] }]));
+    shot["isSidechain"] = json!(true);
+    writeln!(file, "{shot}").unwrap();
+
+    let images = |thread: Thread| {
+        let entries = read_chat(&path, thread, None).unwrap().entries;
+        let read = |entry: &Entry| match entry {
+            Entry::Image { at, index, tool_id } => Some((read_image(&path, *at, *index).unwrap().unwrap().data, tool_id.clone())),
+            _ => None,
+        };
+        entries.iter().filter_map(read).collect::<Vec<_>>()
+    };
+    assert_eq!(images(Thread::Main), [("one".into(), None), ("two".into(), None)]);
+    assert_eq!(images(Thread::Agent).last(), Some(&("three".into(), Some("t1".into()))));
+    assert_eq!(read_image(&path, 0, 0).unwrap(), None);
+    std::fs::remove_file(&path).unwrap();
 }

@@ -97,6 +97,8 @@ Rotas de uma sessão, em `/api/sessions/{id}`:
 | Rota | Faz |
 |---|---|
 | `GET /chat?after=<next>` | SSE da conversa: `entries` novas e, em `writing`, o texto que o Claude está escrevendo. `next` diz de onde continuar. Sem `after`, o final dela |
+| `GET /image?at=&index=` | imagem de uma entrada `image` da conversa, em base64 |
+| `GET /agents` | subagentes da sessão, do mais recente ao mais antigo; `/agents/{id}/chat` e `/agents/{id}/image` são como os da sessão |
 | `POST /message` `{"text": "…"}` | envia uma mensagem |
 | `POST /stop` | para o turno |
 | `GET /screen?cols=50&rows=30` | SSE da tela do painel: só as linhas que mudaram, com os códigos de cor. Com `cols` e `rows`, a janela do tmux fica desse tamanho enquanto a conexão durar, e volta 5 s depois |
@@ -117,6 +119,7 @@ Rotas do seu tmux (o servidor padrão):
 | `GET /api/git/diff?dir=&path=&area=` | diff de um arquivo; `area` é `staged`, `unstaged` ou `untracked` |
 | `POST /api/git/stage` `{"dir": "…", "path": "…", "is_staged": true}` | põe o arquivo no stage ou tira |
 | `GET /api/git/commits?dir=` e `/api/git/commit?dir=&hash=` | os 50 últimos commits; o diff de um |
+| `GET /api/files?dir=&path=` | texto (até 512 KB) ou imagem de um arquivo do PC; se `path` não existe em `dir`, procura no repositório o único arquivo que termina assim |
 | `POST /api/uploads?name=foto.png` | guarda o corpo (até 30 MB) em `~/.cache/tama-hub/uploads` e devolve `path`, que vai na mensagem como `@path`. Apagado depois de uma semana, quando o hub inicia |
 
 Aqui o hub digita em qualquer programa, inclusive no shell: quem tem o token roda

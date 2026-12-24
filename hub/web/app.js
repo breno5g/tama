@@ -1,5 +1,5 @@
 import { TOKEN_LINK, appLink, byId, element, projectName, send, stream } from './hub.js'
-import { holdComposer, openChat, suggest } from './chat.js'
+import { holdComposer, openChat, showAgents, suggest } from './chat.js'
 import { openCode } from './code.js'
 import { closePane, followPanes, paneById, paneOf } from './panes.js'
 import { showRequests } from './requests.js'
@@ -21,7 +21,8 @@ let view = 'chat'
 let isStopping = false
 
 const openPaneId = () => location.hash.match(/^#\/p\/(\d+)$/)?.[1]
-const openSession = () => location.hash.match(/^#\/s\/([\w-]+)$/)?.[1]
+const openSession = () => location.hash.match(/^#\/s\/([\w-]+)(?:\/a\/[\w-]+)?$/)?.[1]
+const openAgent = () => location.hash.match(/^#\/s\/[\w-]+\/a\/([\w-]+)$/)?.[1]
 
 const ALMOST_FULL_PERCENT = 80
 
@@ -98,22 +99,30 @@ function renderSession(id) {
   const session = state.sessions.find(each => each.id === id)
   showRequests(state, id)
   for (const part of ['back', 'views']) byId(part).hidden = !id
-  showParts(id && view)
+  const agent = id && openAgent()
+  showParts(id && (agent ? 'chat' : view))
+  if (agent) byId('views').hidden = byId('composer').hidden = true
+  byId('back').href = agent ? `#/s/${id}` : '#/'
+  byId('back').textContent = agent ? '‹ Conversa' : '‹ Sessões'
   byId('stop').hidden = session?.status !== 'working' || !session.has_terminal
   byId('stop').disabled = isStopping
   byId('mute').disabled = !session
   byId('mute').textContent = session?.is_muted ? 'Voltar a avisar' : 'Silenciar'
   byId('title').textContent = !id ? 'tama' : session ? `${projectName(session.cwd)} · ${STATUS[session.status]}` : 'Sessão encerrada'
   document.title = state.requests.length ? `(${state.requests.length}) tama` : 'tama'
-  openChat(view === 'chat' ? id : undefined)
-  if (id && view === 'chat') {
+  const isChat = agent || view === 'chat'
+  openChat(isChat ? id : undefined, agent || undefined, session?.cwd)
+  if (isChat) showAgents(session?.updated_at)
+  if (id && isChat) {
     holdComposer(whyHeld(session))
     suggest(session?.suggestion)
-    byId('model').replaceChildren(...(session ? [about(session)] : []))
+    // What is known is about the session, not about its subagents.
+    byId('model').replaceChildren(...(session && !agent ? [about(session)] : []))
   }
   if (!id) showSessions()
-  openTerminal(id && view === 'terminal' ? `/api/sessions/${id}` : undefined)
-  openCode(id && view === 'code' ? session?.cwd : undefined, id, session?.updated_at)
+  if (agent) byId('title').textContent = 'Subagente'
+  openTerminal(id && !agent && view === 'terminal' ? `/api/sessions/${id}` : undefined)
+  openCode(id && !agent && view === 'code' ? session?.cwd : undefined, id, session?.updated_at)
 }
 
 const PARTS = { chat: ['about', 'chat', 'composer'], terminal: ['screen', 'keyboard'], code: ['code'] }

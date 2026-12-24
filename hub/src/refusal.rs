@@ -8,6 +8,7 @@ use crate::pane::TypeError;
 /// Why nothing was typed, or why it is not certain that it worked.
 pub enum Refusal {
     NoSession,
+    NoImage,
     NoTerminal,
     NoFolder,
     NoTmux,
@@ -27,6 +28,7 @@ impl IntoResponse for Refusal {
     fn into_response(self) -> Response {
         let (status, error) = match self {
             Refusal::NoSession => (StatusCode::NOT_FOUND, "no_session"),
+            Refusal::NoImage => (StatusCode::NOT_FOUND, "no_image"),
             Refusal::NoTerminal => (StatusCode::CONFLICT, "no_terminal"),
             Refusal::NoFolder => (StatusCode::UNPROCESSABLE_ENTITY, "no_folder"),
             Refusal::NoTmux => (StatusCode::BAD_GATEWAY, "no_tmux"),

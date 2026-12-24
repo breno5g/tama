@@ -29,9 +29,11 @@
       <option value="summary" selected>resumido</option>
       <option value="failures">só ações com erro</option>
       <option value="messages">só mensagens</option>
+      <option value="final">só respostas finais</option>
     </select>
   </label>
 </div>
+<details id="agents" hidden><summary></summary><ul></ul></details>
 <div id="chat" role="log" aria-label="Conversa" tabindex="0" hidden></div>
 <button id="to-end" hidden>↓ Ir para o fim</button>
 <div id="screen" role="region" aria-label="Terminal" tabindex="0" hidden><div id="past"></div><div id="live"></div></div>
@@ -45,6 +47,14 @@
   <p id="code-status" role="status"></p>
   <div id="changes"></div>
 </section>
+
+<div id="quote" role="toolbar" aria-label="Comentar o trecho" hidden>
+  <button value="Sim.">Sim</button>
+  <button value="Não.">Não</button>
+  <button value="Explique.">Explique</button>
+  <button value="Não sei.">Não sei</button>
+  <button value="">Escrever…</button>
+</div>
 
 <div id="requests" aria-live="polite"></div>
 
@@ -66,6 +76,14 @@
   <input id="direct" aria-label="Digitar no terminal" placeholder="Digite direto no terminal"
     autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="enter">
 </div>
+
+<dialog id="viewer" aria-labelledby="viewer-title">
+  <header>
+    <h2 id="viewer-title"></h2>
+    <button id="viewer-close">Fechar</button>
+  </header>
+  <div id="viewer-content" tabindex="0"></div>
+</dialog>
 
 <dialog id="confirm-close" aria-labelledby="closing">
   <form method="dialog">

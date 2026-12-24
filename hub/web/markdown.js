@@ -4,7 +4,13 @@ const HEADING = /^(#{1,6})\s+(.*)/
 const ITEM = /^(\s*)([-*+]|\d+[.)])\s+(.*)/
 const TABLE_RULE = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/
 const RULE = /^\s*([-*_])(\s*\1){2,}\s*$/
-const INLINE = /(`+)(.+?)\1|\*\*(.+?)\*\*|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>)\]]*[^\s<>)\].,;:!?'"])|(?<![\w*])\*([^\s*](?:[^*]*[^\s*])?)\*(?![\w*])/
+const INLINE = /(`+)(.+?)\1|\*\*(.+?)\*\*|!?\[([^\]]+)\]\((https?:\/\/[^\s)]+|[^\s):]+(?::[\d:-]+)?)\)|(https?:\/\/[^\s<>)\]]*[^\s<>)\].,;:!?'"])|(?<![\w*])\*([^\s*](?:[^*]*[^\s*])?)\*(?![\w*])/
+
+/** "src/a.rs", "a.rs:12" or "~/x/notes": a slash or a known extension, and nothing else. */
+const FILE = /^(?!\/\/)(?:~\/|\/|\.{1,2}\/)?(?:[\w@.+-]+\/)*[\w@.+-]*\.(\w{1,10})(?::\d+)?(?::\d+|-\d+)?$/
+const EXTENSIONS = new Set(('c cc cfg conf cpp cs css csv env gif go gradle h hpp html ini java jpeg jpg js json jsonl jsx kt kts lock log lua '
+  + 'md mdx mjs php png properties py rb rs scss sh sql svelte svg swift toml ts tsx txt vue webp xml yaml yml zsh').split(' '))
+export const isFile = text => EXTENSIONS.has(text.match(FILE)?.[1])
 
 const isTableStart = (lines, index) => lines[index].includes('|') && lines[index + 1]?.includes('-') && TABLE_RULE.test(lines[index + 1])
 const cells = line => line.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map(cell => cell.trim().replaceAll('\\|', '|'))
@@ -78,10 +84,13 @@ export function parseInline(text) {
   for (let match = rest.match(INLINE); match; match = rest.match(INLINE)) {
     const [whole, , code, strong, label, href, url, emphasis] = match
     if (match.index) parts.push(rest.slice(0, match.index))
-    if (code) parts.push({ type: 'code', text: code })
+    const isWeb = /^https?:/.test(href ?? url)
+    if (code) parts.push(isFile(code) ? { type: 'file', path: code, text: code } : { type: 'code', text: code })
     else if (strong) parts.push({ type: 'strong', parts: parseInline(strong) })
     else if (emphasis) parts.push({ type: 'em', parts: parseInline(emphasis) })
-    else parts.push({ type: 'link', href: href ?? url, text: label ?? url })
+    else if (isWeb) parts.push({ type: 'link', href: href ?? url, text: label ?? url })
+    else if (isFile(href)) parts.push({ type: 'file', path: href, text: label })
+    else parts.push(whole)
     rest = rest.slice(match.index + whole.length)
   }
   if (rest) parts.push(rest)
@@ -99,6 +108,8 @@ const inline = text => parseInline(text).map(renderInline)
 function renderInline(part) {
   if (typeof part === 'string') return part
   if (part.type === 'code') return node('code', {}, part.text)
+  // Whoever shows the message opens it.
+  if (part.type === 'file') return node('button', { type: 'button', className: 'file-link', value: part.path }, part.text)
   if (part.type === 'link') return node('a', { href: part.href, target: '_blank', rel: 'noopener noreferrer' }, part.text)
   return node(part.type, {}, ...part.parts.map(renderInline))
 }

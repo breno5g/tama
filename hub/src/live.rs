@@ -13,12 +13,13 @@ use tokio::sync::mpsc;
 use tokio::time::sleep;
 use tokio_stream::wrappers::ReceiverStream;
 
+use crate::agents::{self, Agent};
 use crate::http::Hub;
 use crate::pane::TypeError;
 use crate::refusal::Refusal;
 use crate::screen::{Fit, Fitted, History, Screen};
 use crate::state::Status;
-use crate::transcript::{self, Chat, Entry};
+use crate::transcript::{self, Chat, Entry, Image, Thread};
 
 const CHAT_CHECK: Duration = Duration::from_millis(100);
 const SCREEN_CHECK: Duration = Duration::from_millis(150);
@@ -50,8 +51,58 @@ pub async fn chat(
     Path(id): Path<String>,
     Query(position): Query<ChatPosition>,
 ) -> Result<Updates, Refusal> {
-    hub.read(|state| state.transcript_path(&id).filter(|path| path.exists()).cloned()).ok_or(Refusal::NoSession)?;
-    Ok(updates(|sender| follow_chat(hub, id, position.after, sender)))
+    session_transcript(&hub, &id)?;
+    Ok(updates(|sender| follow_chat(hub, id, None, position.after, sender)))
+}
+
+fn session_transcript(hub: &Hub, id: &str) -> Result<PathBuf, Refusal> {
+    hub.read(|state| state.transcript_path(id).filter(|path| path.exists()).cloned()).ok_or(Refusal::NoSession)
+}
+
+fn agent_transcript(hub: &Hub, id: &str, agent: &str) -> Result<PathBuf, Refusal> {
+    agents::transcript(&session_transcript(hub, id)?, agent).ok_or(Refusal::NoSession)
+}
+
+pub async fn agents(State(hub): State<Arc<Hub>>, Path(id): Path<String>) -> Result<Json<Vec<Agent>>, Refusal> {
+    Ok(Json(agents::list(&session_transcript(&hub, &id)?)))
+}
+
+pub async fn agent_chat(
+    State(hub): State<Arc<Hub>>,
+    Path((id, agent)): Path<(String, String)>,
+    Query(position): Query<ChatPosition>,
+) -> Result<Updates, Refusal> {
+    let path = agent_transcript(&hub, &id, &agent)?;
+    Ok(updates(|sender| follow_chat(hub, id, Some(path), position.after, sender)))
+}
+
+#[derive(Deserialize)]
+pub struct ImagePlace {
+    at: u64,
+    index: usize,
+}
+
+pub async fn image(
+    State(hub): State<Arc<Hub>>,
+    Path(id): Path<String>,
+    Query(place): Query<ImagePlace>,
+) -> Result<Json<Image>, Refusal> {
+    read_image(session_transcript(&hub, &id)?, place).await
+}
+
+pub async fn agent_image(
+    State(hub): State<Arc<Hub>>,
+    Path((id, agent)): Path<(String, String)>,
+    Query(place): Query<ImagePlace>,
+) -> Result<Json<Image>, Refusal> {
+    read_image(agent_transcript(&hub, &id, &agent)?, place).await
+}
+
+async fn read_image(path: PathBuf, place: ImagePlace) -> Result<Json<Image>, Refusal> {
+    let reading = tokio::task::spawn_blocking(move || {
+        transcript::read_image(&path, place.at, place.index).inspect_err(|e| eprintln!("image: {}: {e}", path.display()))
+    });
+    reading.await.ok().and_then(Result::ok).flatten().map(Json).ok_or(Refusal::NoImage)
 }
 
 /// Without both of them, the window keeps its size.
@@ -165,16 +216,19 @@ pub async fn send(sender: &Sender, update: &impl Serialize) -> bool {
     sender.send(Ok(event)).await.is_ok()
 }
 
-async fn follow_chat(hub: Arc<Hub>, id: String, mut after: Option<u64>, sender: Sender) {
+/// The conversation of the session or, with `agent`, the one in that file.
+async fn follow_chat(hub: Arc<Hub>, id: String, agent: Option<PathBuf>, mut after: Option<u64>, sender: Sender) {
+    let thread = if agent.is_some() { Thread::Agent } else { Thread::Main };
     let mut is_first = true;
     // A page that comes back does not get the last message again: find it here.
-    let mut last_message = if after.is_some() { saved_message(&hub, &id).await } else { String::new() };
+    let mut last_message = if after.is_some() && agent.is_none() { saved_message(&hub, &id).await } else { String::new() };
     let mut shown_writing = None;
     while !sender.is_closed() {
         let Some((path, writing)) = hub.read(|state| Some((state.transcript_path(&id)?.clone(), state.writing(&id)))) else {
             return;
         };
-        let Some(chat) = read_chat(path, after).await else { return };
+        let (path, writing) = agent.clone().map_or((path, writing), |path| (path, None));
+        let Some(chat) = read_chat(path, thread, after).await else { return };
         after = Some(chat.next);
         if let Some(text) = last_text(&chat) {
             last_message = text;
@@ -193,12 +247,12 @@ async fn follow_chat(hub: Arc<Hub>, id: String, mut after: Option<u64>, sender: 
 
 async fn saved_message(hub: &Hub, id: &str) -> String {
     let Some(path) = hub.read(|state| state.transcript_path(id).cloned()) else { return String::new() };
-    read_chat(path, None).await.and_then(|chat| last_text(&chat)).unwrap_or_default()
+    read_chat(path, Thread::Main, None).await.and_then(|chat| last_text(&chat)).unwrap_or_default()
 }
 
-async fn read_chat(path: PathBuf, after: Option<u64>) -> Option<Chat> {
+async fn read_chat(path: PathBuf, thread: Thread, after: Option<u64>) -> Option<Chat> {
     let reading = tokio::task::spawn_blocking(move || {
-        transcript::read_chat(&path, after).inspect_err(|e| eprintln!("chat: {}: {e}", path.display()))
+        transcript::read_chat(&path, thread, after).inspect_err(|e| eprintln!("chat: {}: {e}", path.display()))
     });
     reading.await.ok()?.ok()
 }

@@ -1,4 +1,4 @@
-//! Reviewing the work over HTTP: git changes, and files sent from the phone.
+//! Reviewing the work over HTTP: git changes, and files to and from the phone.
 
 use std::io;
 use std::path::PathBuf;
@@ -7,13 +7,14 @@ use std::time::Duration;
 
 use axum::body::Bytes;
 use axum::extract::{DefaultBodyLimit, Query};
-use axum::http::StatusCode;
+use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use crate::files::{self, Content};
 use crate::git::{Area, Changes, Commit, Diff, Repository};
 use crate::http::Hub;
 use crate::random_hex;
@@ -29,6 +30,7 @@ pub fn routes() -> Router<Arc<Hub>> {
         .route("/api/git/stage", post(stage))
         .route("/api/git/commits", get(commits))
         .route("/api/git/commit", get(commit))
+        .route("/api/files", get(file))
         .route("/api/uploads", post(upload).layer(DefaultBodyLimit::max(UPLOAD_LIMIT_BYTES)))
 }
 
@@ -93,6 +95,21 @@ async fn commits(Query(folder): Query<Folder>) -> Result<Json<Vec<Commit>>, Fail
 
 async fn commit(Query(commit): Query<OneCommit>) -> Result<Json<Diff>, Failure> {
     Ok(Json(Repository::containing(&commit.dir).await?.commit_diff(&commit.hash).await?))
+}
+
+#[derive(Deserialize)]
+struct Mentioned {
+    dir: PathBuf,
+    path: String,
+}
+
+async fn file(Query(mentioned): Query<Mentioned>) -> Result<Response, Failure> {
+    Ok(match files::read(&mentioned.dir, &mentioned.path).await? {
+        Content::Text { path, text, is_clipped } => {
+            Json(json!({ "path": path, "text": text, "is_clipped": is_clipped })).into_response()
+        }
+        Content::Image { kind, bytes } => ([(header::CONTENT_TYPE, kind)], bytes).into_response(),
+    })
 }
 
 #[derive(Deserialize)]

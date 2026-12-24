@@ -4,7 +4,7 @@ use std::fs::File;
 use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom};
 use std::path::Path;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 /// How much of a long conversation is shown when it is opened.
@@ -23,6 +23,9 @@ pub enum Entry {
     /// A change in Claude's task list; `subject` comes only when it is created.
     Task { id: String, subject: Option<String>, status: String },
     Thinking { text: String },
+    /// Read apart, with `read_image`: `at` and `index` say where it is.
+    /// `tool_id` is the tool that returned it; without one, the user sent it.
+    Image { at: u64, index: usize, tool_id: Option<String> },
     Finished { duration_ms: u64 },
     Interrupted,
     Compacted,
@@ -53,10 +56,17 @@ pub struct Chat {
     pub next: u64,
 }
 
+/// Subagents keep their conversations in files of their own.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Thread {
+    Main,
+    Agent,
+}
+
 /// Without `after`, returns the end of the conversation. The file only grows,
 /// and its last line may still be half written.
 // shortcut: prompts undone with /rewind still show; follow `parentUuid` when CHAT-18 is built.
-pub fn read_chat(path: &Path, after: Option<u64>) -> io::Result<Chat> {
+pub fn read_chat(path: &Path, thread: Thread, after: Option<u64>) -> io::Result<Chat> {
     let mut file = BufReader::new(File::open(path)?);
     let mut next = after.unwrap_or(0);
     file.seek(SeekFrom::Start(next))?;
@@ -68,15 +78,51 @@ pub fn read_chat(path: &Path, after: Option<u64>) -> io::Result<Chat> {
         if !line.ends_with(b"\n") {
             break;
         }
+        let at = next;
         next += read as u64;
-        if let Ok(record) = serde_json::from_slice(&line) {
+        if let Ok(record) = serde_json::from_slice(&line)
+            && !is_hidden(&record, thread)
+        {
             entries.extend(entries_of(&record));
+            let place = |(index, (tool_id, _))| Entry::Image { at, index, tool_id };
+            entries.extend(images_of(&record).into_iter().enumerate().map(place));
         }
     }
     let excess = if after.is_none() { entries.len().saturating_sub(OPENING_ENTRIES) } else { 0 };
     let is_kept = |index: usize, entry: &Entry| index >= excess || matches!(entry, Entry::Task { .. });
     let entries = entries.into_iter().enumerate().filter(|(index, entry)| is_kept(*index, entry)).map(|(_, entry)| entry);
     Ok(Chat { entries: entries.collect(), is_partial: excess > 0, next })
+}
+
+#[derive(Debug, PartialEq, Deserialize, Serialize)]
+pub struct Image {
+    media_type: String,
+    /// In base64, as Claude Code keeps it.
+    data: String,
+}
+
+pub fn read_image(path: &Path, at: u64, index: usize) -> io::Result<Option<Image>> {
+    let mut file = BufReader::new(File::open(path)?);
+    file.seek(SeekFrom::Start(at))?;
+    let mut line = Vec::new();
+    file.read_until(b'\n', &mut line)?;
+    let Ok(record) = serde_json::from_slice(&line) else { return Ok(None) };
+    let source = images_of(&record).into_iter().nth(index).map(|(_, source)| source);
+    Ok(source.and_then(|source| serde_json::from_value(source).ok()))
+}
+
+/// The source of each image, with the tool that returned it.
+fn images_of(record: &Value) -> Vec<(Option<String>, Value)> {
+    let source = |block: &Value| (block["type"] == "image").then(|| block["source"].clone()).filter(|source| source["type"] == "base64");
+    let images = |block: Value| match block["type"].as_str() {
+        Some("tool_result") => {
+            let tool_id = block["tool_use_id"].as_str().map(str::to_string);
+            blocks(&block["content"]).iter().filter_map(source).map(|source| (tool_id.clone(), source)).collect()
+        }
+        _ => source(&block).map(|source| (None, source)).into_iter().collect::<Vec<_>>(),
+    };
+    let content = if record["type"] == "attachment" { &record["attachment"]["prompt"] } else { &record["message"]["content"] };
+    blocks(content).into_iter().flat_map(images).collect()
 }
 
 /// Tokens taken by the conversation, as of Claude's last answer.
@@ -99,11 +145,13 @@ fn context_used(record: &Value) -> Option<u64> {
     Some(tokens.iter().filter_map(|kind| usage[kind].as_u64()).sum()).filter(|used| *used > 0)
 }
 
-fn entries_of(record: &Value) -> Vec<Entry> {
+fn is_hidden(record: &Value, thread: Thread) -> bool {
     let is_set = |flag: &str| record[flag] == true;
-    if is_set("isMeta") || is_set("isSidechain") || is_set("isCompactSummary") {
-        return vec![];
-    }
+    let is_other_thread = thread == Thread::Main && is_set("isSidechain");
+    is_set("isMeta") || is_set("isCompactSummary") || is_other_thread
+}
+
+fn entries_of(record: &Value) -> Vec<Entry> {
     let content = &record["message"]["content"];
     match record["type"].as_str() {
         Some("user") => {
@@ -143,7 +191,6 @@ fn blocks(content: &Value) -> Vec<Value> {
 fn user_entry(block: &Value) -> Option<Entry> {
     match block["type"].as_str()? {
         "text" => typed_by_user(block["text"].as_str()?),
-        "image" => Some(Entry::User { text: "[imagem]".into() }),
         "tool_result" => Some(Entry::Result {
             id: block["tool_use_id"].as_str()?.into(),
             text: clip(&plain_text(&block["content"])),

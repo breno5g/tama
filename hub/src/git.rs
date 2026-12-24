@@ -117,6 +117,14 @@ impl Repository {
         text(git(&self.root, args).await?).map(drop)
     }
 
+    /// The only file whose path ends like this, tracked or new.
+    pub async fn file_ending_in(&self, ending: &str) -> io::Result<Option<PathBuf>> {
+        let files = text(git(&self.root, &["ls-files", "--cached", "--others", "--exclude-standard", "--deduplicate", "-z"]).await?)?;
+        let mut matching = files.split_terminator('\0').filter(|path| Path::new(path).ends_with(ending));
+        let found = matching.next().filter(|_| matching.next().is_none());
+        Ok(found.map(|path| self.root.join(path)).filter(|path| path.is_file()))
+    }
+
     pub async fn commits(&self) -> io::Result<Vec<Commit>> {
         let output = text(git(&self.root, &["log", COMMITS, "-z", "--format=%H%x09%at%x09%an%x09%s"]).await?)?;
         Ok(output.split_terminator('\0').filter_map(parse_commit).collect())
