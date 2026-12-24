@@ -1,7 +1,8 @@
 /** The commands of Claude Code itself that are of use from afar. The hub finds the others in files.
- * Not here: /clear, after which the hub loses the conversation, and /usage and others that only open a menu in the terminal. */
+ * Not here: /usage and others that only open a menu in the terminal. */
 export const BUILT_IN = [
   { name: 'compact', description: 'Resume a conversa para liberar contexto' },
+  { name: 'clear', description: 'Começa do zero, com o contexto vazio' },
   { name: 'context', description: 'Mostra o que ocupa o contexto' },
   { name: 'model', description: 'Troca o modelo: /model opus' },
   { name: 'effort', description: 'Muda o quanto o Claude pensa: /effort high' },

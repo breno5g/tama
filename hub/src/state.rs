@@ -60,6 +60,10 @@ struct Session {
     is_muted: bool,
     /// Out of the way until it has something new.
     is_archived: bool,
+    /// Emptied by /clear: a message starts another session in its place.
+    is_cleared: bool,
+    /// The cleared session it took the place of.
+    follows: Option<String>,
     /// The next prompt, as Claude Code suggests it after a turn.
     suggestion: Option<String>,
     writing: Option<Writing>,
@@ -100,6 +104,26 @@ pub struct State {
     heard_from: u64,
 }
 
+impl Session {
+    /// The same place, with nothing said.
+    fn cleared(self, now: u64) -> Self {
+        Session {
+            status: Status::Idle,
+            last_prompt: None,
+            last_message: None,
+            started_at: None,
+            finished_at: None,
+            is_cleared: true,
+            suggestion: None,
+            writing: None,
+            context_used: None,
+            title: None,
+            updated_at: now,
+            ..self
+        }
+    }
+}
+
 impl State {
     pub fn new(is_quiet: bool) -> Self {
         State { is_quiet, ..State::default() }
@@ -121,10 +145,17 @@ impl State {
         self.drop_stale_sessions(now);
         self.withdraw_settled(&session_id, &agent_id, &kind);
 
-        if matches!(kind, EventKind::SessionEnd) {
-            self.sessions.remove(&session_id);
+        if let EventKind::SessionEnd { reason } = kind {
+            // Claude Code is still there, but says which conversation comes next only at its first prompt.
+            let cleared = self.sessions.remove(&session_id).filter(|session| reason.as_deref() == Some("clear") && session.terminal.is_some());
+            if let Some(session) = cleared {
+                self.sessions.insert(session_id, session.cleared(now));
+            }
             return None;
         }
+
+        let before = terminal.as_ref().filter(|_| !self.sessions.contains_key(&session_id)).and_then(|terminal| self.cleared_in(terminal.pane()));
+        let is_muted = before.as_ref().and_then(|id| self.sessions.remove(id)).is_some_and(|session| session.is_muted);
 
         let session = self.sessions.entry(session_id.clone()).or_insert(Session {
             cwd: String::new(),
@@ -136,8 +167,10 @@ impl State {
             last_message: None,
             started_at: None,
             finished_at: None,
-            is_muted: false,
+            is_muted,
             is_archived: false,
+            is_cleared: false,
+            follows: before,
             suggestion: None,
             writing: None,
             model: None,
@@ -265,7 +298,8 @@ impl State {
 
     /// What was not found keeps what was known: the title may be further back than what was read.
     pub fn use_latest(&mut self, session_id: &str, latest: Latest) {
-        if let Some(session) = self.sessions.get_mut(session_id) {
+        // Read from the file of before /clear, it would bring back what was forgotten.
+        if let Some(session) = self.sessions.get_mut(session_id).filter(|session| !session.is_cleared) {
             session.context_used = latest.context_used.or(session.context_used);
             session.title = latest.title.or(session.title.take());
         }
@@ -319,6 +353,10 @@ impl State {
         })
     }
 
+    fn cleared_in(&self, pane: &Pane) -> Option<String> {
+        self.session_in(pane).filter(|id| self.sessions[id].is_cleared)
+    }
+
     pub fn transcript_path(&self, session_id: &str) -> Option<&PathBuf> {
         self.sessions.get(session_id).map(|session| &session.transcript_path)
     }
@@ -342,6 +380,8 @@ impl State {
                 has_terminal: session.terminal.is_some(),
                 is_muted: session.is_muted,
                 is_archived: session.is_archived,
+                is_cleared: session.is_cleared,
+                follows: session.follows.as_deref(),
                 suggestion: session.suggestion.as_deref(),
                 model: session.model.as_deref(),
                 context_percent: session.context_used.zip(session.context_size).and_then(|(used, size)| (used * 100).checked_div(size)),
@@ -444,7 +484,7 @@ impl State {
                 return true;
             }
             match kind {
-                EventKind::SessionEnd => false,
+                EventKind::SessionEnd { .. } => false,
                 EventKind::PostToolUse { tool_name, tool_input }
                 | EventKind::PostToolUseFailure { tool_name, tool_input } => {
                     request.agent_id != *agent_id || !is_same_call(request, tool_name, tool_input)

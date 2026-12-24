@@ -298,6 +298,14 @@ function linkAgents(chat) {
   }
 }
 
+/** After /clear, what was said is no longer what Claude knows. */
+export function showCleared() {
+  if (!current || current.isCleared) return
+  current.isCleared = true
+  current.close()
+  log.replaceChildren(marker('Contexto limpo. A próxima mensagem começa do zero.'))
+}
+
 /** Lists the subagents of the open session again when `updatedAt` changes. */
 export async function showAgents(updatedAt) {
   const chat = current

@@ -66,6 +66,10 @@ pub struct SessionView<'a> {
     pub has_terminal: bool,
     pub is_muted: bool,
     pub is_archived: bool,
+    /// Emptied by /clear.
+    pub is_cleared: bool,
+    /// The cleared session it took the place of.
+    pub follows: Option<&'a str>,
     pub model: Option<&'a str>,
     /// How much of the model's context is taken.
     pub context_percent: Option<u64>,

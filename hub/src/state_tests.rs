@@ -323,3 +323,29 @@ fn an_archived_session_comes_back_with_something_new() {
     assert!(!state.snapshot().sessions[0].is_archived);
     assert!(!state.archive("other", true));
 }
+
+fn send_as(state: &mut State, id: &str, name: &str, extra: Value) {
+    let mut event = event(name, extra);
+    event.session_id = id.into();
+    state.apply(event, Some(Terminal::fake()), false, "unused".into(), 20);
+}
+
+#[test]
+fn after_clear_the_next_session_takes_the_place_of_the_old_one() {
+    let mut state = State::default();
+    send_as(&mut state, "s1", "UserPromptSubmit", json!({ "prompt": "go" }));
+    send_as(&mut state, "s1", "SessionEnd", json!({ "reason": "clear" }));
+    let snapshot = state.snapshot();
+    let cleared = &snapshot.sessions[0];
+    assert_eq!((cleared.id, cleared.is_cleared, cleared.last_prompt, cleared.has_terminal), ("s1", true, None, true));
+    state.mute("s1", true);
+    state.use_latest("s1", Latest { context_used: Some(1), title: Some("Old".into()) });
+    assert_eq!(state.snapshot().sessions[0].title, None);
+
+    send_as(&mut state, "s2", "UserPromptSubmit", json!({ "prompt": "again" }));
+    let next = state.snapshot();
+    assert_eq!(next.sessions.len(), 1);
+    assert_eq!((next.sessions[0].id, next.sessions[0].follows, next.sessions[0].is_muted), ("s2", Some("s1"), true));
+    send_as(&mut state, "s2", "SessionEnd", json!({ "reason": "logout" }));
+    assert!(state.snapshot().sessions.is_empty());
+}

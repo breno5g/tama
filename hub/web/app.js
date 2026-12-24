@@ -1,6 +1,6 @@
 import { ago, becomeDevice, byId, element, isApp, projectName, send, stream, takeToken } from './hub.js'
 import { followBoard, showBoard } from './board.js'
-import { holdComposer, openChat, showAgents, suggest } from './chat.js'
+import { holdComposer, openChat, showAgents, showCleared, suggest } from './chat.js'
 import { openCode } from './code.js'
 import './devices.js'
 import './doctor.js'
@@ -354,6 +354,9 @@ function renderPane(id, pane) {
 }
 
 function renderSession(id) {
+  const next = state.sessions.find(({ follows }) => id && follows === id)
+  // Its place was taken by the one that started after /clear.
+  if (next) return location.replace(`#/s/${next.id}`)
   const session = state.sessions.find(each => each.id === id)
   const agent = id && openAgent()
   showCards(id)
@@ -375,6 +378,7 @@ function renderSession(id) {
   const isChat = agent || mainView() === 'chat'
   byId('open-rewind').hidden = !isChat || Boolean(agent)
   openChat(isChat ? id : undefined, agent || undefined, session?.cwd)
+  if (isChat && session?.is_cleared) showCleared()
   if (isChat) showAgents(session?.updated_at)
   showShells(isChat && !agent ? id : undefined, session?.updated_at)
   if (id && isChat) {

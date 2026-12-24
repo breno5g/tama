@@ -40,7 +40,10 @@ pub enum EventKind {
     Stop { last_assistant_message: Option<String> },
     StopFailure { last_assistant_message: Option<String> },
     Interrupt,
-    SessionEnd,
+    SessionEnd {
+        #[serde(default)]
+        reason: Option<String>,
+    },
     #[serde(other)]
     Unknown,
 }
