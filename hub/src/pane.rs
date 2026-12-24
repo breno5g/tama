@@ -9,6 +9,8 @@ use serde::{Deserialize, Serialize};
 use tokio::process::Command;
 use tokio::time::sleep;
 
+use crate::screen::{self, Screen};
+
 // Claude Code treats a longer burst as pasted text, which it does not read as
 // the user's own words.
 const BURST_CHARS: usize = 200;
@@ -77,22 +79,26 @@ impl Pane {
         Pane { socket: user_socket(), id: format!("%{id}") }
     }
 
+    pub fn id(&self) -> &str {
+        &self.id
+    }
+
+    pub fn socket(&self) -> &str {
+        &self.socket
+    }
+
     /// The tty of the pane and what is on its screen.
-    pub async fn capture(&self) -> Result<(String, String), TypeError> {
+    pub async fn capture(&self) -> Result<(String, Screen), TypeError> {
         // One tmux call for both: this runs several times per second.
         let output = self
-            .tmux(&["display-message", "-p", "-t", &self.id, "#{pane_tty}", ";", "capture-pane", "-p", "-t", &self.id])
+            .tmux(&["display-message", "-p", "-t", &self.id, screen::FIELDS, ";", "capture-pane", "-p", "-e", "-t", &self.id])
             .await?;
-        let (tty, screen) = output.split_once('\n').ok_or(TypeError::Gone)?;
-        Ok((tty.into(), screen.trim_end().into()))
+        Screen::parse(&output).ok_or(TypeError::Gone)
     }
 
-    pub async fn capture_styled(&self) -> Result<String, TypeError> {
-        self.tmux(&["capture-pane", "-p", "-e", "-t", &self.id]).await
-    }
-
-    pub async fn tty(&self) -> Result<String, TypeError> {
-        Ok(self.tmux(&["display-message", "-p", "-t", &self.id, "#{pane_tty}"]).await?.trim().into())
+    /// The value of a tmux format, such as "#{pane_tty}".
+    pub async fn show(&self, format: &str) -> Result<String, TypeError> {
+        Ok(self.tmux(&["display-message", "-p", "-t", &self.id, format]).await?.trim().into())
     }
 
     pub async fn press(&self, key: &str) -> Result<(), TypeError> {
@@ -123,7 +129,7 @@ impl Pane {
         self.tmux(&["kill-pane", "-t", &self.id]).await.map(drop)
     }
 
-    async fn tmux(&self, args: &[&str]) -> Result<String, TypeError> {
+    pub async fn tmux(&self, args: &[&str]) -> Result<String, TypeError> {
         run(Command::new("tmux").args(["-u", "-S", &self.socket]).args(args)).await.map_err(|failure| {
             eprintln!("tmux {} on {}: {failure}", args[0], self.id);
             TypeError::Gone
@@ -197,7 +203,7 @@ pub fn projects() -> io::Result<Vec<PathBuf>> {
 }
 
 /// The server that a plain `tmux` uses.
-fn user_socket() -> String {
+pub fn user_socket() -> String {
     let dir = std::env::var("TMUX_TMPDIR").unwrap_or_else(|_| "/tmp".into());
     let uid = std::fs::metadata("/proc/self").map_or(0, |process| process.uid());
     format!("{dir}/tmux-{uid}/default")
@@ -211,9 +217,16 @@ async fn run(command: &mut Command) -> io::Result<String> {
     Err(io::Error::other(String::from_utf8_lossy(&output.stderr).trim().to_string()))
 }
 
+/// A key as tmux names it, with its modifiers in this order: "C-M-S-Up", "M-x".
 fn is_key(key: &str) -> bool {
-    const NAMED: [&str; 9] = ["Escape", "Enter", "Tab", "BTab", "BSpace", "Up", "Down", "Left", "Right"];
-    NAMED.contains(&key) || matches!(key.as_bytes(), [b'C', b'-', b'a'..=b'z'])
+    const NAMED: [&str; 15] = [
+        "Escape", "Enter", "Tab", "BTab", "BSpace", "Up", "Down", "Left", "Right", "PPage", "NPage", "Home", "End", "DC", "Space",
+    ];
+    let name = ["C-", "M-", "S-"].iter().fold(key, |rest, modifier| rest.strip_prefix(modifier).unwrap_or(rest));
+    let is_modified = name.len() < key.len();
+    // tmux takes a ";" as the end of its own command.
+    let is_character = matches!(name.as_bytes(), [byte] if byte.is_ascii_graphic() && *byte != b';');
+    NAMED.contains(&name) || (is_modified && is_character)
 }
 
 #[cfg(test)]
@@ -222,8 +235,8 @@ mod tests {
 
     #[test]
     fn accepts_only_known_keys() {
-        assert!(["Escape", "C-c", "Up"].into_iter().all(is_key));
-        assert!(!["C-", "C-B", "C-bb", "kill-server", "-X", ""].into_iter().any(is_key));
+        assert!(["Escape", "C-c", "Up", "C-M-S-Left", "M-x", "PPage"].into_iter().all(is_key));
+        assert!(!["C-", "C-bb", "M-C-a", "C-;", "a", "kill-server", "-X", ""].into_iter().any(is_key));
     }
 
     #[test]

@@ -16,8 +16,8 @@ mude só o estado. "Hub" é o `hub/`; "V1" é o app de terminal, que continua co
 | Área | ✅ | 🟡 | ⬜ | Total |
 |---|---|---|---|---|
 | 1. Conexão e rede | 2 | 1 | 14 | 17 |
-| 2. Terminal | 2 | 2 | 14 | 18 |
-| 3. tmux e outros multiplexadores | 1 | 3 | 10 | 14 |
+| 2. Terminal | 6 | 1 | 11 | 18 |
+| 3. tmux e outros multiplexadores | 1 | 4 | 9 | 14 |
 | 4. Barra lateral | 2 | 1 | 8 | 11 |
 | 5. Chat | 14 | 1 | 9 | 24 |
 | 6. Central de agentes | 9 | 0 | 6 | 15 |
@@ -32,7 +32,7 @@ mude só o estado. "Hub" é o `hub/`; "V1" é o app de terminal, que continua co
 | 15. Segurança | 2 | 2 | 4 | 8 |
 | 16. App e aparência | 0 | 3 | 7 | 10 |
 | 17. Recursos do iPhone | 0 | 0 | 5 | 5 |
-| **Total** | **42** | **21** | **131** | **194** |
+| **Total** | **46** | **21** | **127** | **194** |
 
 ## 1. Conexão e rede
 
@@ -64,17 +64,17 @@ Fontes: [sessões](https://getmoshi.app/docs/terminal-sessions), [rolagem](https
 
 | ID | Recurso | Pronto quando | tama | Etapa |
 |---|---|---|---|---|
-| TERM-01 | Terminal completo | Roda TUIs (Claude, vim, htop) com cor, cursor e redimensionamento | 🟡 espelho ao vivo, sem cor e na largura do PC | 3 |
+| TERM-01 | Terminal completo | Roda TUIs (Claude, vim, htop) com cor, cursor e redimensionamento | ✅ | 3 |
 | TERM-02 | Digitação direta | O que se digita no celular chega ao painel na hora | ✅ | 2 |
 | TERM-03 | Vários terminais abertos | Minimizar, voltar, reordenar, fechar um ou todos; prévia ao vivo | ⬜ | 3 |
-| TERM-04 | Rolagem | Arrastar rola o histórico do tmux; saída nova não tira você do lugar | ⬜ | 3 |
-| TERM-05 | Barra de teclas | Ctrl, Esc, Tab, direcional, colar e histórico; botões configuráveis | 🟡 falta configurar os botões | 2 |
-| TERM-06 | Modificadores | Ctrl, Alt, Shift armados para a próxima tecla ou travados | ⬜ | 3 |
+| TERM-04 | Rolagem | Arrastar rola o histórico do tmux; saída nova não tira você do lugar | ✅ no shell; programas em tela cheia rolam com PgUp e PgDn | 3 |
+| TERM-05 | Barra de teclas | Ctrl, Esc, Tab, direcional, colar e histórico; botões configuráveis | 🟡 falta configurar os botões e o de colar | 2 |
+| TERM-06 | Modificadores | Ctrl, Alt, Shift armados para a próxima tecla ou travados | ✅ | 3 |
 | TERM-07 | Direcional flutuante | Setas com cantos configuráveis (Backspace, Ctrl+C); mover, recolher, travar | ⬜ | 4 |
 | TERM-08 | Atalhos próprios | Sequências (`C-b, T`) e textos prontos, com Enter opcional | ⬜ | 4 |
 | TERM-09 | Painel de atalhos | Abas por multiplexador e por agente | ⬜ | 4 |
 | TERM-10 | Teclado físico | Atalhos do app, Alt como Meta, barra some sozinha | ⬜ | 5 |
-| TERM-11 | Selecionar e copiar | Toque longo, alças, abrir e copiar link | ⬜ | 3 |
+| TERM-11 | Selecionar e copiar | Toque longo, alças, abrir e copiar link | ✅ | 3 |
 | TERM-12 | Comentar seleção | O trecho vira citação na próxima mensagem | ⬜ | 4 |
 | TERM-13 | Clipboard remoto (OSC 52) | Copiar no PC cai no clipboard do celular | ⬜ | 4 |
 | TERM-14 | Modo zen | Só o terminal; botões num anel ao tocar e segurar | ⬜ | 6 |
@@ -94,7 +94,7 @@ Fontes: [matriz](https://getmoshi.app/docs/multiplexer), [tmux](https://getmoshi
 | MUX-03 | Trocar janela, painel e sessão | Por toque e por gesto | 🟡 por toque; falta por gesto | 3 |
 | MUX-04 | Criar, renomear, mover e fechar | Janela, painel e sessão, com confirmação ao fechar | 🟡 abre e fecha; falta renomear e mover | 4 |
 | MUX-05 | Voltar à mesma sessão | Ao reabrir o app, entra na sessão do tmux de antes | ⬜ | 3 |
-| MUX-06 | Zoom no painel e miniatura | Pinça foca um painel; mapa mostra a divisão | ⬜ | 4 |
+| MUX-06 | Zoom no painel e miniatura | Pinça foca um painel; mapa mostra a divisão | 🟡 zoom ao ajustar à tela; falta a miniatura | 4 |
 | MUX-07 | Opções do tmux | Aplicar título, mouse e barra ao conectar; prefixo configurável; sockets extras | ⬜ | 5 |
 | MUX-08 | Lançador de projeto | `tama-hub <pasta>` abre ou retoma o tmux do projeto | ⬜ | 4 |
 | MUX-09 | Links diretos | Abrir sessão, janela ou painel por URL (`tama://`) | ⬜ | 5 |

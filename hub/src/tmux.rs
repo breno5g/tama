@@ -12,6 +12,7 @@ use std::time::Duration;
 use tokio::time::sleep;
 
 use crate::pane::{Pane, TypeError};
+use crate::screen::{self, Fit, Fitted, History, Screen};
 
 const REDRAW_PAUSE: Duration = Duration::from_millis(50);
 const REDRAW_ATTEMPTS: usize = 40;
@@ -43,10 +44,20 @@ impl Terminal {
         Path::new("/proc").join(self.claude_pid.to_string()).exists()
     }
 
-    pub async fn screen(&self) -> Result<String, TypeError> {
+    pub async fn screen(&self) -> Result<Screen, TypeError> {
         let (tty, screen) = self.pane.capture().await?;
         self.check_tty(&tty)?;
         Ok(screen)
+    }
+
+    pub async fn history(&self, from: Option<u64>) -> Result<History, TypeError> {
+        self.check_foreground().await?;
+        screen::history(&self.pane, from).await
+    }
+
+    pub async fn fit(&self, size: Fit) -> Result<Fitted, TypeError> {
+        self.check_foreground().await?;
+        Fitted::new(self.pane.clone(), size).await
     }
 
     pub async fn press(&self, key: &str) -> Result<(), TypeError> {
@@ -101,11 +112,12 @@ impl Terminal {
     }
 
     async fn input_box(&self) -> Result<Option<InputBox>, TypeError> {
-        Ok(find_input_box(&self.pane.capture_styled().await?))
+        let (_, screen) = self.pane.capture().await?;
+        Ok(find_input_box(screen.lines(), screen.cursor_line()))
     }
 
     async fn check_foreground(&self) -> Result<(), TypeError> {
-        self.check_tty(&self.pane.tty().await?)
+        self.check_tty(&self.pane.show("#{pane_tty}").await?)
     }
 
     fn check_tty(&self, pane_tty: &str) -> Result<(), TypeError> {
@@ -161,14 +173,26 @@ struct InputBox {
     hint: String,
 }
 
-/// Claude Code's input box: the text between the last two rules of the screen.
-/// It starts with "❯" or, in shell mode, "!", followed by a no-break space
+/// Claude Code's input box: the text between two rules of the screen, around
+/// the cursor or, if it is elsewhere, at the bottom. A resized terminal may
+/// still show an old copy of the box.
+fn find_input_box(lines: &[String], cursor_line: Option<usize>) -> Option<InputBox> {
+    let lines: Vec<(String, String)> = lines.iter().map(|line| split_dim(line)).collect();
+    let rules: Vec<usize> = (0..lines.len()).filter(|index| lines[*index].0.starts_with("──")).collect();
+    let around_cursor = cursor_line.and_then(|cursor| {
+        let below = rules.iter().position(|rule| *rule > cursor)?;
+        read_box(&lines[rules[below.checked_sub(1)?] + 1..rules[below]])
+    });
+    around_cursor.or_else(|| {
+        let [.., top, bottom] = rules[..] else { return None };
+        read_box(&lines[top + 1..bottom])
+    })
+}
+
+/// The box starts with "❯" or, in shell mode, "!", followed by a no-break space
 /// (menus use a plain one).
-fn find_input_box(screen: &str) -> Option<InputBox> {
-    let lines: Vec<(String, String)> = screen.lines().map(split_dim).collect();
-    let mut rules = lines.iter().enumerate().rev().filter(|(_, (text, _))| text.starts_with("──")).map(|(index, _)| index);
-    let (bottom, top) = (rules.next()?, rules.next()?);
-    let (texts, hints): (Vec<_>, Vec<_>) = lines[top + 1..bottom].iter().cloned().unzip();
+fn read_box(lines: &[(String, String)]) -> Option<InputBox> {
+    let (texts, hints): (Vec<_>, Vec<_>) = lines.iter().cloned().unzip();
     let content = texts.join("\n");
     let typed = match content.strip_prefix("❯\u{a0}") {
         Some(prompt) => squeeze(prompt),

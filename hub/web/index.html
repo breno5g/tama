@@ -33,7 +33,7 @@
 </div>
 <div id="chat" role="log" aria-label="Conversa" tabindex="0" hidden></div>
 <button id="to-end" hidden>↓ Ir para o fim</button>
-<pre id="screen" role="region" aria-label="Terminal" tabindex="0" hidden></pre>
+<div id="screen" role="region" aria-label="Terminal" tabindex="0" hidden><div id="past"></div><div id="live"></div></div>
 
 <div id="requests" aria-live="polite"></div>
 
@@ -48,6 +48,7 @@
 
 <div id="keyboard" hidden>
   <p id="keyboard-status" role="alert"></p>
+  <label><input type="checkbox" id="fit"> Ajustar a janela do PC a esta tela</label>
   <div id="keys"></div>
   <input id="direct" aria-label="Digitar no terminal" placeholder="Digite direto no terminal"
     autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="enter">

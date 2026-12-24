@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::routing::{get, post};
 use axum::{Json, Router};
@@ -13,9 +13,10 @@ use serde_json::{Value, json};
 use tokio::time::sleep;
 
 use crate::http::{Hub, Keys};
-use crate::live::{self, Updates};
+use crate::live::{self, Fitting, HistoryStart, Updates};
 use crate::pane::{self, Pane, Program};
 use crate::refusal::Refusal;
+use crate::screen::{self, Fitted, History};
 
 const PANES_CHECK: Duration = Duration::from_secs(1);
 
@@ -23,6 +24,7 @@ pub fn routes() -> Router<Arc<Hub>> {
     Router::new()
         .route("/api/panes", get(panes).post(open))
         .route("/api/panes/{id}/screen", get(screen))
+        .route("/api/panes/{id}/history", get(history))
         .route("/api/panes/{id}/keys", post(press_keys))
         .route("/api/panes/{id}/close", post(close))
         .route("/api/projects", get(projects))
@@ -44,13 +46,21 @@ async fn panes(State(hub): State<Arc<Hub>>) -> Updates {
     })
 }
 
-async fn screen(Path(id): Path<u32>) -> Result<Updates, Refusal> {
+async fn screen(Path(id): Path<u32>, Query(fitting): Query<Fitting>) -> Result<Updates, Refusal> {
     let pane = Pane::of_user(id);
+    let fitted = match fitting.size() {
+        Some(size) => Some(Fitted::new(pane.clone(), size).await?),
+        None => None,
+    };
     let (_, shown) = pane.capture().await?;
-    Ok(live::follow_screen(shown, move || {
+    Ok(live::follow_screen(shown, fitted, move || {
         let pane = pane.clone();
         async move { Ok(pane.capture().await?.1) }
     }))
+}
+
+async fn history(Path(id): Path<u32>, Query(start): Query<HistoryStart>) -> Result<Json<History>, Refusal> {
+    Ok(Json(screen::history(&Pane::of_user(id), start.from).await?))
 }
 
 /// Unlike in a Claude session, anything may be running there: the user is

@@ -109,6 +109,7 @@ pub fn api_routes(hub: Arc<Hub>) -> Router {
         .route("/api/sessions/{id}/stop", post(stop))
         .route("/api/sessions/{id}/mute", post(mute))
         .route("/api/sessions/{id}/screen", get(live::screen))
+        .route("/api/sessions/{id}/history", get(live::history))
         .route("/api/sessions/{id}/keys", post(press_keys))
         .merge(panes_api::routes())
         .route_layer(middleware::from_fn_with_state(hub.clone(), require_token))

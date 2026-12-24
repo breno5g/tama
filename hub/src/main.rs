@@ -7,6 +7,7 @@ mod pane;
 mod panes_api;
 mod presence;
 mod refusal;
+mod screen;
 mod service;
 mod setup;
 mod state;
@@ -119,6 +120,7 @@ async fn run(port: u16) -> io::Result<()> {
     println!("hooks: http://127.0.0.1:{port}/hook");
     tokio::spawn(serve_phone(hub.clone(), port));
     tokio::spawn(http::drop_dead_sessions(hub.clone()));
+    screen::restore_all();
     axum::serve(listener, http::local_routes(hub)).await
 }
 

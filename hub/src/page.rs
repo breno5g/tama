@@ -9,6 +9,7 @@ pub async fn page_file(Path(file): Path<String>) -> Response {
     let (kind, content) = match file.as_str() {
         "index.html" => ("text/html", include_str!("../web/index.html")),
         "style.css" => ("text/css", include_str!("../web/style.css")),
+        "ansi.js" => ("text/javascript", include_str!("../web/ansi.js")),
         "app.js" => ("text/javascript", include_str!("../web/app.js")),
         "hub.js" => ("text/javascript", include_str!("../web/hub.js")),
         "panes.js" => ("text/javascript", include_str!("../web/panes.js")),

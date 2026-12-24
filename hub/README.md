@@ -99,9 +99,10 @@ Rotas de uma sessão, em `/api/sessions/{id}`:
 | `GET /chat?after=<next>` | SSE da conversa: `entries` novas e, em `writing`, o texto que o Claude está escrevendo. `next` diz de onde continuar. Sem `after`, o final dela |
 | `POST /message` `{"text": "…"}` | envia uma mensagem |
 | `POST /stop` | para o turno |
-| `GET /screen` | SSE da tela do painel, em texto, a cada mudança |
+| `GET /screen?cols=50&rows=30` | SSE da tela do painel: só as linhas que mudaram, com os códigos de cor. Com `cols` e `rows`, a janela do tmux fica desse tamanho enquanto a conexão durar, e volta 5 s depois |
+| `GET /history?from=<linha>` | até 2.000 linhas que já saíram da tela |
 | `POST /mute` `{"is_muted": true}` | silencia a sessão, menos os pedidos |
-| `POST /keys` `{"text": "…"}` ou `{"key": "Escape"}` | digita direto no terminal |
+| `POST /keys` `{"text": "…"}` ou `{"key": "C-M-S-Up"}` | digita direto no terminal; as teclas têm os nomes do tmux |
 
 Rotas do seu tmux (o servidor padrão):
 
@@ -109,7 +110,7 @@ Rotas do seu tmux (o servidor padrão):
 |---|---|
 | `GET /api/panes` | SSE com todos os painéis; `claude` é a sessão que roda em cada um |
 | `POST /api/panes` `{"cwd": "~/projeto", "program": "claude"}` | abre uma janela; `program` é `claude`, `continue` ou `shell` |
-| `GET /api/panes/{id}/screen`, `POST /api/panes/{id}/keys` | como nas sessões, em qualquer painel |
+| `/api/panes/{id}/` com `screen`, `history` ou `keys` | como nas sessões, em qualquer painel |
 | `POST /api/panes/{id}/close` | fecha o painel e encerra o que roda nele |
 | `GET /api/projects` | pastas onde você já usou o Claude |
 

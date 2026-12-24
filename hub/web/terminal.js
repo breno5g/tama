@@ -1,27 +1,116 @@
-import { byId, element, follow, send } from './hub.js'
+import { parseLines, withCursor } from './ansi.js'
+import { byId, element, follow, request, send } from './hub.js'
 
 const NEAR_END_PX = 40
 const KEYS = [
-  ['Esc', 'Escape'], ['Tab', 'Tab'], ['⇧Tab', 'BTab', 'Shift Tab'], ['↑', 'Up', 'Seta para cima'], ['↓', 'Down', 'Seta para baixo'],
+  ['Esc', 'Escape'], ['Tab', 'Tab'], ['↑', 'Up', 'Seta para cima'], ['↓', 'Down', 'Seta para baixo'],
   ['←', 'Left', 'Seta para a esquerda'], ['→', 'Right', 'Seta para a direita'], ['⏎', 'Enter', 'Enter'], ['⌫', 'BSpace', 'Apagar'],
+  ['PgUp', 'PPage', 'Página acima'], ['PgDn', 'NPage', 'Página abaixo'], ['Home', 'Home'], ['End', 'End'], ['Del', 'DC', 'Apagar à frente'],
 ]
+const LINK = /https?:\/\/[^\s"'<>)\]]+/g
 
 const direct = byId('direct')
+const screen = byId('screen')
+const live = byId('live')
+const past = byId('past')
+const fit = byId('fit')
 let current
 let close
 let typed = ''
 let queue = Promise.resolve()
+let lines = []
+let latest
+/** What is in `past`: its first line number, and up to which line it goes. */
+let loaded
 
-const ctrl = element('button', { type: 'button', onclick: () => armCtrl(ctrl.getAttribute('aria-pressed') !== 'true') }, 'Ctrl')
-const armCtrl = isArmed => ctrl.setAttribute('aria-pressed', isArmed)
-armCtrl(false)
+// In the order tmux wants them. A tap arms one for the next key, a second tap locks it.
+const MODIFIERS = [['Ctrl', 'C-'], ['Alt', 'M-'], ['Shift', 'S-']]
+const modifiers = MODIFIERS.map(([label, prefix]) => {
+  const button = element('button', { type: 'button', onclick: () => setModifier(modifier, { off: 'armed', armed: 'locked', locked: 'off' }[modifier.state]) }, label)
+  const modifier = { button, prefix, label, state: 'off' }
+  setModifier(modifier, 'off')
+  return modifier
+})
 
-function show(text) {
-  const screen = byId('screen')
-  // The input box is at the bottom: stay there unless the user scrolled up.
-  const follows = !screen.textContent || screen.scrollHeight - screen.scrollTop - screen.clientHeight < NEAR_END_PX
-  screen.textContent = text
+function setModifier(modifier, state) {
+  modifier.state = state
+  modifier.button.setAttribute('aria-pressed', state !== 'off')
+  modifier.button.textContent = state === 'locked' ? `${modifier.label} 🔒` : modifier.label
+}
+
+function takeModifiers() {
+  const active = modifiers.filter(({ state }) => state !== 'off')
+  active.filter(({ state }) => state === 'armed').forEach(modifier => setModifier(modifier, 'off'))
+  return active.map(({ prefix }) => prefix).join('')
+}
+
+function piece({ text, style, link, isCursor }) {
+  const { color, background, inverse } = style
+  const node = element('span', {
+    className: ['bold', 'dim', 'italic', 'underline', 'strike'].filter(flag => style[flag]).concat(isCursor ? 'cursor' : []).join(' '),
+  }, ...(link ? [text] : withLinks(text)))
+  node.style.color = (inverse ? background ?? 'var(--screen)' : color) ?? ''
+  node.style.background = (inverse ? color ?? 'var(--ink)' : background) ?? ''
+  return link && /^https?:/.test(link) ? element('a', { href: link, target: '_blank' }, node) : node
+}
+
+function withLinks(text) {
+  const urls = text.match(LINK) ?? []
+  return text.split(LINK).flatMap((part, index) => index ? [element('a', { href: urls[index - 1], target: '_blank' }, urls[index - 1]), part] : [part])
+}
+
+const lineNode = pieces => element('div', {}, ...(pieces.length ? pieces.map(piece) : ['\n']))
+const isAtEnd = () => screen.scrollHeight - screen.scrollTop - screen.clientHeight < NEAR_END_PX
+const isSelecting = () => {
+  const selection = getSelection()
+  return !selection.isCollapsed && screen.contains(selection.anchorNode)
+}
+
+function show(update) {
+  if (typeof update === 'string') {
+    live.textContent = update
+    return
+  }
+  lines.length = update.height
+  for (const [index, line] of update.changed) lines[index] = line
+  latest = update
+  draw()
+}
+
+function draw() {
+  // Drawing again would drop the selection while the user copies.
+  if (!latest || isSelecting()) return
+  const follows = !live.firstChild || isAtEnd()
+  const [column, row] = latest.cursor ?? []
+  live.replaceChildren(...parseLines(lines).map((pieces, index) => lineNode(index === row ? withCursor(pieces, column) : pieces)))
   if (follows) screen.scrollTop = screen.scrollHeight
+  // The first time too: without it there may be nothing to scroll.
+  if (!follows || !loaded) loadPast()
+}
+document.addEventListener('selectionchange', () => { if (getSelection().isCollapsed) draw() })
+screen.onscroll = () => { if (!isAtEnd()) loadPast() }
+
+/** Brings the lines that scrolled off the screen since the last time. */
+async function loadPast() {
+  const path = current
+  if (!latest || loaded?.isLoading || loaded?.to === latest.history || isSelecting()) return
+  const to = latest.history
+  const from = loaded?.from
+  loaded = { ...loaded, isLoading: true }
+  const response = await request(`${path}/history${from === undefined ? '' : `?from=${from}`}`).catch(() => undefined)
+  if (current !== path) return
+  if (!response?.ok) {
+    loaded = from === undefined ? undefined : { from, to: undefined }
+    return
+  }
+  const history = await response.json()
+  if (current !== path) return
+  const fromEnd = screen.scrollHeight - screen.scrollTop
+  const wasEmpty = !past.firstChild
+  past.replaceChildren(...(history.text ? parseLines(history.text.replace(/\n$/, '').split('\n')).map(lineNode) : []))
+  // What was above the screen the first time pushes it down; later lines come in below.
+  if (wasEmpty) screen.scrollTop = screen.scrollHeight - fromEnd
+  loaded = { from: history.from, to }
 }
 
 // One at a time, so letters arrive in the order they were typed.
@@ -34,8 +123,9 @@ function press(keys) {
   })
 }
 
-function pressKey(key) {
-  press({ key })
+function pressKey(name) {
+  const key = takeModifiers() + name
+  press({ key: key === 'S-Tab' ? 'BTab' : key })
   direct.value = typed = ''
 }
 
@@ -46,9 +136,11 @@ direct.oninput = () => {
   const firstChange = before.findIndex((char, index) => char !== after[index])
   const kept = firstChange === -1 ? before.length : firstChange
   const added = after.slice(kept).join('')
-  if (ctrl.getAttribute('aria-pressed') === 'true' && /^[a-z]$/i.test(added)) {
-    armCtrl(false)
-    pressKey(`C-${added.toLowerCase()}`)
+  if (/^[!-~ ]$/.test(added) && modifiers.some(({ state }) => state !== 'off')) {
+    const prefix = takeModifiers()
+    direct.value = typed = ''
+    if (prefix === 'S-') press({ text: added.toUpperCase() })
+    else press({ key: prefix + (added === ' ' ? 'Space' : added.toLowerCase()) })
     return
   }
   before.slice(kept).forEach(() => press({ key: 'BSpace' }))
@@ -63,20 +155,59 @@ direct.onkeydown = event => {
   pressKey(isErasingNothing ? 'BSpace' : 'Enter')
 }
 
-byId('keys').append(ctrl, ...KEYS.map(([label, key, name]) => {
+byId('keys').append(...modifiers.map(({ button }) => button), ...KEYS.map(([label, key, name]) => {
   const button = element('button', { type: 'button', onclick: () => pressKey(key) }, label)
   if (name) button.setAttribute('aria-label', name)
   return button
 }))
 
+/** How many characters fit in the space the terminal has here. */
+function sizeHere() {
+  const probe = element('span', {}, 'M'.repeat(10))
+  live.append(probe)
+  const { width, height } = probe.getBoundingClientRect()
+  probe.remove()
+  const { paddingLeft, paddingTop } = getComputedStyle(screen)
+  const cols = Math.floor((screen.clientWidth - 2 * parseFloat(paddingLeft)) / (width / 10))
+  const rows = Math.floor((screen.clientHeight - 2 * parseFloat(paddingTop)) / height)
+  return `cols=${cols}&rows=${rows}`
+}
+
+function connect() {
+  close?.()
+  close = undefined
+  lines = []
+  latest = loaded = undefined
+  live.replaceChildren()
+  past.replaceChildren()
+  if (!current) return
+  const path = current
+  // Asked once: the phone's keyboard also changes the height, and must not resize the computer's window.
+  const size = fit.checked ? `?${sizeHere()}` : ''
+  close = follow(() => {
+    lines = []
+    return `${path}/screen${size}`
+  }, show, show)
+}
+
+fit.checked = localStorage.getItem('fit') === 'true'
+fit.onchange = () => {
+  localStorage.setItem('fit', fit.checked)
+  connect()
+}
+let width = innerWidth
+addEventListener('resize', () => {
+  if (innerWidth === width) return
+  width = innerWidth
+  if (fit.checked) connect()
+})
+
 /** Mirrors the terminal at `path` of the API until another one, or none, is opened. */
 export function openTerminal(path) {
   if (current === path) return
-  close?.()
   current = path
   typed = direct.value = ''
-  armCtrl(false)
-  byId('screen').textContent = ''
+  modifiers.forEach(modifier => setModifier(modifier, 'off'))
   byId('keyboard-status').textContent = ''
-  if (path) close = follow(() => `${path}/screen`, show, show)
+  connect()
 }

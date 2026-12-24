@@ -4,6 +4,7 @@ use std::convert::Infallible;
 use std::sync::Arc;
 use std::time::Duration;
 
+use axum::Json;
 use axum::extract::{Path, Query, State};
 use axum::response::sse::{Event, KeepAlive, KeepAliveStream, Sse};
 use serde::{Deserialize, Serialize};
@@ -14,6 +15,7 @@ use tokio_stream::wrappers::ReceiverStream;
 use crate::http::Hub;
 use crate::pane::TypeError;
 use crate::refusal::Refusal;
+use crate::screen::{Fit, Fitted, History, Screen};
 use crate::state::Status;
 use crate::transcript::{self, Entry};
 
@@ -51,30 +53,70 @@ pub async fn chat(
     Ok(updates(|sender| follow_chat(hub, id, position.after, sender)))
 }
 
-pub async fn screen(State(hub): State<Arc<Hub>>, Path(id): Path<String>) -> Result<Updates, Refusal> {
+/// Without both of them, the window keeps its size.
+#[derive(Deserialize)]
+pub struct Fitting {
+    cols: Option<u32>,
+    rows: Option<u32>,
+}
+
+impl Fitting {
+    pub fn size(self) -> Option<Fit> {
+        Some(Fit { cols: self.cols?, rows: self.rows? })
+    }
+}
+
+#[derive(Deserialize)]
+pub struct HistoryStart {
+    pub from: Option<u64>,
+}
+
+pub async fn screen(
+    State(hub): State<Arc<Hub>>,
+    Path(id): Path<String>,
+    Query(fitting): Query<Fitting>,
+) -> Result<Updates, Refusal> {
     let terminal = hub.read(|state| state.terminal(&id).cloned()).ok_or(Refusal::NoTerminal)?;
+    let fitted = match fitting.size() {
+        Some(size) => Some(terminal.fit(size).await?),
+        None => None,
+    };
     let shown = terminal.screen().await?;
-    Ok(follow_screen(shown, move || {
+    Ok(follow_screen(shown, fitted, move || {
         let terminal = terminal.clone();
         async move { terminal.screen().await }
     }))
 }
 
-pub fn follow_screen<F>(mut shown: String, capture: impl Fn() -> F + Send + 'static) -> Updates
+pub async fn history(
+    State(hub): State<Arc<Hub>>,
+    Path(id): Path<String>,
+    Query(start): Query<HistoryStart>,
+) -> Result<Json<History>, Refusal> {
+    let terminal = hub.read(|state| state.terminal(&id).cloned()).ok_or(Refusal::NoTerminal)?;
+    Ok(Json(terminal.history(start.from).await?))
+}
+
+/// The window keeps the size of `fitted` until the client leaves.
+pub fn follow_screen<F>(first: Screen, fitted: Option<Fitted>, capture: impl Fn() -> F + Send + 'static) -> Updates
 where
-    F: Future<Output = Result<String, TypeError>> + Send,
+    F: Future<Output = Result<Screen, TypeError>> + Send,
 {
     updates(|sender| async move {
-        while send(&sender, &shown).await {
+        let _fitted = fitted;
+        let mut shown = Screen::default();
+        let mut latest = first;
+        while send(&sender, &latest.update_from(&shown)).await {
+            shown = latest;
             loop {
                 sleep(SCREEN_CHECK).await;
                 // The client asks again and is told why it ended.
-                let Ok(latest) = capture().await else { return };
+                let Ok(captured) = capture().await else { return };
                 if sender.is_closed() {
                     return;
                 }
-                if latest != shown {
-                    shown = latest;
+                if captured != shown {
+                    latest = captured;
                     break;
                 }
             }
