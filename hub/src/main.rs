@@ -7,6 +7,8 @@ mod devices_api;
 mod doctor;
 mod event;
 mod files;
+mod folders;
+mod folders_api;
 mod git;
 mod http;
 mod live;

@@ -4,6 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.DownloadManager
 import android.content.ActivityNotFoundException
 import android.content.ClipboardManager
 import android.content.Intent
@@ -11,6 +12,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.os.PowerManager
 import android.provider.Settings
 import android.util.Log
@@ -19,6 +21,7 @@ import android.view.View
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowInsets
 import android.view.WindowInsetsController
+import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -249,7 +252,8 @@ class MainActivity : Activity() {
         settings.domStorageEnabled = true
         settings.allowFileAccess = false
         settings.allowContentAccess = false
-        settings.userAgentString += " tama-app/3"
+        settings.userAgentString += " tama-app/4"
+        setDownloadListener { url, _, disposition, type, _ -> download(url, disposition, type) }
         webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(view: WebView, answer: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
                 chosenFiles?.onReceiveValue(null)
@@ -271,6 +275,19 @@ class MainActivity : Activity() {
                 return true
             }
         }
+    }
+
+    /** The hub's link works without the token for a few minutes, so Android's own downloader can take it. */
+    private fun download(url: String, disposition: String, type: String) {
+        // Android does not read names with accents by itself.
+        val sent = disposition.substringAfter("filename*=UTF-8''", "").takeIf { it.isNotEmpty() }?.let(Uri::decode)
+        val name = sent?.replace('/', '_') ?: URLUtil.guessFileName(url, disposition, type)
+        val request = DownloadManager.Request(Uri.parse(url))
+            .setTitle(name)
+            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
+        getSystemService(DownloadManager::class.java).enqueue(request)
+        Toast.makeText(this, getString(R.string.downloading, name), Toast.LENGTH_SHORT).show()
     }
 
     /** Android only lets the page read the clipboard over HTTPS, so the app hands it over when asked. */

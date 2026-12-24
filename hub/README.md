@@ -66,6 +66,22 @@ janela: sem HTTPS, só o app lê a área de transferência.
 Na lista, **Arquivar** guarda a sessão até o próximo prompt ou pedido. Sessões
 paradas há 3 horas vão para as arquivadas sozinhas.
 
+## Código
+
+A aba Código tem quatro visões da pasta da sessão:
+
+- **Alterações sem commit:** diff, comentários por linha e stage.
+- **Arquivos:** navega por qualquer pasta do PC, abre texto e imagem, envia arquivos
+  para ela, baixa (pasta vai como zip) e renomeia. Nada é sobrescrito, e excluir
+  fica para o terminal.
+- **Commits:** busca nas mensagens e abre o diff.
+- **Branches e PRs:** o estado de cada branch e, pelo `gh`, os pull requests abertos
+  com os checks. Dali também se cria uma branch em outra pasta (worktree, em
+  `<repositório>-<branch>`) já com um Claude aberto.
+
+**Buscar**, **Receber** e **Enviar** são `git fetch`, `git pull --ff-only` e `git push`,
+nunca forçado. Se os dois lados divergiram, o git recusa e nada muda.
+
 ## Avisos de scripts
 
 Qualquer script deste PC fala com os seus aparelhos:
@@ -117,10 +133,10 @@ A aba Terminal manda teclas direto, inclusive para diálogos: ali você vê a te
 | Endereço | Rotas | Acesso |
 |---|---|---|
 | `127.0.0.1:8263` | `/`, `/hook` e `/api` | só esta máquina; `/hook`, só o seu usuário |
-| `<ip do Tailscale>:8263` | `/` e `/api` | aparelhos do seu Tailscale |
+| `<ip do Tailscale>:8263` | `/`, `/api` e `/download` | aparelhos do seu Tailscale |
 
 `/api` sempre exige `Authorization: Bearer <token>`: aprovar um comando equivale
-a executá-lo neste PC. O hub não escuta na rede local. Se o Tailscale estiver
+a executá-lo neste PC. `/download` só aceita os links temporários que a `/api` cria. O hub não escuta na rede local. Se o Tailscale estiver
 parado, ele espera e conecta quando subir. `TAMA_HUB_PORT` muda a porta; use a
 mesma no `setup`.
 
@@ -207,7 +223,16 @@ Rotas do seu tmux (o servidor padrão):
 | `GET /api/git/changes?dir=<pasta>` | branch e arquivos alterados do repositório que contém a pasta |
 | `GET /api/git/diff?dir=&path=&area=` | diff de um arquivo; `area` é `staged`, `unstaged` ou `untracked` |
 | `POST /api/git/stage` `{"dir": "…", "path": "…", "is_staged": true}` | põe o arquivo no stage ou tira |
-| `GET /api/git/commits?dir=` e `/api/git/commit?dir=&hash=` | os 50 últimos commits; o diff de um |
+| `GET /api/git/commits?dir=&text=&skip=` | 50 commits por vez; `text` busca nas mensagens |
+| `GET /api/git/commit?dir=&hash=` | o diff de um commit |
+| `GET /api/git/branches?dir=` | branches locais, com o remoto e a pasta de cada uma |
+| `GET /api/git/pulls?dir=` | pull requests abertos, com a conta dos checks; precisa do `gh` autenticado |
+| `POST /api/git/sync` `{"dir": "…", "action": "fetch"}` | `fetch`, `pull` (só avanço) ou `push` |
+| `POST /api/git/worktrees` `{"dir": "…", "branch": "feat/x"}` | abre a branch numa pasta ao lado e devolve `path` |
+| `GET /api/folders?path=` | o que há numa pasta |
+| `POST /api/folders/files?path=&name=` | grava o corpo como arquivo novo, de qualquer tamanho |
+| `POST /api/files/rename` `{"path": "…", "name": "…"}` | renomeia, sem sobrescrever |
+| `POST /api/downloads` `{"path": "…"}` | devolve `url`, um link que baixa o arquivo, ou a pasta em zip, sem token por 5 min |
 | `GET /api/files?dir=&path=` | texto (até 512 KB) ou imagem de um arquivo do PC; se `path` não existe em `dir`, procura no repositório o único arquivo que termina assim |
 | `POST /api/uploads?name=foto.png` | guarda o corpo (até 30 MB) em `~/.cache/tama-hub/uploads` e devolve `path`, que vai na mensagem como `@path`. Apagado depois de uma semana, quando o hub inicia |
 

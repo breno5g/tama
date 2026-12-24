@@ -28,9 +28,9 @@ export function openImage(src, title) {
   open(title, zoom)
 }
 
-/** Opens a file as Claude mentioned it: "src/a.rs:12", from the folder `dir`. */
-export async function openFile(dir, mentioned) {
-  const [, path, line] = mentioned.match(/^(.*?)(?::(\d+))?(?::\d+|-\d+)?$/)
+/** Opens a file as Claude mentioned it: "src/a.rs:12", from the folder `dir`. An exact path has no line. */
+export async function openFile(dir, mentioned, isExact = false) {
+  const [, path, line] = isExact ? [mentioned, mentioned] : mentioned.match(/^(.*?)(?::(\d+))?(?::\d+|-\d+)?$/)
   const opening = latest = Symbol(path)
   open(path, element('p', {}, 'Abrindo…'))
   try {

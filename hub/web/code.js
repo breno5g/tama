@@ -1,8 +1,12 @@
+import { showBranches } from './branches.js'
 import { addToDraft } from './chat.js'
 import { parseDiff, quoteLine } from './diff.js'
-import { byId, element, failureOf, request, send } from './hub.js'
+import { showFolder } from './folders.js'
+import { byId, confirmed, element, failureOf, request, send } from './hub.js'
 
 const OPEN_FILES = 30
+/** As many as the hub sends at a time. */
+const COMMITS_PAGE = 50
 const AREAS = [['staged', 'No stage'], ['unstaged', 'Fora do stage'], ['untracked', 'Novos']]
 const STATUS = { M: 'modificado', A: 'novo', D: 'excluído', U: 'em conflito', T: 'tipo mudou', '?': 'novo' }
 
@@ -105,6 +109,7 @@ async function showChanges() {
   const { root, branch, ahead, behind, files } = await load('/api/git/changes')
   if (current !== view) return
   current.root = root
+  current.branch = branch
   const sync = [ahead && `${ahead} para enviar`, behind && `${behind} para receber`].filter(Boolean)
   byId('branch').textContent = [branch, ...sync, files.length === 1 ? '1 arquivo' : `${files.length} arquivos`].join(' · ')
   const cards = files.map(change => ({ change, ...changeCard(change) }))
@@ -127,36 +132,99 @@ async function showCommit(hash) {
   if (diff.is_clipped) list.append(element('p', {}, 'O resto não aparece aqui: o commit é grande demais.'))
 }
 
-async function showCommits() {
-  const view = current
-  const commits = await load('/api/git/commits').catch(() => [])
-  if (current !== view) return
-  const chosen = source.value
-  const option = ({ hash, subject, author, at }) => element('option', { value: hash },
-    `${new Date(at * 1000).toLocaleDateString()} · ${subject} (${author})`)
-  source.replaceChildren(element('option', { value: '' }, 'Alterações sem commit'), ...commits.map(option))
-  source.value = commits.some(({ hash }) => hash === chosen) ? chosen : ''
+function commitItem({ hash, subject, author, at }) {
+  return element('li', {}, element('button', { type: 'button', className: 'entry', onclick: () => open('commit', hash) },
+    element('strong', {}, subject), element('small', {}, `${new Date(at * 1000).toLocaleDateString()} · ${author} · ${hash.slice(0, 8)}`)))
 }
 
-async function refresh() {
+async function showCommits() {
   const view = current
+  const field = element('input', { type: 'search', placeholder: 'Buscar nas mensagens', ariaLabel: 'Buscar commits', autocapitalize: 'off' })
+  const search = element('form', { className: 'row' }, field, element('button', {}, 'Buscar'))
+  const items = element('ul', { className: 'entries' })
+  const more = element('button', { type: 'button' }, 'Mais antigos')
+  let text = ''
+  const add = async () => {
+    more.disabled = true
+    const asked = text
+    const commits = await load('/api/git/commits', { text, skip: items.children.length })
+    if (current !== view || asked !== text) return
+    items.append(...commits.map(commitItem))
+    more.disabled = false
+    more.hidden = commits.length < COMMITS_PAGE
+    say(items.children.length ? '' : 'Nenhum commit com esse texto.')
+  }
+  const orSay = action => action.catch(error => { if (current === view) say(error.message) })
+  search.onsubmit = event => {
+    event.preventDefault()
+    text = field.value.trim()
+    items.replaceChildren()
+    orSay(add())
+  }
+  more.onclick = () => orSay(add())
+  await add()
+  if (current === view) list.replaceChildren(search, items, more)
+}
+
+const say = text => { byId('code-status').textContent = text }
+
+const VIEWS = {
+  changes: showChanges,
+  files: () => {
+    const view = current
+    return showFolder(list, view.at ?? view.dir, { sessionId: view.sessionId, isCurrent: () => current === view, open: path => open('files', path), say })
+  },
+  commits: showCommits,
+  commit: () => showCommit(current.at),
+  branches: async () => {
+    const view = current
+    const branch = await showBranches(list, view.dir, { load, isCurrent: () => current === view, say })
+    if (current === view && branch) current.branch = byId('branch').textContent = branch
+  },
+}
+
+/** `at` is the folder or the commit to show. Each opening is a new `current`, so late answers to the last one are dropped. */
+async function open(name, at) {
+  const view = current = { ...current, name, at }
+  source.value = name === 'commit' ? 'commits' : name
   byId('refresh').textContent = 'Atualizar'
-  byId('code-status').textContent = ''
+  byId('sync').hidden = !['changes', 'branches'].includes(name)
+  if (name !== 'changes' && name !== 'branches') byId('branch').textContent = ''
+  byId('to-commits').hidden = name !== 'commit'
+  say('')
   try {
-    await (source.value ? showCommit(source.value) : showChanges())
+    await VIEWS[name]()
   } catch (error) {
     if (current === view) list.replaceChildren(element('p', {}, error.message))
   }
 }
+const refresh = () => open(current.name, current.at)
 
-source.onchange = refresh
-byId('refresh').onclick = () => {
-  showCommits()
-  refresh()
+source.onchange = () => open(source.value)
+byId('to-commits').onclick = () => open('commits')
+byId('refresh').onclick = refresh
+
+const SYNC = { fetch: ['Buscando…', 'Remoto conferido.'], pull: ['Recebendo…', 'Recebido.'], push: ['Enviando…', 'Enviado.'] }
+byId('sync').onclick = async event => {
+  const action = event.target.value
+  if (!SYNC[action]) return
+  const view = current
+  const question = `Enviar os commits de ${view.branch ?? 'esta branch'} para o remoto (git push)?`
+  if (action === 'push' && !await confirmed(question, 'Enviar')) return
+  const [doing, done] = SYNC[action]
+  const buttons = byId('sync').querySelectorAll('button')
+  buttons.forEach(button => { button.disabled = true })
+  say(doing)
+  const failure = await send('/api/git/sync', { dir: view.dir, action })
+  buttons.forEach(button => { button.disabled = false })
+  // Another folder may be open by now.
+  if (current?.dir !== view.dir) return
+  if (!failure) await refresh()
+  say(failure ?? done)
 }
 
 /**
- * Shows the repository in `dir` until another one, or none, is opened.
+ * Shows the folder `dir` and its repository until another one, or none, is opened.
  * `updatedAt` tells when the session last did something.
  */
 export function openCode(dir, sessionId, updatedAt) {
@@ -167,9 +235,7 @@ export function openCode(dir, sessionId, updatedAt) {
   }
   current = dir && { dir, sessionId, updatedAt }
   list.replaceChildren()
-  byId('branch').textContent = byId('code-status').textContent = ''
-  source.replaceChildren(element('option', { value: '' }, 'Alterações sem commit'))
-  if (!current) return
-  showCommits()
-  refresh()
+  byId('branch').textContent = ''
+  say('')
+  if (current) open('changes')
 }

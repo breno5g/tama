@@ -138,3 +138,20 @@ pre code { background: none; padding: 0; }
 #grouping { width: auto; }
 #sessions li button, #archived li button { min-height: 2.75rem; margin: -.25rem 0 1rem; }
 #archived summary { padding: .75rem 0; font-weight: 600; }
+#code .entries, #code .branches { list-style: none; margin: .5rem 0; padding: 0; }
+#code .entries li { display: flex; gap: .5rem; border-bottom: 1px solid var(--line); }
+#code .entry { flex: 1; min-width: 0; padding: .5rem 0; border: 0; background: none; color: inherit; font-weight: normal; text-align: start; overflow-wrap: anywhere; }
+#code .entry small { display: block; }
+#code .branches li { padding: .75rem 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+#code .branches li button { display: block; margin-top: .5rem; min-height: 2.75rem; }
+#code .branches a { display: block; padding: .6rem 0; }
+#code .has-failed { color: light-dark(#b00020, #ff8a80); }
+#code summary { padding: .75rem 0; }
+#sync { margin-top: .5rem; }
+#sync button { flex: 1; padding: 0 .5rem; }
+.path { font: .85rem monospace; overflow-wrap: anywhere; }
+.upload { flex: 1; }
+.upload input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+#file-actions > button { display: block; width: 100%; margin-top: .5rem; }
+#file-actions h2 { flex: 1; margin: 0; overflow-wrap: anywhere; }
+#file-actions { box-sizing: border-box; width: min(30rem, calc(100vw - 1.5rem)); }

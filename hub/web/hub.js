@@ -58,6 +58,11 @@ const REASONS = {
   no_file: 'Não achei esse arquivo no PC.',
   no_image: 'Não achei essa imagem.',
   binary: 'Este arquivo não é texto nem imagem.',
+  no_zip: 'Falta o programa zip no PC.',
+  diverged: 'O remoto tem commits que faltam aqui, ou o contrário. Nada mudou. Junte os dois pelo terminal ou peça ao Claude.',
+  exists: 'Já existe algo com esse nome.',
+  bad_name: 'Esse nome não serve.',
+  too_slow: 'Demorou demais e foi interrompido. Confira no PC antes de repetir.',
   too_big: 'Esta imagem é grande demais.',
   used_code: 'Este código já foi usado. Rode "tama-hub pair" no PC de novo.',
   not_working: 'O turno já tinha terminado.',
@@ -76,6 +81,20 @@ export function element(tag, props = {}, ...children) {
 export function request(path, options = {}) {
   const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }
   return fetch(path, { ...options, headers })
+}
+
+/** Returns whether it was copied. The modern way needs HTTPS. */
+export function copyText(text) {
+  const field = element('textarea', { value: text, readOnly: true })
+  // Behind an open dialog nothing can be selected.
+  const place = document.querySelector('dialog[open]') ?? document.body
+  const focused = document.activeElement
+  place.append(field)
+  field.select()
+  const isCopied = document.execCommand('copy')
+  field.remove()
+  focused?.focus()
+  return isCopied
 }
 
 /** Asks before something that cannot be undone. */

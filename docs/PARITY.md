@@ -18,11 +18,11 @@ mude só o estado. "Hub" é o `hub/`; "V1" é o app de terminal, que continua co
 | 1. Conexão e rede | 2 | 1 | 14 | 17 |
 | 2. Terminal | 9 | 0 | 9 | 18 |
 | 3. tmux e outros multiplexadores | 4 | 1 | 9 | 14 |
-| 4. Barra lateral | 3 | 1 | 7 | 11 |
+| 4. Barra lateral | 5 | 1 | 5 | 11 |
 | 5. Chat | 18 | 1 | 5 | 24 |
 | 6. Central de agentes | 10 | 1 | 4 | 15 |
 | 7. Notificações | 9 | 3 | 1 | 13 |
-| 8. Código | 4 | 1 | 6 | 11 |
+| 8. Código | 7 | 3 | 1 | 11 |
 | 9. Anexos e voz | 0 | 1 | 8 | 9 |
 | 10. Preview | 0 | 0 | 8 | 8 |
 | 11. Gestos e runas | 1 | 0 | 4 | 5 |
@@ -32,7 +32,7 @@ mude só o estado. "Hub" é o `hub/`; "V1" é o app de terminal, que continua co
 | 15. Segurança | 6 | 0 | 2 | 8 |
 | 16. App e aparência | 0 | 3 | 7 | 10 |
 | 17. Recursos do iPhone | 0 | 0 | 5 | 5 |
-| **Total** | **72** | **14** | **108** | **194** |
+| **Total** | **77** | **16** | **101** | **194** |
 
 ## 1. Conexão e rede
 
@@ -116,8 +116,8 @@ Fonte: [sidebar](https://getmoshi.app/docs/sidebar)
 | SIDE-04 | Fixar favoritos | Ficam no topo e avisam quando sumiram | ⬜ | 5 |
 | SIDE-05 | Iniciar agente | Escolher o agente e abrir em aba nova ou painel vazio | 🟡 Claude ou terminal, em janela nova | 4 |
 | SIDE-06 | Passar o trabalho (hand off) | Entregar a conversa a outro agente: assumir ou dar segunda opinião | ⬜ | 6 |
-| SIDE-07 | Worktree | Criar branch em worktree e abrir como espaço novo | ⬜ | 5 |
-| SIDE-08 | Git rápido | Pull, push, fetch e copiar o nome da branch | ⬜ | 5 |
+| SIDE-07 | Worktree | Criar branch em worktree e abrir como espaço novo | ✅ | 5 |
+| SIDE-08 | Git rápido | Pull, push, fetch e copiar o nome da branch | ✅ | 5 |
 | SIDE-09 | Vários PCs lado a lado | Trocar de PC sem perder a sessão atual | ⬜ | 5 |
 | SIDE-10 | Tela larga | Em tablet, a barra vira coluna fixa | ⬜ | 5 |
 | SIDE-11 | Opções da lista | Ordenar, achatar painéis, mostrar modelo e contexto | ⬜ | 5 |
@@ -207,12 +207,12 @@ Fontes: [diff](https://getmoshi.app/docs/diff-viewer), [arquivos](https://getmos
 | CODE-02 | Diff no celular | Todos os arquivos numa rolagem, quebra de linha, marcar como visto | ✅ | 4 |
 | CODE-03 | Stage e unstage | Por arquivo | ✅ | 4 |
 | CODE-04 | Comentar linha | Arquivo, linha e trecho vão para a próxima mensagem | ✅ | 4 |
-| CODE-05 | Histórico | Commits da branch, com arquivos e diff | 🟡 só os 50 últimos, sem busca | 5 |
-| CODE-06 | Branches, PR e CI | Branches locais, com PR e checks pelo `gh` | ⬜ | 5 |
-| CODE-07 | Navegar arquivos | Árvore ao vivo, com sintaxe colorida, também em commits antigos | ⬜ | 5 |
-| CODE-08 | Prévia de imagem, vídeo e PDF | Alternando com o código-fonte | ⬜ | 5 |
-| CODE-09 | Enviar e baixar | Arquivos para uma pasta; pasta baixa como zip | ⬜ | 5 |
-| CODE-10 | Renomear, excluir, copiar caminho | Com confirmação ao excluir | ⬜ | 5 |
+| CODE-05 | Histórico | Commits da branch, com arquivos e diff | ✅ | 5 |
+| CODE-06 | Branches, PR e CI | Branches locais, com PR e checks pelo `gh` | ✅ | 5 |
+| CODE-07 | Navegar arquivos | Árvore ao vivo, com sintaxe colorida, também em commits antigos | 🟡 navega e abre; falta cor de sintaxe e ver em commits antigos | 5 |
+| CODE-08 | Prévia de imagem, vídeo e PDF | Alternando com o código-fonte | 🟡 imagem; vídeo e PDF só baixando | 5 |
+| CODE-09 | Enviar e baixar | Arquivos para uma pasta; pasta baixa como zip | ✅ | 5 |
+| CODE-10 | Renomear, excluir, copiar caminho | Com confirmação ao excluir | 🟡 falta excluir | 5 |
 | CODE-11 | Limites de acesso | Só a home e pastas de agentes ativos; exceções e itens ocultos configuráveis | ⬜ | 5 |
 
 ## 9. Anexos e voz

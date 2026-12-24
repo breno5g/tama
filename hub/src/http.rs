@@ -34,6 +34,7 @@ use crate::peer;
 use crate::presence;
 use crate::random_hex;
 use crate::refusal::Refusal;
+use crate::folders_api::{self, Tickets};
 use crate::review_api;
 use crate::scripts_api;
 use crate::event::Event;
@@ -53,6 +54,7 @@ pub struct Hub {
     changed: watch::Sender<()>,
     pub devices: Arc<Devices>,
     quiet_mark: PathBuf,
+    pub tickets: Tickets,
     /// Two messages typed at once would mix.
     pub typing: tokio::sync::Mutex<()>,
 }
@@ -61,7 +63,7 @@ impl Hub {
     /// `quiet_mark` is a file that exists while this computer is silenced.
     pub fn new(devices: Arc<Devices>, quiet_mark: PathBuf) -> Arc<Self> {
         let state = state::State::new(quiet_mark.exists());
-        Arc::new(Hub { state: Mutex::new(state), quiet_mark, changed: watch::Sender::new(()), devices, typing: Default::default() })
+        Arc::new(Hub { state: Mutex::new(state), quiet_mark, changed: watch::Sender::new(()), devices, tickets: Default::default(), typing: Default::default() })
     }
 
     pub fn read<T>(&self, look: impl FnOnce(&state::State) -> T) -> T {
@@ -145,9 +147,11 @@ pub fn api_routes(hub: Arc<Hub>) -> Router {
         .route("/api/sessions/{id}/keys", post(press_keys))
         .merge(panes_api::routes())
         .merge(review_api::routes())
+        .merge(folders_api::routes())
         .merge(devices_api::routes())
         .merge(scripts_api::routes())
         .route_layer(middleware::from_fn_with_state(hub.clone(), require_token))
+        .route("/download/{ticket}", get(folders_api::download))
         .with_state(hub)
         .route("/", get(|| page_file(Path("index.html".into()))))
         .route("/{file}", get(page_file))

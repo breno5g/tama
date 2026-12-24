@@ -41,9 +41,20 @@
 <section id="code" aria-label="Código" hidden>
   <p id="branch"></p>
   <div class="row">
-    <select id="source" aria-label="O que mostrar"></select>
+    <select id="source" aria-label="O que mostrar">
+      <option value="changes">Alterações sem commit</option>
+      <option value="files">Arquivos</option>
+      <option value="commits">Commits</option>
+      <option value="branches">Branches e PRs</option>
+    </select>
     <button id="refresh">Atualizar</button>
   </div>
+  <div id="sync" class="row" role="group" aria-label="Remoto">
+    <button value="fetch">Buscar</button>
+    <button value="pull">Receber</button>
+    <button value="push">Enviar</button>
+  </div>
+  <button id="to-commits" hidden>‹ Commits</button>
   <p id="code-status" role="status"></p>
   <div id="changes"></div>
 </section>
@@ -83,6 +94,22 @@
     <button id="viewer-close">Fechar</button>
   </header>
   <div id="viewer-content" tabindex="0"></div>
+</dialog>
+
+<dialog id="file-actions" aria-labelledby="file-actions-title">
+  <header>
+    <h2 id="file-actions-title"></h2>
+    <button id="file-actions-close">Fechar</button>
+  </header>
+  <p id="file-path"></p>
+  <p id="file-actions-status" role="status"></p>
+  <button id="file-download"></button>
+  <button id="file-copy">Copiar caminho</button>
+  <button id="file-mention">Pôr na mensagem</button>
+  <form id="file-rename">
+    <label>Nome <input id="file-name" required maxlength="255" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+    <button>Renomear</button>
+  </form>
 </dialog>
 
 <dialog id="organize" class="sheet" aria-labelledby="organize-title">

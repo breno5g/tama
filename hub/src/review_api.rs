@@ -15,7 +15,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::files::{self, Content};
-use crate::git::{Area, Changes, Commit, Diff, Repository};
+use crate::git::{Area, Branch, Changes, Commit, Diff, PullRequest, Repository, Sync};
 use crate::http::Hub;
 use crate::random_hex;
 
@@ -30,12 +30,16 @@ pub fn routes() -> Router<Arc<Hub>> {
         .route("/api/git/stage", post(stage))
         .route("/api/git/commits", get(commits))
         .route("/api/git/commit", get(commit))
+        .route("/api/git/branches", get(branches))
+        .route("/api/git/pulls", get(pulls))
+        .route("/api/git/sync", post(sync))
+        .route("/api/git/worktrees", post(worktree))
         .route("/api/files", get(file))
         .route("/api/uploads", post(upload).layer(DefaultBodyLimit::max(UPLOAD_LIMIT_BYTES)))
 }
 
 /// What git, or the disk, said.
-struct Failure(io::Error);
+pub struct Failure(io::Error);
 
 impl From<io::Error> for Failure {
     fn from(error: io::Error) -> Self {
@@ -46,7 +50,14 @@ impl From<io::Error> for Failure {
 impl IntoResponse for Failure {
     fn into_response(self) -> Response {
         let message = self.0.to_string();
-        let error = if message.contains("not a git repository") { "no_repository" } else { &message };
+        let says = |text: &str| message.contains(text);
+        let error = if says("not a git repository") {
+            "no_repository"
+        } else if says("[rejected]") || says("Not possible to fast-forward") {
+            "diverged"
+        } else {
+            &message
+        };
         (StatusCode::UNPROCESSABLE_ENTITY, Json(json!({ "error": error }))).into_response()
     }
 }
@@ -89,8 +100,46 @@ async fn stage(Json(staging): Json<Staging>) -> Result<StatusCode, Failure> {
     Ok(StatusCode::NO_CONTENT)
 }
 
-async fn commits(Query(folder): Query<Folder>) -> Result<Json<Vec<Commit>>, Failure> {
-    Ok(Json(Repository::containing(&folder.dir).await?.commits().await?))
+#[derive(Deserialize)]
+struct CommitSearch {
+    dir: PathBuf,
+    #[serde(default)]
+    text: String,
+    #[serde(default)]
+    skip: u32,
+}
+
+async fn commits(Query(search): Query<CommitSearch>) -> Result<Json<Vec<Commit>>, Failure> {
+    Ok(Json(Repository::containing(&search.dir).await?.commits(&search.text, search.skip).await?))
+}
+
+async fn branches(Query(folder): Query<Folder>) -> Result<Json<Vec<Branch>>, Failure> {
+    Ok(Json(Repository::containing(&folder.dir).await?.branches().await?))
+}
+
+async fn pulls(Query(folder): Query<Folder>) -> Result<Json<Vec<PullRequest>>, Failure> {
+    Ok(Json(Repository::containing(&folder.dir).await?.pull_requests().await?))
+}
+
+#[derive(Deserialize)]
+struct Syncing {
+    dir: PathBuf,
+    action: Sync,
+}
+
+async fn sync(Json(syncing): Json<Syncing>) -> Result<StatusCode, Failure> {
+    Repository::containing(&syncing.dir).await?.sync(syncing.action).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Deserialize)]
+struct NewWorktree {
+    dir: PathBuf,
+    branch: String,
+}
+
+async fn worktree(Json(new): Json<NewWorktree>) -> Result<Json<Value>, Failure> {
+    Ok(Json(json!({ "path": Repository::containing(&new.dir).await?.add_worktree(&new.branch).await? })))
 }
 
 async fn commit(Query(commit): Query<OneCommit>) -> Result<Json<Diff>, Failure> {

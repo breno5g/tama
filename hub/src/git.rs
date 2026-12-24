@@ -2,13 +2,18 @@
 
 use std::io;
 use std::path::{Path, PathBuf};
-use std::process::Output;
+use std::process::{Output, Stdio};
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use tokio::process::Command;
 
 const DIFF_CHARS: usize = 200_000;
 const COMMITS: &str = "--max-count=50";
+const BRANCHES: &str = "--count=100";
+/// A push also runs the repository's own checks.
+const NETWORK_TIMEOUT: Duration = Duration::from_secs(5 * 60);
 // The repository's own configuration must not run programs, and a rename shows
 // as a deletion and a new file.
 const PLAIN_DIFF: [&str; 4] = ["--no-ext-diff", "--no-textconv", "--no-color", "--no-renames"];
@@ -54,6 +59,44 @@ pub struct Commit {
     subject: String,
     author: String,
     at: u64,
+}
+
+#[derive(Debug, PartialEq, Serialize)]
+pub struct Branch {
+    name: String,
+    upstream: Option<String>,
+    /// As git says it: "ahead 1, behind 2", or "gone".
+    track: Option<String>,
+    at: u64,
+    /// The folder it is checked out in.
+    folder: Option<PathBuf>,
+    is_current: bool,
+    subject: String,
+}
+
+#[derive(Debug, PartialEq, Serialize)]
+pub struct PullRequest {
+    number: u64,
+    title: String,
+    url: String,
+    branch: String,
+    is_draft: bool,
+    checks: Checks,
+}
+
+#[derive(Debug, Default, PartialEq, Serialize)]
+pub struct Checks {
+    passed: u32,
+    failed: u32,
+    pending: u32,
+}
+
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Sync {
+    Fetch,
+    Pull,
+    Push,
 }
 
 pub struct Repository {
@@ -125,9 +168,61 @@ impl Repository {
         Ok(found.map(|path| self.root.join(path)).filter(|path| path.is_file()))
     }
 
-    pub async fn commits(&self) -> io::Result<Vec<Commit>> {
-        let output = text(git(&self.root, &["log", COMMITS, "-z", "--format=%H%x09%at%x09%an%x09%s"]).await?)?;
+    /// The latest whose message has `search`, after the first `skip`.
+    pub async fn commits(&self, search: &str, skip: u32) -> io::Result<Vec<Commit>> {
+        let (search, skip) = (format!("--grep={search}"), format!("--skip={skip}"));
+        let filter = ["--regexp-ignore-case", "--fixed-strings", &search];
+        let args = [&["log", COMMITS, &skip, "-z", "--format=%H%x09%at%x09%an%x09%s"], &filter[..]].concat();
+        let output = text(git(&self.root, &args).await?)?;
         Ok(output.split_terminator('\0').filter_map(parse_commit).collect())
+    }
+
+    pub async fn branches(&self) -> io::Result<Vec<Branch>> {
+        let output = text(git(&self.root, &["for-each-ref", "refs/heads", "--sort=-committerdate", BRANCHES, BRANCH_FIELDS]).await?)?;
+        Ok(output.lines().filter_map(parse_branch).collect())
+    }
+
+    /// The open ones on GitHub, as its `gh` sees them.
+    pub async fn pull_requests(&self) -> io::Result<Vec<PullRequest>> {
+        let mut gh = Command::new("gh");
+        gh.args(["pr", "list", "--state", "open", "--limit", "50", "--json"]);
+        gh.arg("number,title,url,headRefName,isDraft,statusCheckRollup").current_dir(&self.root).env("GH_PROMPT_DISABLED", "1");
+        let list: Vec<Value> = serde_json::from_str(&text(finish(&mut gh).await?)?)?;
+        Ok(list.iter().filter_map(parse_pull_request).collect())
+    }
+
+    /// Only plain advances, never forced: when the two sides diverged, git refuses.
+    pub async fn sync(&self, action: Sync) -> io::Result<()> {
+        let branch = text(git(&self.root, &["branch", "--show-current"]).await?)?;
+        let has_upstream = git(&self.root, &["rev-parse", "--verify", "--quiet", "@{upstream}"]).await?.status.success();
+        let args: &[&str] = match action {
+            Sync::Fetch => &["fetch"],
+            Sync::Pull => &["pull", "--ff-only"],
+            Sync::Push if has_upstream => &["push"],
+            Sync::Push => &["push", "--set-upstream", "origin", branch.trim()],
+        };
+        text(finish(&mut command(&self.root, args)).await?).map(drop)
+    }
+
+    /// A folder of its own for `branch`, next to the repository's. Creates the branch if it is new.
+    pub async fn add_worktree(&self, branch: &str) -> io::Result<PathBuf> {
+        if !git(&self.root, &["check-ref-format", "--branch", branch]).await?.status.success() {
+            return Err(io::Error::other("bad_name"));
+        }
+        let name = self.root.file_name().unwrap_or_default().to_string_lossy();
+        let folder = self.root.with_file_name(format!("{name}-{}", branch.replace('/', "-")));
+        if folder.exists() {
+            return Err(io::Error::other("exists"));
+        }
+        let place = folder.to_str().ok_or_else(|| io::Error::other("bad_name"))?;
+        let known = git(&self.root, &["show-ref", "--verify", "--quiet", &format!("refs/heads/{branch}")]).await?;
+        let args: &[&str] = if known.status.success() {
+            &["worktree", "add", place, branch]
+        } else {
+            &["worktree", "add", "-b", branch, place]
+        };
+        text(finish(&mut command(&self.root, args)).await?)?;
+        Ok(folder)
     }
 
     pub async fn commit_diff(&self, hash: &str) -> io::Result<Diff> {
@@ -164,6 +259,44 @@ fn parse_commit(line: &str) -> Option<Commit> {
     Some(Commit { hash: hash.into(), subject: subject.into(), author: author.into(), at: at.parse().ok()? })
 }
 
+const BRANCH_FIELDS: &str = "--format=%(refname:short)%09%(upstream:short)%09%(upstream:track,nobracket)%09%(committerdate:unix)%09%(worktreepath)%09%(HEAD)%09%(contents:subject)";
+
+fn parse_branch(line: &str) -> Option<Branch> {
+    let [name, upstream, track, at, folder, head, subject] = line.splitn(7, '\t').collect::<Vec<_>>()[..] else { return None };
+    let known = |text: &str| Some(text.to_string()).filter(|text| !text.is_empty());
+    Some(Branch {
+        name: name.into(),
+        upstream: known(upstream),
+        track: known(track),
+        at: at.parse().ok()?,
+        folder: known(folder).map(PathBuf::from),
+        is_current: head == "*",
+        subject: subject.into(),
+    })
+}
+
+fn parse_pull_request(pull: &Value) -> Option<PullRequest> {
+    let mut checks = Checks::default();
+    for check in pull["statusCheckRollup"].as_array().into_iter().flatten() {
+        // A check has a conclusion once it ends; the older kind only has a state.
+        let result = check["conclusion"].as_str().filter(|text| !text.is_empty()).or(check["state"].as_str());
+        match result.unwrap_or_default() {
+            "SUCCESS" | "NEUTRAL" | "SKIPPED" => checks.passed += 1,
+            "" | "PENDING" | "EXPECTED" => checks.pending += 1,
+            _ => checks.failed += 1,
+        }
+    }
+    let field = |name: &str| pull[name].as_str().map(str::to_string);
+    Some(PullRequest {
+        number: pull["number"].as_u64()?,
+        title: field("title")?,
+        url: field("url")?,
+        branch: field("headRefName")?,
+        is_draft: pull["isDraft"] == true,
+        checks,
+    })
+}
+
 fn clip(text: String) -> Diff {
     match text.char_indices().nth(DIFF_CHARS) {
         Some((end, _)) => Diff { text: text[..end].into(), is_clipped: true },
@@ -172,10 +305,25 @@ fn clip(text: String) -> Diff {
 }
 
 async fn git(dir: &Path, args: &[&str]) -> io::Result<Output> {
+    command(dir, args).output().await
+}
+
+/// For what may take long: the network, or the repository's hooks.
+async fn finish(command: &mut Command) -> io::Result<Output> {
+    let output = command.stdin(Stdio::null()).kill_on_drop(true).output();
+    tokio::time::timeout(NETWORK_TIMEOUT, output).await.map_err(|_| io::Error::other("too_slow"))?
+}
+
+fn command(dir: &Path, args: &[&str]) -> Command {
     let mut command = Command::new("git");
     command.arg("-C").arg(dir).args(["-c", "core.fsmonitor=false", "-c", "core.quotePath=false"]).args(args);
     // Paths are not patterns, and reading must not get in the way of Claude's own git.
-    command.env("GIT_LITERAL_PATHSPECS", "1").env("GIT_OPTIONAL_LOCKS", "0").output().await
+    command.env("GIT_LITERAL_PATHSPECS", "1").env("GIT_OPTIONAL_LOCKS", "0");
+    // Nobody is there to type a password.
+    command.env("GIT_TERMINAL_PROMPT", "0").env("SSH_ASKPASS_REQUIRE", "never");
+    // Some of its messages are recognised.
+    command.env("LC_ALL", "C.UTF-8");
+    command
 }
 
 fn text(output: Output) -> io::Result<String> {
@@ -188,6 +336,18 @@ fn text(output: Output) -> io::Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn counts_the_checks_of_a_pull_request() {
+        let checks = serde_json::json!([
+            { "conclusion": "SUCCESS" }, { "conclusion": "", "status": "IN_PROGRESS" }, { "conclusion": "FAILURE" },
+            { "state": "PENDING" }, { "state": "SUCCESS" },
+        ]);
+        let pull = serde_json::json!({
+            "number": 7, "title": "t", "url": "u", "headRefName": "b", "isDraft": true, "statusCheckRollup": checks,
+        });
+        assert_eq!(parse_pull_request(&pull).unwrap().checks, Checks { passed: 2, failed: 1, pending: 2 });
+    }
 
     #[tokio::test]
     async fn reviews_a_repository() {
@@ -229,9 +389,15 @@ mod tests {
         assert!(repository.diff("ação [1].txt", Area::Unstaged).await.unwrap().text.contains("-two\n+2\n+three"));
         assert!(repository.diff("sub/new.txt", Area::Untracked).await.unwrap().text.contains("+new"));
 
-        let commits = repository.commits().await.unwrap();
+        let commits = repository.commits("", 0).await.unwrap();
         assert_eq!((commits.len(), commits[0].subject.as_str(), commits[0].author.as_str()), (1, "start\tnow", "Ana"));
         assert!(repository.commit_diff(&commits[0].hash).await.unwrap().text.contains("+two"));
+        assert_eq!(repository.commits("START", 0).await.unwrap(), commits);
+        assert!(repository.commits("st.rt", 0).await.unwrap().is_empty());
+        assert!(repository.commits("", 1).await.unwrap().is_empty());
+        let branches = repository.branches().await.unwrap();
+        assert_eq!((branches.len(), branches[0].name.as_str(), branches[0].is_current), (1, "work", true));
+        assert_eq!(repository.add_worktree("-b").await.unwrap_err().to_string(), "bad_name");
         assert!(repository.commit_diff("--output=/tmp/x").await.is_err());
         std::fs::remove_dir_all(&dir).unwrap();
     }

@@ -39,6 +39,8 @@ Cada tipo tem um canal: para silenciar os turnos terminados, por exemplo,
 desligue-o nas configurações de notificação do Android. **Silenciar este PC**, na
 página, corta tudo menos pedidos e perguntas, em todos os aparelhos.
 
+Arquivos baixados pela aba Código vão para a pasta Downloads do aparelho.
+
 ## Segurança
 
 O app tem um acesso só dele, que você tira em **Aparelhos com acesso** ou com
