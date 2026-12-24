@@ -10,12 +10,14 @@
   .app-bar h1 { flex: 1; }
   #pulse.new, #pulse.new.quiet { grid-template-columns: 64px auto minmax(0, 1fr); }
   #pulse.new.quiet { grid-template-columns: 64px minmax(0, 1fr); }
-  #pet { display: block; }
+  /* Room for the jump, which the edge of the list would cut. */
+  #pulse.new { padding-top: 16px; }
+  #pet { display: block; max-width: none; }
   .pet-touch { width: 64px; height: 64px; min-height: 0; padding: 0; border: 0; background: none; }
   .pet-touch:active { background: none !important; }
   .to-house { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin-bottom: -12px; font: var(--text-small); font-weight: 600; text-decoration: none; }
   .to-house svg { width: 12px; height: 12px; fill: var(--color-text-muted); }
-  .house { display: grid; justify-items: center; gap: var(--space-1); padding: var(--space-6) 0 var(--space-6); text-align: center; }
+  .house { display: grid; justify-items: center; gap: var(--space-1); padding: 40px 0 var(--space-6); text-align: center; }
   .house h2 { margin-top: var(--space-4); font: var(--text-title); }
   .house p { margin: 0; color: var(--color-text-muted); font: var(--text-small); }
   .house .pet-touch { width: 128px; height: 128px; }

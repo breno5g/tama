@@ -28,44 +28,60 @@
 <body><main>
   <h1>Mascote: reagir, depois crescer</h1>
   <p class="muted">Exploração temporária. Nada aqui mudou o app.</p>
+  <p id="still" hidden>Este aparelho pede menos movimento, por isso as poses estão paradas. <button type="button" class="btn btn-secondary">Animar mesmo assim</button></p>
+  <h2>Poses</h2>
+  <div class="poses" id="poses"></div>
+  <h2>No app</h2>
   <div class="controls"><div id="moments" role="group" aria-label="Momento"></div><div id="pets" role="group" aria-label="Mascote"></div><div id="themes" role="group" aria-label="Tema"></div></div>
   <div class="phones">
     <article><h3>Hoje</h3><p class="muted">Três poses. Falha e fim de turno têm a mesma cara: cochilando. Com algo ao vivo, um pedido não muda nada.</p><iframe src="phone.html?stage=now" title="Hoje"></iframe></article>
-    <article><h3>Etapa 1 · Ela reage</h3><p class="muted">Cinco poses novas, um pouco maior (64 px). Toque nela para fazer carinho.</p><iframe src="phone.html?stage=react" title="Etapa 1"></iframe></article>
+    <article><h3>Etapa 1 · Ela reage</h3><p class="muted">Sete poses novas, um pouco maior (64 px). Toque nela para fazer carinho.</p><iframe src="phone.html?stage=react" title="Etapa 1"></iframe></article>
     <article><h3>Etapa 2 · Ela cresce</h3><p class="muted">Ganha nome e nível. Tocar no nome abre a casa; tocar nela continua sendo carinho.</p><iframe src="phone.html?stage=grow" title="Etapa 2, na lista"></iframe></article>
     <article><h3>Etapa 2 · A casa</h3><p class="muted">Seu trabalho vira XP. Nada cai com o tempo e nada cobra cuidado.</p><iframe src="phone.html?stage=house" title="Etapa 2, a casa"></iframe></article>
   </div>
-  <h2>Poses</h2>
-  <div class="poses" id="poses"></div>
   <h2>Regras</h2>
   <div class="notes">
-    <div><h3>Quando há mais de um motivo</h3><ul><li>Carinho passa na frente por 2 segundos.</li><li>Depois: pedido, falha, limite acabando, fim de turno, trabalhando, quieto.</li><li>A comemoração dura 4 segundos. As outras duram enquanto o motivo existir.</li></ul></div>
+    <div><h3>Quando há mais de um motivo</h3><ul><li>Carinho passa na frente por 3 segundos.</li><li>Depois: pedido, falha, limite acabando, fim de turno, trabalhando, quieto.</li><li>A comemoração dura 4 segundos. As outras duram enquanto o motivo existir.</li></ul></div>
     <div><h3>O que não muda</h3><ul><li>O texto continua direto. Só a cara reage.</li><li>A mascote não usa cor: cor é estado.</li><li>Com movimento reduzido, cada pose fica parada.</li></ul></div>
     <div><h3>Para decidir na etapa 2</h3><ul><li>Seu pet do terminal é um sapo de nível 8, e o hub só tem coruja e gato. O sapo entra no hub, ou o nível passa para a mascote escolhida?</li></ul></div>
   </div>
 </main>
 <script type="module">
-  import { choice, choose, MOMENTS, play } from './play.js'
+  import { asksLessMotion, choice, choose, MOMENTS, play } from './play.js'
+  import { POSES as FRAMES } from './poses.js'
   const byId = id => document.getElementById(id)
   const POSES = [
-    ['alert', 'Olha para você', 'Pedido esperando. Alterna entre você e o pedido.', 1], ['happy', 'Comemora', 'Um turno terminou bem.', 1],
-    ['worried', 'Preocupada', 'Uma conversa falhou.', 1], ['tired', 'Cansada', 'Contexto ou limite do plano acima de 90%.', 1], ['love', 'Carinho', 'Você tocou nela.', 1],
-    ['busy', 'Ocupada', 'Algo ao vivo.'], ['idle', 'Acordada', 'Nos minutos depois de um turno, antes de cochilar.'], ['nap', 'Cochilando', 'Nada ao vivo.'],
+    ['alert', 'Olha para você', 'Pedido esperando. Acena e olha para o pedido.', 1], ['happy', 'Comemora', 'Um turno terminou bem. Agacha, pula e pousa.', 1],
+    ['worried', 'Preocupada', 'Uma conversa falhou. Olha para os lados e treme.', 1], ['tired', 'Cansada', 'Contexto ou limite acima de 90%. Cabeceia e acorda no susto.', 1], ['love', 'Carinho', 'Você tocou nela.', 1],
+    ['work', 'Ocupada', 'Algo ao vivo. Os ponteiros varrem.', 1], ['awake', 'Acordada', 'Nos minutos depois de um turno, antes de cochilar. Respira e olha em volta.', 1], ['nap', 'Cochilando', 'Nada ao vivo.'],
   ]
   byId('poses').innerHTML = POSES.map(([mood, name, why, isNew]) => `<article><div class="pair"><canvas data-pet="owl" data-mood="${mood}"></canvas><canvas data-pet="cat" data-mood="${mood}"></canvas></div><h3>${name}</h3><p class="muted">${why} ${isNew ? 'Nova.' : 'Já existe.'}</p></article>`).join('')
   function buttons(id, key, options) {
     byId(id).replaceChildren(...options.map(([value, label]) => {
-      const button = Object.assign(document.createElement('button'), { type: 'button', textContent: label, onclick: () => { choose({ [key]: value }); show() } })
-      button.setAttribute('aria-pressed', choice()[key] === value)
+      const button = Object.assign(document.createElement('button'), { type: 'button', textContent: label, onclick: () => { choose({ [key]: value, ...(key === 'moment' && { isAuto: value === 'auto' }) }); show(); if (key === 'theme') playPoses() } })
+      button.setAttribute('aria-pressed', key === 'moment' && choice().isAuto ? value === 'auto' : choice()[key] === value)
       return button
     }))
   }
   function show() {
     document.documentElement.dataset.theme = choice().theme
-    buttons('moments', 'moment', MOMENTS)
+    if (choice().moment === 'auto') choose({ moment: 'waiting' })
+    buttons('moments', 'moment', [['auto', 'Passar sozinho'], ...MOMENTS])
     buttons('pets', 'pet', [['owl', 'Coruja'], ['cat', 'Gato']])
     buttons('themes', 'theme', [['dark', 'Escuro'], ['light', 'Claro']])
-    for (const canvas of document.querySelectorAll('.poses canvas')) play(canvas, canvas.dataset.pet, canvas.dataset.mood, 5)
+    for (const frame of document.querySelectorAll('iframe')) frame.contentWindow.postMessage('show', location.origin)
   }
+  function playPoses() {
+    for (const canvas of document.querySelectorAll('.poses canvas')) play(canvas, FRAMES[canvas.dataset.pet][canvas.dataset.mood], 5)
+  }
+  byId('still').hidden = !asksLessMotion
+  byId('still').querySelector('button').onclick = () => { choose({ animates: true }); byId('still').hidden = true; show(); playPoses() }
+  setInterval(() => {
+    if (!choice().isAuto) return
+    const at = MOMENTS.findIndex(([moment]) => moment === choice().moment)
+    choose({ moment: MOMENTS[(at + 1) % MOMENTS.length][0] })
+    show()
+  }, 4000)
   show()
+  playPoses()
 </script>

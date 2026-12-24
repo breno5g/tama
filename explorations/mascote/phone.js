@@ -1,7 +1,9 @@
 // Exploration (temporary): one phone, with the real styles and made-up conversations.
 import { dotsSvg } from '../../hub/web/dots.js'
 import { stateSymbolSvg } from '../../hub/web/state-symbol.js'
-import { choice, play } from './play.js'
+import { PETS } from '../../hub/web/pets.js'
+import { choice, choose, play } from './play.js'
+import { POSES } from './poses.js'
 
 const stage = new URLSearchParams(location.search).get('stage') ?? 'now'
 const NAME = 'Cleide'
@@ -20,7 +22,7 @@ const [A, B, C] = [
 /** What the hub knows at each moment, the pose of today (app.js, showPulse) and the new one. */
 const MOMENTS = {
   waiting: { live: 1, waits: true, rows: { 'Ao vivo': [[B, 'running', 5]], Prontas: [[C, 'done', 3, '12 min']] }, now: 'busy', mood: 'alert' },
-  working: { live: 2, rows: { 'Ao vivo': [[A, 'running', 4], [B, 'running', 5]], Prontas: [[C, 'done', 3, '12 min']] }, now: 'busy', mood: 'busy' },
+  working: { live: 2, rows: { 'Ao vivo': [[A, 'running', 4], [B, 'running', 5]], Prontas: [[C, 'done', 3, '12 min']] }, now: 'busy', mood: 'work' },
   success: { live: 0, rows: { Prontas: [[A, 'done', 4, 'agora'], [B, 'done', 5, '8 min'], [C, 'done', 3, '12 min']] }, now: 'nap', mood: 'happy', title: 'Terminou agora', note: A[0], gain: '+5 XP' },
   failed: { live: 0, rows: { Falharam: [[A, 'failed', 4, 'agora']], Prontas: [[B, 'done', 5, '8 min'], [C, 'done', 3, '12 min']] }, now: 'nap', mood: 'worried', title: '1 conversa falhou', note: A[0] },
   tired: { live: 1, rows: { 'Ao vivo': [[A, 'running', 9]], Prontas: [[B, 'done', 5, '8 min'], [C, 'done', 3, '12 min']] }, now: 'busy', mood: 'tired', note: 'Limite de 5 horas em 92%' },
@@ -82,17 +84,19 @@ function show() {
   document.body.innerHTML = stage === 'house' ? house() : list(moment)
   const canvas = document.getElementById('pet')
   const scale = { now: 3, house: 8 }[stage] ?? 4
-  const mood = stage === 'now' ? moment.now : moment.mood
-  play(canvas, pet, mood, scale)
-  if (stage === 'now') return
+  if (stage === 'now') return play(canvas, PETS[pet][moment.now], scale)
+  // The room to jump stays outside the place of the pet, so nothing around it moves.
+  canvas.style.margin = `${-4 * scale}px ${-2 * scale}px 0`
+  play(canvas, POSES[pet][moment.mood], scale)
   let back
   const care = () => {
+    choose({ isAuto: false })
     clearTimeout(back)
-    play(canvas, pet, 'love', scale)
-    back = setTimeout(() => canvas.isConnected && play(canvas, pet, mood, scale), 2400)
+    play(canvas, POSES[pet].love, scale)
+    back = setTimeout(() => canvas.isConnected && play(canvas, POSES[pet][moment.mood], scale), 2880)
   }
   document.querySelector('.pet-touch').onclick = care
   document.getElementById('care')?.addEventListener('click', care)
 }
-addEventListener('storage', show)
+addEventListener('message', show)
 show()
