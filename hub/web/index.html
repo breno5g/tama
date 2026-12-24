@@ -34,6 +34,7 @@
   </label>
 </div>
 <details id="agents" hidden><summary></summary><ul></ul></details>
+<details id="shells" hidden><summary></summary><ul></ul></details>
 <div id="chat" role="log" aria-label="Conversa" tabindex="0" hidden></div>
 <button id="to-end" hidden>↓ Ir para o fim</button>
 <div id="screen" role="region" aria-label="Terminal" tabindex="0" hidden><div id="past"></div><div id="live"></div></div>
@@ -74,7 +75,7 @@
   <button type="button" id="suggestion" hidden></button>
   <ul id="attachments"></ul>
   <div class="row">
-    <button type="button" id="attach" aria-label="Anexar">＋</button>
+    <button type="button" id="attach" aria-label="Anexar e atalhos">＋</button>
     <textarea id="message" rows="1" aria-label="Mensagem" placeholder="Mensagem para o Claude"></textarea>
     <button type="button" id="dictate" aria-pressed="false" hidden>Ditar</button>
     <button>Enviar</button>
@@ -91,7 +92,7 @@
 
 <dialog id="attach-menu" aria-labelledby="attach-title">
   <header>
-    <h2 id="attach-title">Anexar</h2>
+    <h2 id="attach-title">Anexar e atalhos</h2>
     <button id="attach-close">Fechar</button>
   </header>
   <label class="button"><input type="file" accept="image/*" capture="environment">Tirar foto</label>
@@ -104,6 +105,49 @@
       <option value="es-ES">Espanhol</option>
     </select>
   </label>
+  <label><input type="checkbox" id="voice-online"> Ditado pode usar o serviço online</label>
+  <h3>Na mensagem</h3>
+  <button id="pick-skill">Skills e comandos</button>
+  <button id="pick-prompt">Mensagens anteriores</button>
+  <h3>Ir para</h3>
+  <button id="prompt-map">Uma mensagem sua nesta conversa</button>
+  <button data-source="changes">Alterações</button>
+  <button data-source="files">Arquivos</button>
+  <button id="to-servers">Servidores locais</button>
+</dialog>
+
+<dialog id="picker" class="sheet" aria-labelledby="picker-title">
+  <header>
+    <h2 id="picker-title"></h2>
+    <button id="picker-close">Fechar</button>
+  </header>
+  <input id="picker-search" type="search" aria-label="Buscar" placeholder="Buscar">
+  <p id="picker-status" role="status"></p>
+  <ul></ul>
+</dialog>
+
+<dialog id="rewind" aria-labelledby="rewind-title">
+  <form method="dialog">
+    <h2 id="rewind-title">Voltar para antes desta mensagem?</h2>
+    <p id="rewind-prompt"></p>
+    <p>Esta mensagem e o que veio depois saem da conversa. No código, só voltam as edições que o Claude fez pelas ferramentas dele, não o que comandos mudaram.</p>
+    <button value="conversation">Só a conversa</button>
+    <button value="code">A conversa e o código</button>
+    <button value="">Cancelar</button>
+  </form>
+</dialog>
+
+<dialog id="shell" class="sheet" aria-labelledby="shell-title">
+  <header>
+    <h2 id="shell-title"></h2>
+    <button id="shell-close">Fechar</button>
+  </header>
+  <pre id="shell-command" class="wrap" tabindex="0"></pre>
+  <div class="row">
+    <p id="shell-status" role="status"></p>
+    <button id="shell-stop" hidden>Parar</button>
+  </div>
+  <pre id="shell-output" class="wrap" tabindex="0"></pre>
 </dialog>
 
 <dialog id="annotate" class="sheet" aria-label="Marcar a imagem">

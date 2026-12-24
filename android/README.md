@@ -49,7 +49,7 @@ recorta e desenha na imagem antes do envio. A foto fica também na galeria.
 **Ditar** escreve o que você fala no campo, para conferir antes de enviar. Termina
 quando você toca de novo ou fica em silêncio. O reconhecimento é o do Android, no
 próprio aparelho. Se o idioma não estiver baixado, o app pergunta se pode usar o
-serviço online, que pode mandar o áudio ao Google ou ao fabricante.
+serviço online, que pode mandar o áudio ao Google ou ao fabricante. A escolha se desfaz no **＋**.
 
 **Ouvir** lê a resposta com a voz do sistema, sem código nem tabelas. O idioma dos
 dois se escolhe no **＋**.

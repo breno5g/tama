@@ -1,5 +1,6 @@
 //! Reads a session's conversation from the JSONL file Claude Code keeps.
 
+use std::collections::HashMap;
 use std::fs::File;
 use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom};
 use std::path::Path;
@@ -16,7 +17,10 @@ const TAIL_BYTES: u64 = 512 * 1024;
 #[derive(Debug, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub enum Entry {
-    User { text: String },
+    /// `at` is where it is in the file; missing in what was sent while Claude was working.
+    User { text: String, at: Option<u64> },
+    /// The prompt at `to`, and all that came after it, were undone with /rewind.
+    Rewound { to: u64 },
     Assistant { text: String },
     Tool { id: String, name: String, input: String },
     Result { id: String, text: String, is_error: bool, diff: Option<Diff> },
@@ -65,12 +69,12 @@ pub enum Thread {
 
 /// Without `after`, returns the end of the conversation. The file only grows,
 /// and its last line may still be half written.
-// shortcut: prompts undone with /rewind still show; follow `parentUuid` when CHAT-18 is built.
 pub fn read_chat(path: &Path, thread: Thread, after: Option<u64>) -> io::Result<Chat> {
     let mut file = BufReader::new(File::open(path)?);
     let mut next = after.unwrap_or(0);
     file.seek(SeekFrom::Start(next))?;
     let mut entries = Vec::new();
+    let mut lineage = (next == 0).then(Lineage::default);
     let mut line = Vec::new();
     loop {
         line.clear();
@@ -80,10 +84,30 @@ pub fn read_chat(path: &Path, thread: Thread, after: Option<u64>) -> io::Result<
         }
         let at = next;
         next += read as u64;
-        if let Ok(record) = serde_json::from_slice(&line)
-            && !is_hidden(&record, thread)
-        {
-            entries.extend(entries_of(&record));
+        let Ok(record) = serde_json::from_slice::<Value>(&line) else { continue };
+        let mut found = if is_hidden(&record, thread) { vec![] } else { entries_of(&record) };
+        let is_prompt = record["type"] == "user" && found.iter().any(|entry| matches!(entry, Entry::User { .. }));
+        if thread == Thread::Main && (is_prompt || lineage.is_some()) {
+            let lineage = match &mut lineage {
+                Some(lineage) => lineage,
+                None => lineage.insert(Lineage::read(path, at)?),
+            };
+            if let Some(to) = lineage.note(&record, is_prompt.then_some(at)) {
+                match entries.iter().position(|entry| matches!(entry, Entry::User { at: Some(at), .. } if *at == to)) {
+                    Some(start) => entries.truncate(start),
+                    None => entries.push(Entry::Rewound { to }),
+                }
+            }
+        }
+        if is_prompt {
+            for entry in &mut found {
+                if let Entry::User { at: place, .. } = entry {
+                    *place = Some(at);
+                }
+            }
+        }
+        entries.extend(found);
+        if !is_hidden(&record, thread) {
             let place = |(index, (tool_id, _))| Entry::Image { at, index, tool_id };
             entries.extend(images_of(&record).into_iter().enumerate().map(place));
         }
@@ -92,6 +116,62 @@ pub fn read_chat(path: &Path, thread: Thread, after: Option<u64>) -> io::Result<
     let is_kept = |index: usize, entry: &Entry| index >= excess || matches!(entry, Entry::Task { .. });
     let entries = entries.into_iter().enumerate().filter(|(index, entry)| is_kept(*index, entry)).map(|(_, entry)| entry);
     Ok(Chat { entries: entries.collect(), is_partial: excess > 0, next })
+}
+
+/// Which record follows which. After /rewind, the next prompt follows what came before the undone one.
+#[derive(Default)]
+struct Lineage {
+    parents: HashMap<String, Option<String>>,
+    /// Those not undone, with where each one is in the file.
+    prompts: Vec<(String, u64)>,
+}
+
+impl Lineage {
+    /// Of the file until `end`.
+    fn read(path: &Path, end: u64) -> io::Result<Self> {
+        let mut lineage = Lineage::default();
+        let mut file = BufReader::new(File::open(path)?.take(end));
+        let (mut at, mut line) = (0, Vec::new());
+        loop {
+            line.clear();
+            let read = file.read_until(b'\n', &mut line)? as u64;
+            if read == 0 {
+                return Ok(lineage);
+            }
+            if let Ok(record) = serde_json::from_slice::<Value>(&line) {
+                let is_prompt = record["type"] == "user"
+                    && !is_hidden(&record, Thread::Main)
+                    && entries_of(&record).iter().any(|entry| matches!(entry, Entry::User { .. }));
+                lineage.note(&record, is_prompt.then_some(at));
+            }
+            at += read;
+        }
+    }
+
+    /// Where the first prompt undone by this one is, if it undid any.
+    fn note(&mut self, record: &Value, prompt_at: Option<u64>) -> Option<u64> {
+        let id = record["uuid"].as_str()?.to_string();
+        let parent = ["parentUuid", "logicalParentUuid"].iter().find_map(|key| record[key].as_str()).map(str::to_string);
+        self.parents.insert(id.clone(), parent.clone());
+        let at = prompt_at?;
+        let kept = self.kept_before(parent);
+        let undone = kept.and_then(|kept| self.prompts.get(kept).map(|(_, at)| *at));
+        self.prompts.truncate(kept.unwrap_or(self.prompts.len()));
+        self.prompts.push((id, at));
+        undone
+    }
+
+    /// How many prompts come before a record that follows `parent`. `None` when a record is missing, as may happen when compacting.
+    fn kept_before(&self, parent: Option<String>) -> Option<usize> {
+        let mut parent = parent;
+        while let Some(id) = parent {
+            if let Some(index) = self.prompts.iter().rposition(|(prompt, _)| *prompt == id) {
+                return Some(index + 1);
+            }
+            parent = self.parents.get(&id)?.clone();
+        }
+        Some(0)
+    }
 }
 
 #[derive(Debug, PartialEq, Deserialize, Serialize)]
@@ -271,7 +351,7 @@ fn typed_by_user(text: &str) -> Option<Entry> {
     } else {
         text.into()
     };
-    Some(Entry::User { text })
+    Some(Entry::User { text, at: None })
 }
 
 fn tag<'a>(text: &'a str, name: &str) -> Option<&'a str> {

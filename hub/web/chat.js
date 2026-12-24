@@ -139,6 +139,60 @@ function markInterim(chat, entry) {
   if (['tool', 'assistant', 'user', 'finished'].includes(entry.kind)) chat.answer = undefined
 }
 
+/** Takes off the screen the prompt at `to` and what came after it. */
+function dropFrom(chat, to) {
+  const start = chat.prompts.findIndex(prompt => prompt.at >= to)
+  if (start < 0) return
+  const { node } = chat.prompts[start]
+  while (node.nextSibling) node.nextSibling.remove()
+  node.remove()
+  chat.prompts.length = start
+  chat.group = chat.answer = undefined
+  if (chat.tasks?.all.size) log.append(chat.tasks.node)
+}
+
+const rewindDialog = byId('rewind')
+
+async function goBack(chat, prompt) {
+  byId('rewind-prompt').textContent = prompt.text
+  rewindDialog.returnValue = ''
+  rewindDialog.showModal()
+  await new Promise(resolve => { rewindDialog.addEventListener('close', resolve, { once: true }) })
+  const choice = rewindDialog.returnValue
+  if (!choice || current !== chat) return
+  const status = byId('composer-status')
+  status.textContent = 'Voltando…'
+  const same = chat.prompts.filter(({ at, text }) => at >= prompt.at && text === prompt.text)
+  const failure = await send(`${chat.path}/rewind`, { prompt: prompt.text, nth: same.length, restores_code: choice === 'code' })
+  if (current !== chat) return
+  status.textContent = failure ?? 'A conversa voltou. O que veio depois só some de vez quando você mandar a próxima mensagem.'
+  if (failure) return
+  dropFrom(chat, prompt.at)
+  if (!message.value) fillMessage(() => prompt.text)
+}
+
+function addPrompt(chat, { text, at }) {
+  const node = element('div', { className: 'user' }, text)
+  log.append(node)
+  if (at === null) return
+  const prompt = { text, at, node }
+  chat.prompts.push(prompt)
+  // The menu of Claude Code goes back to prompts, not to commands.
+  if (!chat.agent && !/^[/!]/.test(text)) {
+    node.append(element('button', { type: 'button', className: 'back', onclick: () => goBack(chat, prompt) }, 'Voltar aqui'))
+  }
+}
+
+export const promptsOnScreen = () => current?.prompts ?? []
+export const openFolder = () => folder ?? ''
+
+/** Changes the message being written, given what is already typed. */
+export function fillMessage(change) {
+  message.value = change(message.value.trim())
+  message.dispatchEvent(new Event('input'))
+  message.focus()
+}
+
 function add(chat, entry) {
   markInterim(chat, entry)
   if (entry.kind === 'image') return addImage(chat, entry)
@@ -147,7 +201,8 @@ function add(chat, entry) {
   if (entry.kind === 'task') return showTask(chat, entry)
   chat.group = undefined
   switch (entry.kind) {
-    case 'user': return log.append(element('div', { className: 'user' }, entry.text))
+    case 'user': return addPrompt(chat, entry)
+    case 'rewound': return dropFrom(chat, entry.to)
     case 'assistant':
       chat.answer = element('div', { className: 'assistant' }, ...markdown(entry.text))
       chat.answer.append(...listenButton(chat.answer))
@@ -235,7 +290,7 @@ export function openChat(id, agent, cwd) {
     return
   }
   const path = `/api/sessions/${id}${agent ? `/agents/${agent}` : ''}`
-  const chat = { id, agent, path, tools: new Map() }
+  const chat = { id, agent, path, tools: new Map(), prompts: [] }
   chat.close = follow(
     () => `${path}/chat${chat.next === undefined ? '' : `?after=${chat.next}`}`,
     update => show(chat, update),

@@ -141,8 +141,8 @@ pre code { background: none; padding: 0; }
 #archived summary { padding: .75rem 0; font-weight: 600; }
 #code .entries, #code .branches { list-style: none; margin: .5rem 0; padding: 0; }
 #code .entries li { display: flex; gap: .5rem; border-bottom: 1px solid var(--line); }
-#code .entry { flex: 1; min-width: 0; padding: .5rem 0; border: 0; background: none; color: inherit; font-weight: normal; text-align: start; overflow-wrap: anywhere; }
-#code .entry small { display: block; }
+#code .entry, .sheet .entry, #shells .entry { flex: 1; min-width: 0; padding: .5rem 0; border: 0; background: none; color: inherit; font-weight: normal; text-align: start; overflow-wrap: anywhere; }
+#code .entry small, .sheet .entry small, #shells .entry small { display: block; }
 #code .branches li { padding: .75rem 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 #code .branches li button { display: block; margin-top: .5rem; min-height: 2.75rem; }
 #code .branches a { display: block; padding: .6rem 0; }
@@ -185,3 +185,17 @@ pre code { background: none; padding: 0; }
 #annotate .row input { flex: none; }
 #annotate-area { flex: 1; min-height: 0; display: grid; place-items: center; }
 #annotate-canvas { max-width: 100%; max-height: 100%; touch-action: none; }
+#attach-menu { max-height: 90dvh; overflow: auto; }
+#attach-menu h3 { margin: .5rem 0 0; font-size: 1rem; }
+.back { display: block; min-height: 2.25rem; margin: .4rem 0 0 auto; padding: 0 .6rem; font-size: .85rem; font-weight: normal; }
+#picker ul { flex: 1; min-height: 0; overflow: auto; }
+#picker .entry span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+#rewind form[method] { display: grid; gap: .75rem; }
+#rewind h2 { margin: 0; font-size: 1.15rem; }
+#rewind-prompt { max-height: 20dvh; overflow: auto; padding-left: .6rem; border-left: 3px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; }
+#shells ul { list-style: none; margin: 0; padding: 0; max-height: 30dvh; overflow: auto; }
+#shell pre { margin: 0; }
+#shell-command { max-height: 20dvh; overflow: auto; }
+#shell .row { align-items: center; }
+#shell-status { flex: 1; margin: 0; }
+#shell-output { flex: 1; min-height: 0; overflow: auto; }

@@ -40,6 +40,7 @@ use crate::folders_api::{self, Tickets};
 use crate::review_api;
 use crate::scripts_api;
 use crate::event::Event;
+use crate::session_api;
 use crate::state::{self, Status};
 use crate::statusline;
 use crate::pane::TypeError;
@@ -78,7 +79,7 @@ impl Hub {
 
     /// The terminal of a session whose keyboard is free: while a request is
     /// open, keys would answer it.
-    fn free_terminal(&self, session_id: &str) -> Result<Terminal, Refusal> {
+    pub fn free_terminal(&self, session_id: &str) -> Result<Terminal, Refusal> {
         self.read(|state| {
             if state.is_waiting(session_id) {
                 return Err(Refusal::Waiting);
@@ -156,6 +157,7 @@ pub fn api_routes(hub: Arc<Hub>) -> Router {
         .merge(folders_api::routes())
         .merge(preview_api::routes())
         .merge(usage_api::routes())
+        .merge(session_api::routes())
         .merge(devices_api::routes())
         .merge(scripts_api::routes())
         .route_layer(middleware::from_fn_with_state(hub.clone(), require_token))

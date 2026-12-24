@@ -55,7 +55,7 @@ pub async fn chat(
     Ok(updates(|sender| follow_chat(hub, id, None, position.after, sender)))
 }
 
-fn session_transcript(hub: &Hub, id: &str) -> Result<PathBuf, Refusal> {
+pub fn session_transcript(hub: &Hub, id: &str) -> Result<PathBuf, Refusal> {
     hub.read(|state| state.transcript_path(id).filter(|path| path.exists()).cloned()).ok_or(Refusal::NoSession)
 }
 

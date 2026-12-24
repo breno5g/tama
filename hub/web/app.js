@@ -4,6 +4,8 @@ import { openCode } from './code.js'
 import './devices.js'
 import { closePane, followPanes, paneById, paneOf, showPanes } from './panes.js'
 import { followSessions } from './preview.js'
+import { showShells } from './shells.js'
+import './shortcuts.js'
 import { followPrompts } from './usage.js'
 import { showRequests } from './requests.js'
 import { matches, onSearch } from './search.js'
@@ -132,6 +134,7 @@ function renderPane(id, pane) {
   showParts(shown)
   byId('title').textContent = pane ? `${projectName(pane.cwd)} · ${pane.command}` : 'Terminal'
   openChat(undefined)
+  showShells(undefined)
   openTerminal(shown === 'terminal' ? `/api/panes/${id}` : undefined)
   openCode(shown === 'code' ? pane?.cwd : undefined)
 }
@@ -154,6 +157,7 @@ function renderSession(id) {
   const isChat = agent || view === 'chat'
   openChat(isChat ? id : undefined, agent || undefined, session?.cwd)
   if (isChat) showAgents(session?.updated_at)
+  showShells(isChat && !agent ? id : undefined, session?.updated_at)
   if (id && isChat) {
     holdComposer(whyHeld(session))
     suggest(session?.suggestion)

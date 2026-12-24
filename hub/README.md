@@ -44,6 +44,24 @@ Perdeu o celular? Use `revoke all`: quem usou o terminal por ele pode ter lido o
 acesso compartilhado. Este é o de `tama-hub token`, para scripts; aparelhos
 pareados antes desta versão o usam até abrirem o hub de novo, quando ganham o seu.
 
+## Chat
+
+**Voltar aqui**, em cada mensagem sua, desfaz dela em diante: só a conversa, ou também
+o código. O hub usa o `/rewind` do Claude Code e confere a tela a cada passo. O texto
+volta para o campo.
+
+- No código só voltam as edições feitas pelas ferramentas do Claude, não o que
+  comandos mudaram.
+- O Claude precisa estar parado, com o campo do terminal vazio.
+- O Claude Code só grava a volta na mensagem seguinte. Se ele for encerrado antes,
+  o que foi desfeito pode reaparecer.
+
+**Em segundo plano** lista os comandos que o Claude deixou rodando, com a saída e o
+código de saída. **Parar** encerra os processos daquele comando.
+
+O **＋** também põe skills, comandos e mensagens anteriores no campo, pula para uma
+mensagem sua e abre alterações, arquivos e servidores.
+
 ## Terminal
 
 Na aba Terminal, os botões são seus: **Editar**, no fim da fila, muda a ordem, tira
@@ -257,6 +275,11 @@ Rotas do seu tmux (o servidor padrão):
 
 | Rota | Faz |
 |---|---|
+| `POST /api/sessions/{id}/rewind` `{"prompt": "…", "nth": 1, "restores_code": false}` | volta para antes do prompt; `nth` conta do fim, entre os de mesmo texto. `422` com `no_prompt` ou `no_code` |
+| `GET /api/sessions/{id}/shells` | comandos em segundo plano; `/{shell}` traz os últimos 64 KB da saída |
+| `POST /api/sessions/{id}/shells/{shell}/stop` | encerra o comando |
+| `GET /api/skills?dir=` | skills e comandos seus, do projeto e dos plugins |
+| `GET /api/prompts?dir=&text=` | o que você já digitou no projeto, do mais novo ao mais velho |
 | `GET /api/panes` | SSE com todos os painéis; `claude` é a sessão que roda em cada um |
 | `POST /api/panes` `{"cwd": "~/projeto", "program": "claude"}` | abre uma janela; `program` é `claude`, `continue` ou `shell`; `session`, se vier, é a sessão do tmux, criada se não existir |
 | `/api/panes/{id}/` com `screen`, `history` ou `keys` | como nas sessões, em qualquer painel |
@@ -294,7 +317,7 @@ Aqui o hub digita em qualquer programa, inclusive no shell: quem tem o token rod
 comandos no PC.
 
 Quando não é seguro ou possível digitar, devolvem `409` com o motivo em `error`:
-`waiting`, `dialog`, `gone`, `no_terminal`, `not_working`, `still_working` ou
+`waiting`, `dialog`, `gone`, `no_terminal`, `not_working`, `still_working`, `draft` ou
 `unconfirmed` (digitou, mas não viu o resultado; confira antes de repetir).
 
 ## Limites conhecidos
@@ -307,7 +330,6 @@ Quando não é seguro ou possível digitar, devolvem `409` com o motivo em `erro
   de scripts também se perdem, e uma pergunta aberta (`ask`) falha.
 - Ficam os 50 últimos avisos, por 24 h. Uma tarefa sem notícia há 12 h some.
 - Uma sessão morta sem encerrar some em até 1 min, ou em 12h se estava fora do tmux.
-- O chat mostra as últimas 300 entradas da conversa, e ainda exibe prompts
-  desfeitos com `/rewind`.
+- O chat mostra as últimas 300 entradas da conversa.
 - O hub reconhece o campo do Claude pelo desenho da tela. Se uma versão nova
   mudar esse desenho, o envio é recusado, e a aba Terminal continua funcionando.

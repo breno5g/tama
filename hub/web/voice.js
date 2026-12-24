@@ -8,7 +8,10 @@ const mic = byId('dictate')
 const language = byId('voice-language')
 language.value = localStorage.voiceLanguage ?? 'pt-BR'
 language.onchange = () => { localStorage.voiceLanguage = language.value }
-mic.hidden = language.parentElement.hidden = !hasVoice
+const online = byId('voice-online')
+online.checked = localStorage.isVoiceOnline === 'true'
+online.onchange = () => { localStorage.isVoiceOnline = online.checked }
+mic.hidden = language.parentElement.hidden = online.parentElement.hidden = !hasVoice
 
 /** While dictating: the message before what is being said now. */
 let before
@@ -54,7 +57,7 @@ async function offerOnline() {
   finish()
   const question = 'O Android não tem o ditado offline neste idioma. Usar o serviço de voz online do aparelho? Ele pode mandar o áudio para o Google ou para o fabricante. Para continuar offline, baixe o idioma nas configurações de voz do Android.'
   if (!await confirmed(question, 'Usar online')) return
-  localStorage.isVoiceOnline = true
+  localStorage.isVoiceOnline = online.checked = true
   start()
 }
 

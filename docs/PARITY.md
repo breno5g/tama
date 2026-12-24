@@ -19,7 +19,7 @@ mude só o estado. "Hub" é o `hub/`; "V1" é o app de terminal, que continua co
 | 2. Terminal | 9 | 0 | 9 | 18 |
 | 3. tmux e outros multiplexadores | 4 | 1 | 9 | 14 |
 | 4. Barra lateral | 5 | 1 | 5 | 11 |
-| 5. Chat | 18 | 1 | 5 | 24 |
+| 5. Chat | 22 | 1 | 1 | 24 |
 | 6. Central de agentes | 12 | 2 | 1 | 15 |
 | 7. Notificações | 9 | 3 | 1 | 13 |
 | 8. Código | 7 | 3 | 1 | 11 |
@@ -32,7 +32,7 @@ mude só o estado. "Hub" é o `hub/`; "V1" é o app de terminal, que continua co
 | 15. Segurança | 6 | 0 | 2 | 8 |
 | 16. App e aparência | 0 | 3 | 7 | 10 |
 | 17. Recursos do iPhone | 0 | 0 | 5 | 5 |
-| **Total** | **89** | **17** | **88** | **194** |
+| **Total** | **93** | **17** | **84** | **194** |
 
 ## 1. Conexão e rede
 
@@ -141,16 +141,16 @@ Fontes: [Chat View](https://getmoshi.app/docs/chat-view), [Claude Code](https://
 | CHAT-11 | Nível de detalhe | Mostrar tudo, esconder o que deu certo, esconder tudo ou só respostas finais | ✅ | 4 |
 | CHAT-12 | Status do turno | "Trabalhando", duração, resumo, interrompido e compactado | ✅ | 2 |
 | CHAT-13 | Seguir o fim | Acompanha a mensagem nova; ao subir, aparece um botão para voltar | ✅ | 2 |
-| CHAT-14 | Mapa dos prompts | Trilha lateral para pular entre suas mensagens | ⬜ | 5 |
+| CHAT-14 | Mapa dos prompts | Trilha lateral para pular entre suas mensagens | ✅ | 5 |
 | CHAT-15 | Imagens | As do prompt, das ferramentas e do Markdown, com zoom | 🟡 as do prompt e das ferramentas; no Markdown, o link abre a do PC | 4 |
 | CHAT-16 | Subagentes | Lista com estado e a conversa de cada um, só leitura | ✅ | 4 |
-| CHAT-17 | Shells em segundo plano | Ver a saída, o código de saída e parar | ⬜ | 5 |
-| CHAT-18 | Voltar no tempo (rewind) | Só a conversa ou também o código, a partir de um prompt | ⬜ | 5 |
+| CHAT-17 | Shells em segundo plano | Ver a saída, o código de saída e parar | ✅ | 5 |
+| CHAT-18 | Voltar no tempo (rewind) | Só a conversa ou também o código, a partir de um prompt | ✅ | 5 |
 | CHAT-19 | Comentar trecho | Sim, Não, Explique, Não sei ou texto próprio | ✅ | 4 |
 | CHAT-20 | Abrir arquivo citado | Tocar num arquivo ou link abre a visualização | ✅ | 4 |
 | CHAT-21 | Visuais na resposta | Gráfico ou diagrama em HTML, isolado e sem rede | ⬜ | 6 |
 | CHAT-22 | Modelo e contexto no cabeçalho | Nome do modelo e quanto resta de contexto | ✅ | 3 |
-| CHAT-23 | Atalhos do campo | Skills, histórico, alterações, arquivos e preview | ⬜ | 4 |
+| CHAT-23 | Atalhos do campo | Skills, histórico, alterações, arquivos e preview | ✅ | 4 |
 | CHAT-24 | Sugestão do Claude | O próximo prompt sugerido no terminal aparece no chat e no aviso; tocar preenche o campo (não é do Moshi) | ✅ | 3 |
 
 ## 6. Central de agentes

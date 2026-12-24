@@ -13,7 +13,7 @@ fn assistant(block: Value) -> Value {
 }
 
 fn said(text: &str) -> Vec<Entry> {
-    vec![Entry::User { text: text.into() }]
+    vec![Entry::User { text: text.into(), at: None }]
 }
 
 #[test]
@@ -60,7 +60,7 @@ fn continues_where_it_stopped_and_waits_for_whole_lines() {
     let waiting = read_chat(&path, Thread::Main, Some(opening.next)).unwrap();
     assert_eq!((waiting.entries.len(), waiting.next), (0, opening.next));
     writeln!(file, "{end}").unwrap();
-    assert_eq!(read_chat(&path, Thread::Main, Some(waiting.next)).unwrap().entries, said("late"));
+    assert_eq!(read_chat(&path, Thread::Main, Some(waiting.next)).unwrap().entries, [Entry::User { text: "late".into(), at: Some(opening.next) }]);
     std::fs::remove_file(&path).unwrap();
 }
 
@@ -131,4 +131,32 @@ fn finds_images_again() {
     assert_eq!(images(Thread::Agent).last(), Some(&("three".into(), Some("t1".into()))));
     assert_eq!(read_image(&path, 0, 0).unwrap(), None);
     std::fs::remove_file(&path).unwrap();
+}
+
+#[test]
+fn drops_the_prompts_undone_with_rewind() {
+    let path = std::env::temp_dir().join(format!("tama-rewind-{}.jsonl", std::process::id()));
+    let record = |id: &str, parent: Option<&str>, kind: &str, text: &str| {
+        let message = json!({ "content": [{ "type": "text", "text": text }] });
+        json!({ "type": kind, "uuid": id, "parentUuid": parent, "message": message }).to_string() + "\n"
+    };
+    let start = [record("1", None, "user", "one"), record("2", Some("1"), "assistant", "did one"), record("3", Some("2"), "user", "two"), record("4", Some("3"), "assistant", "did two")].concat();
+    let again = record("5", Some("2"), "user", "two, better");
+    let after = record("6", Some("5"), "user", "three") + &record("7", Some("gone"), "user", "after compacting");
+    let two_at = (start.find("\"two\"").unwrap() - start[..start.find("\"two\"").unwrap()].rfind('\n').unwrap()) as u64;
+    let two_at = start.find("\"two\"").unwrap() as u64 - two_at + 1;
+    std::fs::write(&path, format!("{start}{again}{after}")).unwrap();
+
+    let texts = |chat: &Chat| -> Vec<String> {
+        chat.entries.iter().map(|entry| match entry {
+            Entry::User { text, .. } | Entry::Assistant { text } => text.clone(),
+            other => format!("{other:?}"),
+        }).collect()
+    };
+    let whole = read_chat(&path, Thread::Main, None).unwrap();
+    assert_eq!(texts(&whole), ["one", "did one", "two, better", "three", "after compacting"]);
+    let news = read_chat(&path, Thread::Main, Some(start.len() as u64)).unwrap();
+    assert_eq!(news.entries[0], Entry::Rewound { to: two_at });
+    assert_eq!(texts(&news)[1..], ["two, better", "three", "after compacting"]);
+    std::fs::remove_file(path).unwrap();
 }

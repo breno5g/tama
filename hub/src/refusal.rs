@@ -12,6 +12,11 @@ pub enum Refusal {
     NoTerminal,
     NoFolder,
     NoTmux,
+    /// The menu to go back does not have it.
+    NoPrompt,
+    NoCode,
+    /// Something is already typed in the terminal.
+    Draft,
     Waiting,
     NotWorking,
     StillWorking,
@@ -32,6 +37,9 @@ impl IntoResponse for Refusal {
             Refusal::NoTerminal => (StatusCode::CONFLICT, "no_terminal"),
             Refusal::NoFolder => (StatusCode::UNPROCESSABLE_ENTITY, "no_folder"),
             Refusal::NoTmux => (StatusCode::BAD_GATEWAY, "no_tmux"),
+            Refusal::NoPrompt => (StatusCode::UNPROCESSABLE_ENTITY, "no_prompt"),
+            Refusal::NoCode => (StatusCode::UNPROCESSABLE_ENTITY, "no_code"),
+            Refusal::Draft => (StatusCode::CONFLICT, "draft"),
             Refusal::Waiting => (StatusCode::CONFLICT, "waiting"),
             Refusal::NotWorking => (StatusCode::CONFLICT, "not_working"),
             Refusal::StillWorking => (StatusCode::CONFLICT, "still_working"),

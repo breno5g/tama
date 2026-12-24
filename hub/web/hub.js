@@ -67,6 +67,11 @@ const REASONS = {
   port_not_allowed: 'Essa porta não pode ser aberta. No PC, "tama-hub preview" mostra e muda quais podem.',
   too_big: 'Esta imagem é grande demais.',
   used_code: 'Este código já foi usado. Rode "tama-hub pair" no PC de novo.',
+  no_prompt: 'Não achei essa mensagem no menu do /rewind. Nada mudou.',
+  no_code: 'Não há mudanças de código guardadas nesse ponto. Volte só a conversa.',
+  draft: 'Há um texto no campo do terminal, no PC. Envie ou apague antes.',
+  no_output: 'A saída desse comando não está mais no PC.',
+  not_running: 'Esse comando já terminou.',
   not_working: 'O turno já tinha terminado.',
 }
 

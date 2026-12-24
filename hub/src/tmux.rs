@@ -99,7 +99,13 @@ impl Terminal {
         self.wait_for_box(|left| !left.is_some_and(|left| left.ends_with(&tail))).await
     }
 
-    async fn wait_for_box(&self, is_expected: impl Fn(Option<&str>) -> bool) -> Result<(), TypeError> {
+    /// What is in the input box, without whitespace; `None` when a dialog or a menu is on screen.
+    pub async fn typed(&self) -> Result<Option<String>, TypeError> {
+        self.check_foreground().await?;
+        Ok(self.input_box().await?.map(|input| input.typed))
+    }
+
+    pub async fn wait_for_box(&self, is_expected: impl Fn(Option<&str>) -> bool) -> Result<(), TypeError> {
         for _ in 0..REDRAW_ATTEMPTS {
             if is_expected(self.input_box().await?.as_ref().map(|input| input.typed.as_str())) {
                 return Ok(());
@@ -161,7 +167,7 @@ fn typeable(message: &str) -> Result<String, TypeError> {
     Ok(message)
 }
 
-fn squeeze(text: &str) -> String {
+pub fn squeeze(text: &str) -> String {
     text.chars().filter(|c| !c.is_whitespace()).collect()
 }
 
