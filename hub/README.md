@@ -117,7 +117,7 @@ abrir de novo, a página volta para onde você estava. Em telas largas, a lista 
 e, a partir de 1000 px, o código também, junto da conversa ou do terminal. As divisórias se
 arrastam, cada aparelho guarda as suas larguras e um toque duplo volta ao original.
 
-**Ajustes** guarda, neste aparelho, tema, tamanho do texto, fontes e como agrupar a lista, e
+**Ajustes** guarda, neste aparelho, tema, mascote (coruja ou gato), tamanho do texto, fontes e como agrupar a lista, e
 mostra os atalhos do teclado físico. Em **Terminal** se liga a cópia: o que você copiar no tmux do PC, com um
 terminal aberto aqui, vem para a área de transferência do aparelho.
 

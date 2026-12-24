@@ -71,7 +71,7 @@ button:not(.btn-primary, .send):active, a:is(.icon-btn, .list-row):active { back
 #live-title { display: block; font: var(--text-heading); }
 #live-note { font: var(--text-small); color: var(--color-text-muted); }
 #live-number svg { display: block; }
-#owl { width: 48px; height: 48px; }
+#pet { width: 48px; height: 48px; }
 /* Without a connection nothing can say that it is live. */
 .is-offline #pulse { display: none; }
 .is-offline .sym.running { --sym-color: var(--color-text-muted); }

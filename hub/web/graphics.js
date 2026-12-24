@@ -1,5 +1,7 @@
 import { dotsSvg } from './dots.js'
-import { PET, paintPet } from './pet.js'
+import { paintPet } from './pet.js'
+import { PETS } from './pets.js'
+import { onPrefs, pref } from './prefs.js'
 import { stateSymbolSvg } from './state-symbol.js'
 
 const SVG = 'http://www.w3.org/2000/svg'
@@ -29,21 +31,23 @@ function drawn(markup) {
 export const symbol = (lit, kind, label) => drawn(stateSymbolSvg(lit, kind, label))
 export const dots = number => drawn(dotsSvg(`${number}`, DOTS_PX, 'var(--color-accent-text)', 'var(--color-dot-unlit)'))
 
-/** Plays the owl in `canvas`. Returns what changes its mood; it rests while out of sight. */
-export function owl(canvas, scale) {
+/** Plays the user's pet in `canvas`. Returns what changes its mood; it rests while out of sight. */
+export function playPet(canvas, scale) {
   let mood
   let timer
   const isStill = matchMedia('(prefers-reduced-motion: reduce)').matches
   function play(index) {
     if (!canvas.checkVisibility() || document.hidden) return
-    const [rows, ms] = PET[mood][index]
+    const frames = (PETS[pref('pet')] ?? PETS.owl)[mood]
+    const [rows, ms] = frames[index]
     paintPet(canvas, rows, scale, getComputedStyle(canvas).color)
-    if (!isStill) timer = setTimeout(() => play((index + 1) % PET[mood].length), ms)
+    if (!isStill) timer = setTimeout(() => play((index + 1) % frames.length), ms)
   }
   function start() {
     clearTimeout(timer)
     if (mood) play(0)
   }
+  onPrefs(start)
   new IntersectionObserver(start).observe(canvas)
   document.addEventListener('visibilitychange', start)
   matchMedia('(prefers-color-scheme: light)').addEventListener('change', start)

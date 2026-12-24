@@ -13,7 +13,7 @@ import { followPlaces, openPlaces, showPinned, visit } from './places.js'
 import { divide } from './divider.js'
 import { followHeads, headOf } from './heads.js'
 import { onPrefs, pref } from './prefs.js'
-import { dots, icon, owl, symbol } from './graphics.js'
+import { dots, icon, playPet, symbol } from './graphics.js'
 import { followPrompts } from './usage.js'
 import { deniesByMessage, showRequests } from './requests.js'
 import { isSearching, matches, onSearch } from './search.js'
@@ -122,9 +122,9 @@ function group(title, ...items) {
   return element('section', { className: 'group', ariaLabel: title }, element('h2', { className: 'nav-section' }, title), element('div', { className: 'list' }, ...items))
 }
 
-const setOwl = owl(byId('owl'), 3)
-const setWorkingOwl = owl(byId('working-owl'), 2)
-setWorkingOwl('busy')
+const setPet = playPet(byId('pet'), 3)
+const setWorkingPet = playPet(byId('working-pet'), 2)
+setWorkingPet('busy')
 
 /** How many are working now, and how many wait. */
 function showPulse() {
@@ -137,7 +137,7 @@ function showPulse() {
   byId('live-title').replaceChildren(read, live ? 'ao vivo' : waiting ? 'Tudo parado' : 'Nada ao vivo')
   const calm = live ? 'nenhum espera você' : 'Você pode sossegar também.'
   byId('live-note').textContent = waiting ? `${waiting} ${waiting === 1 ? 'pedido espera' : 'pedidos esperam'} você` : calm
-  setOwl(live ? 'busy' : waiting ? 'idle' : 'nap')
+  setPet(live ? 'busy' : waiting ? 'idle' : 'nap')
 }
 
 const byStatus = sessions => GROUPS.map(([status, title]) => [title, sessions.filter(session => (restsNow(session) ? 'idle' : session.status) === status)])

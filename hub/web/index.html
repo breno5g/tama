@@ -16,6 +16,7 @@
   <symbol id="i-history" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M8 1.500a6.500 6.500 0 1 1 0 13 6.500 6.500 0 0 1 0-13zm0 1.800a4.700 4.700 0 1 0 0 9.400 4.700 4.700 0 0 0 0-9.400zM7.100 4.500h1.800v3l2.300 1.400-.9 1.500-3.200-1.900z"/></symbol>
   <symbol id="i-branch" viewBox="0 0 16 16"><path d="M4 1.200a2.100 2.100 0 0 1 .9 4v5.600a2.100 2.100 0 1 1-1.800 0V5.200a2.100 2.100 0 0 1 .9-4zM12 1.200a2.100 2.100 0 0 1 .9 4V6a3.200 3.200 0 0 1-3.200 3.200H4.900V7.400h4.800A1.400 1.400 0 0 0 11.100 6v-.8a2.100 2.100 0 0 1 .9-4z"/></symbol>
   <symbol id="i-theme" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M8 1.500a6.500 6.500 0 1 1 0 13 6.500 6.500 0 0 1 0-13zm0 1.800v9.400a4.700 4.700 0 0 0 0-9.400z"/></symbol>
+  <symbol id="i-pet" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M2 1.500 5.500 4.500h5L14 1.500v9.500a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3zm3 6v2.500h1.800V7.500zm4.200 0v2.500H11V7.500z"/></symbol>
   <symbol id="i-text" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M4.200 3h2l3.700 10H7.900l-.8-2.300H3.300L2.500 13H.5zm1 2.300L3.900 9h2.600zM11 7.500h4.500v1.600h-1.400V13h-1.800V9.100H11z"/></symbol>
   <symbol id="i-open" viewBox="0 0 16 16"><path d="M2 2h6v1.800H3.800v8.400h8.400V8H14v6H2zM9.500 2H14v4.500h-1.800V5.100L8.200 9.100 6.900 7.800l4-4H9.500z"/></symbol>
   <symbol id="i-group" viewBox="0 0 16 16"><path d="M1.500 2h13v1.800h-13zM4.500 5.400h10v1.800h-10zM1.500 8.800h13v1.800h-13zM4.500 12.200h10V14h-10z"/></symbol>
@@ -64,7 +65,7 @@
   </header>
   <div class="pane-body">
     <div id="pulse" hidden>
-      <canvas id="owl" aria-hidden="true"></canvas>
+      <canvas id="pet" aria-hidden="true"></canvas>
       <span id="live-number" aria-hidden="true"></span>
       <div role="status"><strong id="live-title"></strong><span id="live-note"></span></div>
     </div>
@@ -156,7 +157,7 @@
   <div id="dock" class="dock" hidden>
     <button type="button" id="to-end" class="icon-btn touch" aria-label="Ir para o fim" title="Ir para o fim" hidden><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-down"/></svg></button>
     <div id="dock-requests" aria-live="polite"></div>
-    <div id="working" hidden><canvas id="working-owl" aria-hidden="true"></canvas><span id="doing"></span><button type="button" id="stop" class="btn btn-secondary">Parar</button></div>
+    <div id="working" hidden><canvas id="working-pet" aria-hidden="true"></canvas><span id="doing"></span><button type="button" id="stop" class="btn btn-secondary">Parar</button></div>
     <form id="composer">
       <p id="composer-status" role="status"></p>
       <button type="button" id="suggestion" class="btn btn-secondary block" hidden></button>
@@ -264,6 +265,7 @@
     <summary>Aparência</summary>
     <div class="card">
       <label><span class="tile"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-theme"/></svg></span><span>Tema</span><select data-pref="theme"><option value="">Como o sistema</option><option value="light">Claro</option><option value="dark">Escuro</option></select></label>
+      <label><span class="tile"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-pet"/></svg></span><span>Mascote</span><select data-pref="pet"><option value="owl">Coruja</option><option value="cat">Gato</option></select></label>
       <label><span class="tile"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-text"/></svg></span><span>Tamanho do texto</span><select data-pref="textSize"><option value="87.5%">Pequeno</option><option value="100%">Normal</option><option value="118.75%">Grande</option><option value="137.5%">Muito grande</option></select></label>
       <label><span class="tile"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-chat"/></svg></span><span>Fonte do chat</span><select data-pref="chatFont"><option value="">Hanken Grotesk</option><option value="serif">Com serifa</option><option value="monospace">Monoespaçada</option><option value="Importada">Importada</option></select></label>
       <label><span class="tile"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-terminal"/></svg></span><span>Fonte do terminal</span><select data-pref="terminalFontName"><option value="">JetBrains Mono</option><option value="monospace">Do sistema</option><option value="Importada">Importada</option></select></label>
