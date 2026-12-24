@@ -6,7 +6,9 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.app.DownloadManager
 import android.content.ActivityNotFoundException
+import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -14,7 +16,9 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.os.PowerManager
+import android.provider.MediaStore
 import android.provider.Settings
+import android.util.Base64
 import android.util.Log
 import android.view.Gravity
 import android.view.View
@@ -47,6 +51,11 @@ class MainActivity : Activity() {
     /** What to open once unlocked and registered. */
     private var pending: Intent? = null
     private var chosenFiles: ValueCallback<Array<Uri>>? = null
+    private var photo: Uri? = null
+    private val voice = Voice(this) { said -> page?.evaluateJavascript("voiceFromApp($said)", null) }
+
+    /** What to dictate once the microphone is allowed. */
+    private var dictation: Uri? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -84,7 +93,13 @@ class MainActivity : Activity() {
 
     override fun onStop() {
         AppLock.left()
+        voice.stopListening()
         super.onStop()
+    }
+
+    override fun onDestroy() {
+        voice.close()
+        super.onDestroy()
     }
 
     private fun enter() {
@@ -142,6 +157,7 @@ class MainActivity : Activity() {
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == TAKE_PHOTO) return usePhoto(resultCode == RESULT_OK)
         if (requestCode != CHOOSE_FILES) return
         val several = data?.clipData?.let { clip -> List(clip.itemCount) { clip.getItemAt(it).uri } }
         // The page waits for an answer, also when nothing was chosen.
@@ -150,6 +166,7 @@ class MainActivity : Activity() {
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, results: IntArray) {
+        if (requestCode == USE_MICROPHONE) return dictate(dictation ?: return, isAsked = true)
         askToStayConnected()
     }
 
@@ -252,12 +269,16 @@ class MainActivity : Activity() {
         settings.domStorageEnabled = true
         settings.allowFileAccess = false
         settings.allowContentAccess = false
-        settings.userAgentString += " tama-app/5"
+        settings.userAgentString += " tama-app/6"
         setDownloadListener { url, _, disposition, type, _ -> download(url, disposition, type) }
         webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(view: WebView, answer: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
                 chosenFiles?.onReceiveValue(null)
                 chosenFiles = answer
+                if (params.isCaptureEnabled) {
+                    takePhoto()
+                    return true
+                }
                 val chooser = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
                     .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
                 startActivityForResult(chooser, CHOOSE_FILES)
@@ -272,7 +293,8 @@ class MainActivity : Activity() {
                 when (request.url.toString()) {
                     LOCK_LINK -> toggleLock()
                     PASTE_LINK -> paste(view)
-                    else -> openOutside(request.url)
+                    PASTE_IMAGE_LINK -> pasteImage(view)
+                    else -> if (request.url.scheme == VOICE_SCHEME) useVoice(request.url) else openOutside(request.url)
                 }
                 return true
             }
@@ -297,6 +319,74 @@ class MainActivity : Activity() {
         val clip = getSystemService(ClipboardManager::class.java).primaryClip
         val text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty()
         view.evaluateJavascript("pasteFromApp(${JSONObject.quote(text)})", null)
+    }
+
+    /** Kept in the gallery, so it is not lost if Android closes this app while the camera is open. */
+    private fun takePhoto() {
+        val about = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, "tama-${System.currentTimeMillis()}.jpg")
+            put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+        }
+        val place = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, about)
+        photo = place
+        val camera = Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, place)
+            .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        camera.clipData = ClipData.newRawUri("", place)
+        try {
+            startActivityForResult(camera, TAKE_PHOTO)
+        } catch (e: ActivityNotFoundException) {
+            Log.w("tama", "no camera app", e)
+            Toast.makeText(this, R.string.no_camera, Toast.LENGTH_LONG).show()
+            usePhoto(false)
+        }
+    }
+
+    private fun usePhoto(isTaken: Boolean) {
+        val place = photo
+        photo = null
+        if (!isTaken && place != null) contentResolver.delete(place, null, null)
+        chosenFiles?.onReceiveValue(listOfNotNull(place.takeIf { isTaken }).toTypedArray())
+        chosenFiles = null
+    }
+
+    private fun pasteImage(view: WebView) {
+        val clip = getSystemService(ClipboardManager::class.java).primaryClip
+        val image = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
+        Thread {
+            val type = image?.let(contentResolver::getType)?.takeIf { it.startsWith("image/") }
+            val bytes = try {
+                if (type == null) null else contentResolver.openInputStream(image)?.use { it.readBytes() }
+            } catch (e: IOException) {
+                Log.w("tama", "copied image", e)
+                null
+            } catch (e: SecurityException) {
+                Log.w("tama", "copied image", e)
+                null
+            }
+            val data = bytes?.takeIf { it.size <= COPIED_IMAGE_BYTES }?.let { Base64.encodeToString(it, Base64.NO_WRAP) }.orEmpty()
+            runOnUiThread { view.evaluateJavascript("imageFromApp(${JSONObject.quote(type.orEmpty())}, '$data')", null) }
+        }.start()
+    }
+
+    private fun useVoice(request: Uri) {
+        when (request.host) {
+            "dictate" -> dictate(request, isAsked = false)
+            "dictate-stop" -> voice.stopListening()
+            "dictate-cancel" -> voice.cancelListening()
+            "speak" -> voice.speak(request.getQueryParameter("text").orEmpty(), request.getQueryParameter("language").orEmpty())
+            "hush" -> voice.hush()
+        }
+    }
+
+    private fun dictate(request: Uri, isAsked: Boolean) {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            voice.listen(request.getQueryParameter("language").orEmpty(), request.getQueryParameter("online") == "true")
+        } else if (isAsked) {
+            voice.tell("no_permission")
+        } else {
+            dictation = request
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), USE_MICROPHONE)
+        }
     }
 
     private fun openOutside(url: Uri) {
@@ -327,7 +417,12 @@ class MainActivity : Activity() {
     companion object {
         const val SESSION = "session"
         private const val CHOOSE_FILES = 1
+        private const val TAKE_PHOTO = 2
+        private const val USE_MICROPHONE = 3
         private const val LOCK_LINK = "tama-app:lock"
         private const val PASTE_LINK = "tama-app:paste"
+        private const val PASTE_IMAGE_LINK = "tama-app:paste-image"
+        private const val VOICE_SCHEME = "tama-app"
+        private const val COPIED_IMAGE_BYTES = 20 * 1024 * 1024
     }
 }

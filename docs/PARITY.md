@@ -23,7 +23,7 @@ mude só o estado. "Hub" é o `hub/`; "V1" é o app de terminal, que continua co
 | 6. Central de agentes | 12 | 2 | 1 | 15 |
 | 7. Notificações | 9 | 3 | 1 | 13 |
 | 8. Código | 7 | 3 | 1 | 11 |
-| 9. Anexos e voz | 0 | 1 | 8 | 9 |
+| 9. Anexos e voz | 5 | 1 | 3 | 9 |
 | 10. Preview | 5 | 0 | 3 | 8 |
 | 11. Gestos e runas | 1 | 0 | 4 | 5 |
 | 12. Chief | 0 | 1 | 8 | 9 |
@@ -32,7 +32,7 @@ mude só o estado. "Hub" é o `hub/`; "V1" é o app de terminal, que continua co
 | 15. Segurança | 6 | 0 | 2 | 8 |
 | 16. App e aparência | 0 | 3 | 7 | 10 |
 | 17. Recursos do iPhone | 0 | 0 | 5 | 5 |
-| **Total** | **84** | **17** | **93** | **194** |
+| **Total** | **89** | **17** | **88** | **194** |
 
 ## 1. Conexão e rede
 
@@ -221,17 +221,17 @@ Fontes: [imagens](https://getmoshi.app/docs/image-paste), [voz](https://getmoshi
 
 | ID | Recurso | Pronto quando | tama | Etapa |
 |---|---|---|---|---|
-| INPUT-01 | Anexar imagem ou arquivo | Câmera, galeria, arquivo ou clipboard, no mesmo envio do texto | 🟡 galeria e arquivos; falta câmera e clipboard | 4 |
-| INPUT-02 | Marcar imagem | Recortar e desenhar, com desfazer | ⬜ | 5 |
-| INPUT-03 | Ditado | Fala vira texto no campo, revisável antes de enviar | ⬜ ² | 4 |
-| INPUT-04 | Ditado no aparelho | Modelo offline (Whisper ou Parakeet), sem mandar áudio para fora | ⬜ | 5 |
+| INPUT-01 | Anexar imagem ou arquivo | Câmera, galeria, arquivo ou clipboard, no mesmo envio do texto | ✅ | 4 |
+| INPUT-02 | Marcar imagem | Recortar e desenhar, com desfazer | ✅ | 5 |
+| INPUT-03 | Ditado | Fala vira texto no campo, revisável antes de enviar | ✅ ² | 4 |
+| INPUT-04 | Ditado no aparelho | Modelo offline (Whisper ou Parakeet), sem mandar áudio para fora | ✅ pelo reconhecedor do Android; sem o idioma baixado, só com o seu aceite usa o online | 5 |
 | INPUT-05 | Ditado com chave própria | Provedor à escolha ou endpoint compatível com OpenAI | ⬜ | 6 |
-| INPUT-06 | Ajustes do ditado | Idioma, envio automático, troca de palavras, repetir se falhar | ⬜ | 5 |
+| INPUT-06 | Ajustes do ditado | Idioma, envio automático, troca de palavras, repetir se falhar | 🟡 só o idioma | 5 |
 | INPUT-07 | Histórico de ditado | Rever e reenviar | ⬜ | 5 |
-| INPUT-08 | Ler resposta em voz alta | Voz do sistema, pulando código e tabelas | ⬜ | 5 |
+| INPUT-08 | Ler resposta em voz alta | Voz do sistema, pulando código e tabelas | ✅ | 5 |
 | INPUT-09 | Vozes externas | ElevenLabs, Gemini ou servidor próprio | ⬜ | 6 |
 
-² O microfone do teclado do Android já dita em qualquer campo de texto.
+² Além do botão, o microfone do teclado do Android já dita em qualquer campo de texto.
 
 ## 10. Preview
 

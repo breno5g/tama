@@ -74,8 +74,9 @@
   <button type="button" id="suggestion" hidden></button>
   <ul id="attachments"></ul>
   <div class="row">
-    <label id="attach" class="button"><input type="file" id="files" multiple aria-label="Anexar arquivos">＋</label>
+    <button type="button" id="attach" aria-label="Anexar">＋</button>
     <textarea id="message" rows="1" aria-label="Mensagem" placeholder="Mensagem para o Claude"></textarea>
+    <button type="button" id="dictate" aria-pressed="false" hidden>Ditar</button>
     <button>Enviar</button>
   </div>
 </form>
@@ -87,6 +88,38 @@
   <input id="direct" aria-label="Digitar no terminal" placeholder="Digite direto no terminal"
     autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="enter">
 </div>
+
+<dialog id="attach-menu" aria-labelledby="attach-title">
+  <header>
+    <h2 id="attach-title">Anexar</h2>
+    <button id="attach-close">Fechar</button>
+  </header>
+  <label class="button"><input type="file" accept="image/*" capture="environment">Tirar foto</label>
+  <label class="button"><input type="file" multiple>Arquivos e imagens</label>
+  <button id="attach-copied" hidden>Imagem copiada</button>
+  <label>Idioma da voz
+    <select id="voice-language">
+      <option value="pt-BR">Português</option>
+      <option value="en-US">Inglês</option>
+      <option value="es-ES">Espanhol</option>
+    </select>
+  </label>
+</dialog>
+
+<dialog id="annotate" class="sheet" aria-label="Marcar a imagem">
+  <form method="dialog">
+    <div class="row">
+      <button value="">Cancelar</button>
+      <button type="button" id="annotate-undo">Desfazer</button>
+      <button value="yes">Usar</button>
+    </div>
+    <div class="row">
+      <label><input type="radio" name="tool" value="draw" checked> Desenhar</label>
+      <label><input type="radio" name="tool" value="crop"> Recortar</label>
+    </div>
+  </form>
+  <div id="annotate-area"><canvas id="annotate-canvas"></canvas></div>
+</dialog>
 
 <dialog id="viewer" aria-labelledby="viewer-title">
   <header>

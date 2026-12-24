@@ -79,9 +79,10 @@ pre code { background: none; padding: 0; }
 #suggestion { width: 100%; margin-bottom: .5rem; text-align: start; font-weight: normal; }
 .button { display: grid; place-items: center; min-width: 3rem; padding: 0; border: 1px solid var(--line); border-radius: .25rem; font-weight: 600; }
 .button:focus-within { outline: 2px solid; }
-#attach input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.button input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 #attachments { list-style: none; margin: 0; padding: 0; }
-#attachments li { display: flex; align-items: center; justify-content: space-between; gap: .5rem; overflow-wrap: anywhere; }
+#attachments li > span { flex: 1; min-width: 0; }
+#attachments li { display: flex; align-items: center; gap: .5rem; overflow-wrap: anywhere; }
 
 #chat img { display: block; max-width: 100%; max-height: 45vh; }
 #chat .picture { min-height: 6rem; padding: 0; border: 1px solid var(--line); background: none; font-weight: normal; }
@@ -171,3 +172,16 @@ pre code { background: none; padding: 0; }
 .amounts li { display: grid; grid-template-columns: 1fr auto; gap: 0 .75rem; }
 .amounts li > span { min-width: 0; overflow-wrap: anywhere; }
 .amounts meter { grid-column: 1 / -1; }
+#attach-menu[open] { display: flex; flex-direction: column; gap: .75rem; }
+#attach-menu header { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+#attach-menu h2 { margin: 0; }
+#attach-menu .button { min-height: 3rem; }
+#composer .row > button { padding: 0 .6rem; }
+#dictate[aria-pressed=true] { background: CanvasText; color: Canvas; }
+.listen { min-height: 2.25rem; padding: 0 .6rem; font-size: .85rem; font-weight: normal; }
+#annotate form { display: grid; gap: .5rem; }
+#annotate .row > * { flex: 1; min-height: 2.75rem; }
+#annotate label { display: flex; align-items: center; justify-content: center; gap: .4rem; }
+#annotate .row input { flex: none; }
+#annotate-area { flex: 1; min-height: 0; display: grid; place-items: center; }
+#annotate-canvas { max-width: 100%; max-height: 100%; touch-action: none; }

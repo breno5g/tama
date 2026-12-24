@@ -63,4 +63,12 @@ class LogicTest {
         assertFalse(AppLock.mustAsk(isUnlocked = true, leftAt = 1_000, now = 1_000 + AppLock.GRACE_MS))
         assertTrue(AppLock.mustAsk(isUnlocked = true, leftAt = 1_000, now = 1_001 + AppLock.GRACE_MS))
     }
+
+    @Test
+    fun `cuts a long text where it sounds natural`() {
+        assertEquals(listOf("oi"), speechParts(" oi ", 10))
+        assertEquals(listOf("uma frase.", "outra frase"), speechParts("uma frase. outra frase", 15))
+        assertEquals(listOf("aaaa", "aaaa", "a"), speechParts("aaaaaaaaa", 4))
+        assertEquals(emptyList<String>(), speechParts("  ", 4))
+    }
 }

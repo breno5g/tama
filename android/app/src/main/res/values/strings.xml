@@ -14,6 +14,7 @@
     <string name="unlock_title">Desbloquear o tama</string>
     <string name="unlock">Desbloquear</string>
     <string name="downloading">Baixando %1$s</string>
+    <string name="no_camera">Nenhum app de câmera respondeu.</string>
     <string name="lock_on">Ligado: o app vai pedir digital ou PIN ao abrir.</string>
     <string name="lock_off">Desligado: o app abre direto.</string>
     <string name="no_screen_lock">Configure antes um bloqueio de tela no Android.</string>

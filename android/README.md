@@ -41,6 +41,19 @@ página, corta tudo menos pedidos e perguntas, em todos os aparelhos.
 
 Arquivos baixados pela aba Código vão para a pasta Downloads do aparelho.
 
+## Câmera e voz
+
+No Chat, **＋** tira foto, escolhe arquivos ou anexa a imagem copiada. **Marcar**
+recorta e desenha na imagem antes do envio. A foto fica também na galeria.
+
+**Ditar** escreve o que você fala no campo, para conferir antes de enviar. Termina
+quando você toca de novo ou fica em silêncio. O reconhecimento é o do Android, no
+próprio aparelho. Se o idioma não estiver baixado, o app pergunta se pode usar o
+serviço online, que pode mandar o áudio ao Google ou ao fabricante.
+
+**Ouvir** lê a resposta com a voz do sistema, sem código nem tabelas. O idioma dos
+dois se escolhe no **＋**.
+
 ## Segurança
 
 O app tem um acesso só dele, que você tira em **Aparelhos com acesso** ou com
