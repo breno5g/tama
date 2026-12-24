@@ -1,7 +1,7 @@
 import { icon } from './graphics.js'
-import { ago, byId, confirmed, element, failureOf, follow, projectName, request, send } from './hub.js'
+import { ago, byId, element, failureOf, follow, projectName, request, send } from './hub.js'
 
-import { updateOrganizer, organize } from './organize.js'
+import { closeButton, organize, updateOrganizer } from './organize.js'
 import { checkSaved } from './saved.js'
 import { matches } from './search.js'
 
@@ -38,7 +38,7 @@ function paneLink(pane) {
     row.classList.add('is-selected')
     row.setAttribute('aria-current', 'page')
   }
-  return row
+  return element('div', { className: 'closable' }, row, closeButton(pane, failure => { byId('panes-status').textContent = failure }))
 }
 
 export function showPanes() {
@@ -127,14 +127,4 @@ form.onsubmit = async event => {
     status.textContent = 'Sem conexão com o hub. Confira na lista se abriu antes de repetir.'
   }
   button.disabled = false
-}
-
-/** Returns what went wrong, if anything did. */
-export async function closePane(pane) {
-  const what = pane.claude ? 'o Claude e o terminal dele' : `este terminal (${pane.command})`
-  const question = `Fechar ${what} em ${projectName(pane.cwd)}? O que estiver rodando nele é encerrado.`
-  if (!await confirmed(question, 'Fechar')) return undefined
-  const failure = await send(`/api/panes/${pane.id}/close`)
-  if (!failure) location.hash = '#/'
-  return failure
 }

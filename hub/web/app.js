@@ -6,7 +6,8 @@ import { openCode } from './code.js'
 import './devices.js'
 import './doctor.js'
 import './options.js'
-import { arePanesKnown, closePane, followPanes, hrefOf, paneById, paneNamed, paneOf, showPanes } from './panes.js'
+import { closePane, followBusy } from './organize.js'
+import { arePanesKnown, followPanes, hrefOf, paneById, paneNamed, paneOf, showPanes } from './panes.js'
 import { followSessions } from './preview.js'
 import { showShells } from './shells.js'
 import './shortcuts.js'
@@ -326,7 +327,7 @@ function render() {
     followHeads(state.sessions.map(({ id, updated_at: at }) => `${id} ${at}`).join(), render)
   }
   for (const part of ['mute', 'archive', 'detail-field', 'model', 'open-rewind']) byId(part).hidden = Boolean(paneId)
-  byId('close-pane').hidden = !(paneId ? pane : paneOf(openSession()))
+  byId('close-pane').hidden = byId('close-terminal').hidden = !(paneId ? pane : paneOf(openSession()))
   if (paneId) renderPane(paneId, pane)
   else renderSession(openSession())
   showItem()
@@ -472,7 +473,8 @@ byId('search').onkeydown = event => {
   toggleSearch(false)
   byId('open-search').focus()
 }
-byId('close-pane').onclick = async () => {
+byId('close-pane').onclick = byId('close-terminal').onclick = async () => {
+  byId('tools').close()
   const pane = openPaneId() ? paneById(Number(openPaneId())) : paneOf(openSession())
   if (pane) showFailure(await closePane(pane))
 }
@@ -502,6 +504,7 @@ function update(latest) {
   state = latest
   isStateKnown = true
   followSessions(latest.sessions)
+  followBusy(latest.sessions.filter(isBusy).map(({ id }) => id))
   followPrompts(latest.sessions)
   render()
 }

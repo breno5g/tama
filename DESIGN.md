@@ -118,6 +118,10 @@ cores e fontes próprias, claro e escuro. As peças móveis entraram lá em 2026
   só na lista sai do app.
 - 2026-12-24 — O que espera na fila do Claude aparece acima de "Pensando", numa linha, com "Enviar agora". Só existe enquanto há
   algo na fila.
+- 2026-12-24 — Fechar um terminal fica onde se procura: ✕ na linha de Terminais, no ⋮ do terminal e nas opções da conversa. Em
+  Conversas não há ✕: um toque errado encerraria o Claude, e Arquivar já tira a conversa da frente.
+- 2026-12-24 — Organizar o tmux tem dois passos, a sessão e a janela, com uma linha para cada coisa; renomear só abre o campo
+  ao tocar. A versão com tudo à vista tinha 26 controles para três janelas.
 
 ## Perguntas em aberto
 

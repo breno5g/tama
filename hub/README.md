@@ -92,8 +92,12 @@ não para o tmux: o prefixo dele (`Ctrl+B`) não funciona aqui.
 Um texto de várias linhas aparece antes de ser colado. Num navegador, cole nessa
 janela: sem HTTPS, só o app lê a área de transferência.
 
-**Organizar**, em cada sessão do tmux, renomeia, reordena, divide, move painéis, copia
-o link do app e fecha.
+O **✕** no fim de cada linha de Terminais fecha aquele terminal, como **Fechar este terminal**
+no ⋮ e nas opções da conversa. A pergunta antes diz o que será encerrado.
+
+O **⋮** de cada sessão do tmux abre a lista das janelas dela. Ali dá para abrir uma janela,
+renomear a sessão, copiar o link do app e fechar tudo. Tocar numa janela mostra os terminais
+dela, que se movem ou fecham um a um, e onde ela se divide, muda de nome ou de lugar.
 
 Em **⋮** ficam:
 

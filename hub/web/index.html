@@ -94,6 +94,7 @@
     </section>
     <p id="scripts-status" role="status"></p>
     <section id="terminals" class="group" aria-label="Terminais do tmux">
+    <p id="panes-status" role="alert"></p>
     <div id="panes"></div>
   </section>
     <details id="archived" class="group" hidden><summary></summary><div class="list"></div></details>
@@ -362,6 +363,7 @@
       <button type="button" id="zen" class="list-row plain single"><span class="list-row-title">Tela cheia</span><span class="list-row-end"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-next"/></svg></span></button>
       <button type="button" id="choose-keys" class="list-row plain"><span class="list-row-title">Teclas e gestos</span><span class="list-row-meta">o que fica na barra e o que cada toque faz</span><span class="list-row-end"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-next"/></svg></span></button>
     </div>
+    <button type="button" id="close-terminal" class="btn btn-quiet danger block">Fechar este terminal</button>
   </div>
 </dialog>
 
@@ -387,7 +389,7 @@
       <button type="button" id="archive" class="list-row plain"><span class="list-row-title">Arquivar</span><span class="list-row-meta">volta sozinha quando tiver novidade</span><span class="list-row-end"></span></button>
     </div>
     <p id="menu-status" role="status"></p>
-    <button type="button" id="close-pane" class="btn btn-quiet danger block">Fechar no computador</button>
+    <button type="button" id="close-pane" class="btn btn-quiet danger block">Fechar este terminal</button>
   </div>
 </dialog>
 
@@ -583,7 +585,7 @@
 </dialog>
 
 <dialog id="organize" class="sheet with-content" aria-labelledby="organize-title">
-  <div class="sheet-head"><h2 id="organize-title">Organizar o tmux</h2><button type="button" id="organize-close" class="icon-btn touch" aria-label="Pronto" title="Pronto"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+  <div class="sheet-head"><button type="button" id="organize-back" class="icon-btn touch" aria-label="Voltar para a sessão" title="Voltar para a sessão" hidden><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-back"/></svg></button><h2 id="organize-title"></h2><button type="button" id="organize-close" class="icon-btn touch" aria-label="Pronto" title="Pronto"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-close"/></svg></button></div>
   <div class="sheet-content">
   <p id="organize-status" role="alert"></p>
   <div id="organize-content"></div>

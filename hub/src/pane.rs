@@ -22,7 +22,7 @@ const MAX_NAME_CHARS: usize = 60;
 const NEW_SESSION_SIZE: (u32, u32) = (120, 40);
 // The shell can tell that the phone opened it.
 const FROM_PHONE: [&str; 2] = ["-e", "TAMA_CLIENT=phone"];
-const FIELDS: &str = "#{pane_id}\t#{session_name}\t#{window_index}\t#{window_name}\t#{pane_current_command}\t#{pane_current_path}\t#{session_attached}\t#{pane_active}\t#{window_activity}\t#{pane_left},#{pane_top},#{pane_width},#{pane_height},#{window_width},#{window_height}";
+const FIELDS: &str = "#{pane_id}\t#{session_name}\t#{window_index}\t#{window_name}\t#{pane_current_command}\t#{pane_current_path}\t#{session_attached}\t#{pane_active}\t#{window_activity}\t#{pane_left},#{pane_top},#{pane_width},#{pane_height},#{window_width},#{window_height}\t#{window_id}";
 const PEEK_LINES: usize = 8;
 const COPIED_BYTES: usize = 100_000;
 
@@ -49,6 +49,8 @@ pub struct PaneView {
     pub id: u32,
     pub session: String,
     pub window: u32,
+    /// Stays the same when the window moves or is renamed.
+    pub window_id: u32,
     pub window_name: String,
     pub command: String,
     pub cwd: String,
@@ -241,13 +243,14 @@ pub async fn list(claude_in: impl Fn(&Pane) -> Option<String>) -> Vec<PaneView> 
 }
 
 fn parse_pane(line: &str, claude_in: impl Fn(&str) -> Option<String>) -> Option<PaneView> {
-    let [id, session, window, window_name, command, cwd, attached, active, active_at, place] = line.split('\t').collect::<Vec<_>>()[..] else {
+    let [id, session, window, window_name, command, cwd, attached, active, active_at, place, window_id] = line.split('\t').collect::<Vec<_>>()[..] else {
         return None;
     };
     Some(PaneView {
         id: id.strip_prefix('%')?.parse().ok()?,
         session: session.into(),
         window: window.parse().ok()?,
+        window_id: window_id.strip_prefix('@')?.parse().ok()?,
         window_name: window_name.into(),
         command: command.into(),
         cwd: cwd.into(),
@@ -401,9 +404,10 @@ mod tests {
 
     #[test]
     fn reads_the_list_of_panes() {
-        let pane = parse_pane("%7\twork\t2\tmy tests\tzsh\t/work/a b\t1\t1\t125\t0,1,80,24,80,50", |id| (id == "%7").then(|| "s1".into())).unwrap();
+        let pane = parse_pane("%7\twork\t2\tmy tests\tzsh\t/work/a b\t1\t1\t125\t0,1,80,24,80,50\t@4", |id| (id == "%7").then(|| "s1".into())).unwrap();
         assert_eq!((pane.id, pane.session.as_str(), pane.window, pane.window_name.as_str()), (7, "work", 2, "my tests"));
         assert_eq!((pane.command.as_str(), pane.cwd.as_str(), pane.is_attached), ("zsh", "/work/a b", true));
+        assert_eq!(pane.window_id, 4);
         assert_eq!((pane.is_active, pane.active_at), (true, 120));
         assert_eq!((pane.claude.as_deref(), pane.place), (Some("s1"), [0, 1, 80, 24, 80, 50]));
         assert_eq!(parse_pane("no server running", |_| None), None);

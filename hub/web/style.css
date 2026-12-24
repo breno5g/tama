@@ -511,9 +511,16 @@ progress::-webkit-progress-value { background: var(--color-accent-text); }
 .peek:empty { display: none; }
 .sheet section { margin-top: var(--space-4); }
 .sheet section > h3 { margin: 0 0 var(--space-1); }
-#organize-content { display: grid; gap: var(--space-3); }
-#organize-content section { display: grid; gap: var(--space-2); }
-#organize-content li select { width: auto; max-width: 50%; }
+#organize-content { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+#organize-content .nav-section { margin: 0; padding: var(--space-2) 0 0; }
+#organize-content > .list { margin: 0 calc(var(--space-3) * -1); }
+#organize-content .list > .row { padding: var(--space-1) var(--space-3); }
+#organize-content select { width: auto; border-color: transparent; background-color: transparent; color: var(--color-text-muted); font: inherit; }
+/* A row that opens, and at its end the button that closes what it opens. */
+.closable { display: flex; align-items: center; }
+.closable > .list-row { flex: 1; min-width: 0; }
+#panes-status:empty { display: none; }
+#panes-status { margin: 0 var(--space-3); color: var(--color-danger-text); }
 #shell-status { flex: 1; margin: 0; }
 #shell pre { margin: 0; }
 #shell-command { max-height: 20dvh; overflow: auto; }
