@@ -85,6 +85,8 @@ const USAGE: &str = "usage: tama-hub                     run the hub
 for scripts, on every paired device:
        tama-hub notify <text> [--title <title>] [--from <name>] [--link <url>] [--image <file or url>]
                        [--error] [--silent]
+       tama-hub show <file, port or local address> [text]
+                                    put it in the conversation, to open with a tap
        tama-hub ask <question> [--options a,b] [--from <name>] [--timeout 10m]
                                     wait for the answer and print it; fail without one
        tama-hub job start <id> [title]
@@ -191,6 +193,7 @@ async fn run_command() -> io::Result<()> {
         ["devices"] => cli::show_devices(cli::Hub { port }).await,
         ["revoke", id] => cli::revoke(cli::Hub { port }, id).await,
         ["notify", ..] => cli::notify(cli::Hub { port }, &args[1..]).await,
+        ["show", wanted, ..] => cli::show(cli::Hub { port }, wanted, &args[2..]).await,
         ["ask", ..] => cli::ask(cli::Hub { port }, &args[1..]).await,
         ["job", step @ ("start" | "update" | "end"), id, ..] => cli::job(cli::Hub { port }, step, id, &args[3..]).await,
         ["preview"] => cli::preview_ports(cli::Hub { port }, None).await,

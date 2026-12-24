@@ -27,6 +27,12 @@ pub struct NewAlert {
     pub url: Option<String>,
     /// A file on this computer, or an address from where to copy it.
     pub image: Option<String>,
+    /// What it opens in the app: the full path of a file, or the address of a server of this computer.
+    #[serde(skip_deserializing)]
+    pub show: Option<String>,
+    /// The conversation that shows it.
+    #[serde(skip_deserializing)]
+    pub session_id: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -82,6 +88,8 @@ pub struct Scripts {
 impl Scripts {
     pub fn alert(&mut self, id: String, mut content: NewAlert, now: u64) {
         content.text = clip(content.text);
+        // Shown again, it takes the place of the last time.
+        self.alerts.retain(|alert| content.show.is_none() || alert.content.show != content.show || alert.content.session_id != content.session_id);
         self.alerts.push(Alert { id, content, at: now });
         let excess = self.alerts.len().saturating_sub(ALERTS);
         self.alerts.drain(..excess);
@@ -190,6 +198,18 @@ mod tests {
         assert!(scripts.jobs().is_empty());
         let Alert { content, .. } = &scripts.alerts()[0];
         assert_eq!((content.title.as_deref(), content.text.as_str()), (Some("Build"), "Falhou em 1min 15s\n2 warnings"));
+    }
+
+    #[test]
+    fn shows_the_same_thing_once_per_conversation() {
+        let mut scripts = Scripts::default();
+        let shown = |session: &str| NewAlert { show: Some("/a.png".into()), session_id: Some(session.into()), ..NewAlert::default() };
+        for (id, session) in [("a", "s1"), ("b", "s2"), ("c", "s1")] {
+            scripts.alert(id.into(), shown(session), 1);
+        }
+        scripts.alert("d".into(), NewAlert::default(), 1);
+        scripts.alert("e".into(), NewAlert::default(), 1);
+        assert_eq!(scripts.alerts().iter().map(|alert| alert.id.as_str()).collect::<Vec<_>>(), ["b", "c", "d", "e"]);
     }
 
     #[test]

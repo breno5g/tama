@@ -36,6 +36,12 @@ pub enum Status {
     Failed,
 }
 
+pub struct Heading {
+    pub title: String,
+    pub project: String,
+    pub is_muted: bool,
+}
+
 #[derive(Debug)]
 struct Session {
     cwd: String,
@@ -297,6 +303,16 @@ impl State {
         let sessions = self.sessions.iter().filter(|(_, session)| is_there(session));
         // An ended session may not have said so: the latest is the one running.
         sessions.max_by_key(|(_, session)| session.updated_at).map(|(id, _)| id.clone())
+    }
+
+    /// What an alert from this session says it is from.
+    pub fn heading(&self, session_id: &str) -> Option<Heading> {
+        let session = self.sessions.get(session_id)?;
+        Some(Heading {
+            title: session.title.clone().unwrap_or_else(|| session.project.clone()),
+            project: session.project.clone(),
+            is_muted: session.is_muted,
+        })
     }
 
     pub fn transcript_path(&self, session_id: &str) -> Option<&PathBuf> {

@@ -8,6 +8,12 @@ export const isApp = /tama-app/.test(navigator.userAgent)
 // The app keeps the token encrypted and hands it over each time, so there it is never stored.
 let token = localStorage.token ?? ''
 
+/** Where the app shows a file, by its full path, or a page of a server of the computer. */
+export function previewPlace(address) {
+  const { port, pathname, search, hash } = new URL(address)
+  return `#/preview/${port || 80}${pathname}${search}${hash}`
+}
+
 /** Takes the token out of the address: from a QR code, or from the app. Returns whether there was one. */
 export function takeToken() {
   const link = location.hash.match(TOKEN_LINK)

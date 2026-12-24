@@ -15,11 +15,16 @@ use tokio::process::Command;
 
 use crate::files::{self, Content};
 use crate::http::{Hub, OpenRequest, epoch_secs};
+use crate::options::Options;
+use crate::pane::Pane;
+use crate::presence;
 use crate::random_hex;
 use crate::review_api::{self, Failure};
 use crate::scripts::{JobEnd, JobUpdate, NewAlert};
+use crate::servers;
 
 pub const ALERTS: &str = "/api/alerts";
+pub const SHOWS: &str = "/api/shows";
 pub const ASKS: &str = "/api/asks";
 pub const JOBS: &str = "/api/jobs";
 pub const JOB_ENDS: &str = "/api/jobs/end";
@@ -27,6 +32,7 @@ pub const JOB_ENDS: &str = "/api/jobs/end";
 pub fn routes() -> Router<Arc<Hub>> {
     Router::new()
         .route(ALERTS, post(alert))
+        .route(SHOWS, post(show))
         .route("/api/alerts/dismiss", post(dismiss_all))
         .route("/api/alerts/{id}/dismiss", post(dismiss))
         .route(ASKS, post(ask))
@@ -51,6 +57,56 @@ async fn alert(State(hub): State<Arc<Hub>>, Json(mut alert): Json<NewAlert>) -> 
         None => None,
     };
     hub.update(|state| state.scripts.alert(random_hex(8), alert, epoch_secs()));
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// `tmux` and `pane` are the `$TMUX` and `$TMUX_PANE` of who asks: they tell which conversation it is.
+#[derive(Debug, Deserialize, Serialize)]
+pub struct Show {
+    pub show: String,
+    pub text: Option<String>,
+    #[serde(default)]
+    pub tmux: String,
+    #[serde(default)]
+    pub pane: String,
+}
+
+/// The port in "http://localhost:5173/a".
+fn local_port(address: &str) -> Option<u16> {
+    address.strip_prefix("http://localhost:")?.split(['/', '?', '#']).next()?.parse().ok()
+}
+
+async fn show(State(hub): State<Arc<Hub>>, Json(wanted): Json<Show>) -> Result<StatusCode, Failure> {
+    let Show { show, text, tmux, pane } = wanted;
+    if show.starts_with('/') {
+        if !tokio::fs::metadata(&show).await.is_ok_and(|file| file.is_file()) {
+            return Err(io::Error::other("no_file").into());
+        }
+    } else {
+        let port = local_port(&show).ok_or_else(|| io::Error::other("bad_link"))?;
+        if !hub.previews.allows(port) {
+            return Err(io::Error::other("port_not_allowed").into());
+        }
+        servers::connect(port).await.map_err(|_| io::Error::other("no_server"))?;
+    }
+    let is_user_here = Options::load().quiet_when_here && presence::is_in_use().await;
+    let image = if is_image(&show).await { Some(show.clone()) } else { None };
+    let name = show.strip_prefix("http://").unwrap_or_else(|| show.rsplit('/').next().unwrap_or_default());
+    let session_id = Pane::from_env(&tmux, &pane).and_then(|pane| hub.read(|state| state.session_in(&pane)));
+    hub.update(|state| {
+        let session = session_id.as_deref().and_then(|id| state.heading(id));
+        let content = NewAlert {
+            text: text.unwrap_or_else(|| name.into()),
+            title: session.as_ref().map(|session| session.title.clone()),
+            origin: session.as_ref().map(|session| session.project.clone()),
+            is_silent: is_user_here || session.is_some_and(|session| session.is_muted),
+            image,
+            show: Some(show.clone()),
+            session_id: session_id.clone(),
+            ..NewAlert::default()
+        };
+        state.scripts.alert(random_hex(8), content, epoch_secs());
+    });
     Ok(StatusCode::NO_CONTENT)
 }
 

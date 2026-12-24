@@ -1,14 +1,16 @@
 import { addToDraft } from './chat.js'
 import { byId, confirmed, element, failureOf, projectName, request, send } from './hub.js'
 
-const ROUTE = /^#\/preview\/(\d+)$/
+const ROUTE = /^#\/preview\/(\d+)(\/.*)?$/
 const dialog = byId('preview')
 const status = byId('preview-status')
 const form = byId('preview-comment')
 const box = byId('servers')
 let sessions = []
-/** The server being shown: its port, frame, and what was pointed at. */
+/** The server being shown: its port and page, frame, and what was pointed at. */
 let shown
+/** Where closing goes back to. */
+let cameFrom = '#/pc/servers'
 
 /** The sessions a comment can go to. */
 export function followSessions(latest) {
@@ -67,12 +69,12 @@ function setPicking(isPicking) {
 }
 
 async function load() {
-  const { port } = shown
+  const { port, path } = shown
   const here = shown
   status.textContent = 'Abrindo…'
   form.hidden = true
   try {
-    const { url } = await post('/api/previews', { port })
+    const { url } = await post('/api/previews', { port, path })
     if (shown !== here) return
     // Its own site apart from this page's, and it may not lead this page elsewhere.
     const frame = element('iframe', { title: `localhost:${port}`, src: url })
@@ -87,24 +89,29 @@ async function load() {
 }
 
 function render() {
-  const port = Number(location.hash.match(ROUTE)?.[1])
-  if (shown?.port === port) return
+  const [, digits, path] = location.hash.match(ROUTE) ?? []
+  const port = Number(digits)
+  if (shown?.port === port && shown.path === path) return
   shown?.frame?.remove()
   shown = undefined
-  if (!port) {
+  if (!digits) {
     if (dialog.open) dialog.close()
     return
   }
-  shown = { port }
+  shown = { port, path }
   byId('preview-title').textContent = `localhost:${port}`
   byId('preview-pick').setAttribute('aria-pressed', false)
   if (!dialog.open) dialog.showModal()
   load()
 }
-addEventListener('hashchange', render)
+addEventListener('hashchange', ({ oldURL }) => {
+  const before = new URL(oldURL).hash
+  if (before && !ROUTE.test(before)) cameFrom = before
+  render()
+})
 render()
 
-const close = () => { location.hash = '#/pc/servers' }
+const close = () => { location.hash = cameFrom }
 byId('preview-close').onclick = close
 dialog.oncancel = event => {
   event.preventDefault()
@@ -114,7 +121,7 @@ byId('preview-reload').onclick = load
 byId('preview-pick').onclick = () => { if (shown?.frame) setPicking(!shown.isPicking) }
 byId('preview-outside').onclick = async () => {
   try {
-    const { url } = await post('/api/previews', { port: shown.port })
+    const { url } = await post('/api/previews', { port: shown.port, path: shown.path })
     element('a', { href: url, target: '_blank' }).click()
   } catch (error) {
     status.textContent = error.message

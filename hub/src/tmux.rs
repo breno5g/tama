@@ -29,8 +29,7 @@ impl Terminal {
     /// `tmux` and `pane` are the hook's `$TMUX` and `$TMUX_PANE`. `None` for a
     /// Claude outside tmux, or one started by a script inside someone else's pane.
     pub fn from_hook(tmux: &str, pane: &str, claude_pid: &str) -> Option<Self> {
-        let socket = tmux.rsplitn(3, ',').nth(2)?;
-        let pane = Pane::new(socket, pane)?;
+        let pane = Pane::from_env(tmux, pane)?;
         let claude_pid = claude_pid.parse().ok()?;
         foreground_tty(claude_pid).is_some().then_some(Terminal { pane, claude_pid })
     }

@@ -79,9 +79,20 @@ pub struct Previews {
     pub hub_port: u16,
     /// Where each server is shown.
     shown: tokio::sync::Mutex<HashMap<u16, SocketAddr>>,
-    /// Good for one opening.
-    keys: Mutex<HashMap<String, (Caller, Instant)>>,
+    /// Good for one opening, of one page.
+    keys: Mutex<HashMap<String, Key>>,
     cookies: Mutex<HashMap<String, Caller>>,
+}
+
+struct Key {
+    caller: Caller,
+    path: String,
+    at: Instant,
+}
+
+/// It goes in a header, after the address of the server.
+fn is_path(path: &str) -> bool {
+    path.starts_with('/') && path.bytes().all(|byte| byte.is_ascii_graphic())
 }
 
 impl Previews {
@@ -117,8 +128,11 @@ impl Previews {
         port != self.hub_port && self.ports().allows(port)
     }
 
-    /// A link that opens the server at `port` for `caller`.
-    pub async fn open(self: &Arc<Self>, port: u16, caller: Caller) -> io::Result<String> {
+    /// A link that opens a page of the server at `port` for `caller`.
+    pub async fn open(self: &Arc<Self>, port: u16, path: String, caller: Caller) -> io::Result<String> {
+        if !is_path(&path) {
+            return Err(io::Error::other("bad_link"));
+        }
         if !self.allows(port) {
             return Err(io::Error::other("port_not_allowed"));
         }
@@ -136,8 +150,8 @@ impl Previews {
         };
         let key = random_hex(32);
         let mut keys = self.keys.lock().expect("no panics while held");
-        keys.retain(|_, (_, at)| at.elapsed() < KEY_TTL);
-        keys.insert(key.clone(), (caller, Instant::now()));
+        keys.retain(|_, key| key.at.elapsed() < KEY_TTL);
+        keys.insert(key.clone(), Key { caller, path, at: Instant::now() });
         Ok(format!("http://{address}{OPEN}{key}"))
     }
 
@@ -165,12 +179,12 @@ impl Previews {
         let request = Head::parse(&head).ok_or_else(|| io::Error::other("not HTTP"))?;
         let path = request.start.split(' ').nth(1).unwrap_or_default();
         if let Some(key) = path.strip_prefix(OPEN) {
-            let caller = self.keys.lock().expect("no panics while held").remove(key).filter(|(_, at)| at.elapsed() < KEY_TTL);
-            let Some((caller, _)) = caller else { return refuse(&mut phone, "403 Forbidden", "Este link venceu. Abra de novo pelo tama.").await };
+            let key = self.keys.lock().expect("no panics while held").remove(key).filter(|key| key.at.elapsed() < KEY_TTL);
+            let Some(Key { caller, path, .. }) = key else { return refuse(&mut phone, "403 Forbidden", "Este link venceu. Abra de novo pelo tama.").await };
             let secret = random_hex(32);
             self.cookies.lock().expect("no panics while held").insert(secret.clone(), caller);
             let answer = format!(
-                "HTTP/1.1 302 Found\r\nLocation: /\r\nSet-Cookie: {COOKIE}={secret}; Path=/; HttpOnly; SameSite=Lax\r\n{CLOSED}Content-Length: 0\r\n\r\n"
+                "HTTP/1.1 302 Found\r\nLocation: http://{address}{path}\r\nSet-Cookie: {COOKIE}={secret}; Path=/; HttpOnly; SameSite=Lax\r\n{CLOSED}Content-Length: 0\r\n\r\n"
             );
             return phone.write_all(answer.as_bytes()).await;
         }

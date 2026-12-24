@@ -45,10 +45,12 @@ async fn stop(Json(server): Json<Running>) -> Result<StatusCode, Failure> {
 #[derive(Deserialize)]
 struct Target {
     port: u16,
+    /// The page to open there.
+    path: Option<String>,
 }
 
 async fn open(State(hub): State<Arc<Hub>>, Extension(caller): Extension<Caller>, Json(target): Json<Target>) -> Result<Json<Value>, Failure> {
-    Ok(Json(json!({ "url": hub.previews.open(target.port, caller).await? })))
+    Ok(Json(json!({ "url": hub.previews.open(target.port, target.path.unwrap_or_else(|| "/".into()), caller).await? })))
 }
 
 #[derive(Deserialize, Serialize)]

@@ -16,7 +16,7 @@ use crate::devices_api;
 use crate::options::Options;
 use crate::preview_api::{Limit, PORTS};
 use crate::scripts::{JobEnd, JobUpdate, NewAlert};
-use crate::scripts_api::{ALERTS, ASKS, JOB_ENDS, JOBS, Question};
+use crate::scripts_api::{ALERTS, ASKS, JOB_ENDS, JOBS, Question, SHOWS, Show};
 
 const ANSWER_SECS: u64 = 5;
 /// The hub may be copying an image.
@@ -108,8 +108,35 @@ pub async fn notify(hub: Hub, args: &[String]) -> io::Result<()> {
         is_silent: args.has("--silent"),
         url: args.option("--link"),
         image: args.option("--image").map(full_path).transpose()?,
+        ..NewAlert::default()
     };
     hub.request("POST", ALERTS, Some(serde_json::to_string(&alert)?), Some(ALERT_SECS)).await.map(drop)
+}
+
+/// "5173" and "http://127.0.0.1:5173/a" as "http://localhost:5173/a"; nothing for a file.
+fn local_address(wanted: &str) -> Option<String> {
+    if wanted.parse::<u16>().is_ok() {
+        return Some(format!("http://localhost:{wanted}/"));
+    }
+    let rest = wanted.strip_prefix("http://").unwrap_or(wanted);
+    ["localhost:", "127.0.0.1:"].iter().find_map(|host| rest.strip_prefix(host)).map(|rest| format!("http://localhost:{rest}"))
+}
+
+/// Puts a file or a page of this computer in the conversation, on every device.
+pub async fn show(hub: Hub, wanted: &str, args: &[String]) -> io::Result<()> {
+    let address = local_address(wanted);
+    let is_server = address.is_some();
+    let show = match address {
+        Some(address) => address,
+        None if wanted.contains("://") => return Err(io::Error::other("only pages of this computer; for others, use `notify --link`")),
+        None => full_path(wanted.into())?,
+    };
+    let from = |name: &str| std::env::var(name).unwrap_or_default();
+    let body = Show { show, text: Args::parse(args, &[], &[]).and_then(|args| args.text("")).ok(), tmux: from("TMUX"), pane: from("TMUX_PANE") };
+    hub.post(SHOWS, &body).await.map(drop).map_err(|e| match is_server {
+        true => io::Error::other(format!("{e}: does a server answer at {}, and does `tama-hub preview` allow its port?", body.show)),
+        false => e,
+    })
 }
 
 /// Prints the answer. Fails when none comes, so that a script can tell.
@@ -172,4 +199,19 @@ pub async fn revoke(hub: Hub, id: &str) -> io::Result<()> {
         println!("revoked {id}");
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tells_an_address_of_this_computer_from_a_file() {
+        assert_eq!(local_address("5173").as_deref(), Some("http://localhost:5173/"));
+        assert_eq!(local_address("http://127.0.0.1:80/a?b").as_deref(), Some("http://localhost:80/a?b"));
+        assert_eq!(local_address("localhost:3000/a").as_deref(), Some("http://localhost:3000/a"));
+        for file in ["a.png", "./5173", "http://example.com/a", "http://localhost.example:80/"] {
+            assert_eq!(local_address(file), None, "{file}");
+        }
+    }
 }

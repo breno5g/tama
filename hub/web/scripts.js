@@ -1,4 +1,5 @@
-import { byId, element, send } from './hub.js'
+import { icon } from './graphics.js'
+import { byId, element, previewPlace, send } from './hub.js'
 import { openFile } from './viewer.js'
 
 const box = byId('scripts')
@@ -7,6 +8,12 @@ const status = byId('scripts-status')
 let isQuiet = false
 
 const hour = seconds => new Date(seconds * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+
+/** Opens what `tama-hub show` was given. */
+export function openShown(show) {
+  if (show.startsWith('/')) openFile('/', show, true, true)
+  else location.hash = previewPlace(show)
+}
 
 async function tell(path, body, shownIn = status) {
   shownIn.textContent = await send(path, body) ?? ''
@@ -21,7 +28,7 @@ function jobItem({ title, text, percent, started_at: startedAt }) {
   return element('li', {}, element('strong', {}, title), progress, element('small', {}, known.filter(Boolean).join(' · ')))
 }
 
-function alertItem({ id, text, title, origin, is_error: isError, at, url, image }) {
+function alertItem({ id, text, title, origin, is_error: isError, at, url, image, show }) {
   const heading = [isError && 'Erro', title ?? origin ?? 'Aviso'].filter(Boolean).join(': ')
   const about = [title && origin, hour(at)].filter(Boolean).join(' · ')
   const dismiss = element('button', { type: 'button', onclick: () => tell(`/api/alerts/${id}/dismiss`) }, 'Dispensar')
@@ -30,9 +37,26 @@ function alertItem({ id, text, title, origin, is_error: isError, at, url, image 
     element('strong', {}, heading), element('p', {}, text),
     ...(url ? [element('p', {}, element('a', { href: url, target: '_blank', rel: 'noreferrer' }, url))] : []),
     element('small', {}, about),
-    ...(image ? [element('button', { type: 'button', onclick: () => openFile('/', image, true) }, 'Ver imagem')] : []), dismiss)
+    ...(show ? [element('button', { type: 'button', onclick: () => openShown(show) }, 'Abrir')] : []),
+    ...(image && !show ? [element('button', { type: 'button', onclick: () => openFile('/', image, true) }, 'Ver imagem')] : []), dismiss)
   item.dataset.id = id
   return item
+}
+
+function shownItem({ id, text, show }) {
+  const dismiss = element('button', { type: 'button', className: 'icon-btn bare', ariaLabel: `Dispensar: ${text}`, onclick: () => tell(`/api/alerts/${id}/dismiss`, undefined, byId('composer-status')) }, icon('close'))
+  return element('li', {}, element('span', {}, text), element('button', { type: 'button', className: 'btn btn-secondary', ariaLabel: `Abrir: ${text}`, onclick: () => openShown(show) }, 'Abrir'), dismiss)
+}
+
+let latestShown
+/** What the open conversation shows, above the message box. */
+export function showShown({ alerts = [] }, sessionId) {
+  const shown = alerts.filter(alert => sessionId && alert.show && alert.session_id === sessionId)
+  // Only when it changes, so that a tap never lands on a button just replaced.
+  const key = JSON.stringify(shown.map(({ id }) => id))
+  if (key === latestShown) return
+  latestShown = key
+  byId('dock-shown').replaceChildren(...shown.toReversed().map(shownItem))
 }
 
 export function showScripts(state) {

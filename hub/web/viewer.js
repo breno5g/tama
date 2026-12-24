@@ -42,9 +42,9 @@ function visualFrame(html) {
 }
 
 /** Opens a file as Claude mentioned it: "src/a.rs:12", from the folder `dir`. An exact path has no line. */
-export function openFile(dir, mentioned, isExact = false) {
+export function openFile(dir, mentioned, isExact = false, isReady = false) {
   const [, path, line] = isExact ? [mentioned, mentioned] : mentioned.match(/^(.*?)(?::(\d+))?(?::\d+|-\d+)?$/)
-  return openFrom('/api/files', { dir, path }, Number(line))
+  return openFrom('/api/files', { dir, path }, Number(line), isReady)
 }
 
 /** A file as it was in a commit. `path` starts at the root of the repository. */
@@ -56,7 +56,7 @@ async function load(source, params) {
   return response.headers.get('Content-Type').startsWith('image/') ? URL.createObjectURL(await response.blob()) : response.json()
 }
 
-async function openFrom(source, params, line) {
+async function openFrom(source, params, line, isReady) {
   const { path } = params
   const opening = latest = Symbol(path)
   const isCurrent = () => latest === opening && viewer.open
@@ -67,7 +67,7 @@ async function openFrom(source, params, line) {
     if (typeof file === 'string') openImage(file, path)
     else if (file.media) await openMedia(file, isCurrent)
     else if (file.pages) openPdf(file)
-    else showText(file, line)
+    else showText(file, line, isReady)
   } catch (error) {
     if (latest === opening) content.replaceChildren(element('p', {}, error.message))
   }
@@ -119,7 +119,7 @@ const READY = {
   html: visualFrame,
 }
 
-function showText({ path, text, is_clipped }, target) {
+function showText({ path, text, is_clipped }, target, isReady) {
   const extension = path.split('.').pop().toLowerCase()
   const lines = highlight(text.replace(/\n$/, ''), extension).map((line, index) =>
     element('div', { className: index + 1 === target ? 'target' : '' }, element('span', { className: 'number' }, `${index + 1}`), ...(line.length ? colouredLine(line) : [' '])))
@@ -133,6 +133,7 @@ function showText({ path, text, is_clipped }, target) {
     toggle.textContent = shown === source ? 'Ver pronto' : 'Ver o código'
   } }, 'Ver pronto')
   open(path, ...(ready ? [toggle] : []), source)
+  if (ready && isReady) toggle.click()
   if (is_clipped) content.append(element('p', {}, 'O resto não aparece aqui: o arquivo é grande demais.'))
   lines[target - 1]?.scrollIntoView({ block: 'center' })
 }

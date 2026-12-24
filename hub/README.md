@@ -206,11 +206,18 @@ Qualquer script deste PC fala com os seus aparelhos:
 
 ```bash
 tama-hub notify "backup pronto"                      # --title, --from, --link, --image, --error, --silent
+tama-hub show tela.png "Tela nova"                   # botão "Abrir" na conversa; ver abaixo
 tama-hub ask "subir pra produção?" --options sim,nao # espera e imprime a resposta
 tama-hub job start build "Compilando"                # tarefa longa: uma linha ao vivo
 tama-hub job update build "linkando" --percent 40
 tama-hub job end build "3 avisos"                    # vira um aviso; --error se falhou
 ```
+
+`show` aceita um arquivo, uma porta ou um endereço (`http://localhost:8000/pagina.html`).
+Rodado pelo Claude, ou no mesmo painel do tmux, aparece acima da mensagem daquela
+conversa; fora disso, só em **Avisos e tarefas**. O aviso abre direto no que foi
+mostrado, e chega sem som se você está usando o PC. Um HTML que carrega outros
+arquivos precisa de um servidor local.
 
 `ask` sem `--options` aceita só texto livre. Ele sai com erro, sem imprimir nada,
 se você negar, se passar o `--timeout` (`90s`, `10m`, `2h`) ou se o hub cair;
@@ -354,6 +361,7 @@ Rotas dos scripts:
 | Rota | Faz |
 |---|---|
 | `POST /api/alerts` `{"text": "…"}` | avisa; aceita `title`, `origin`, `url`, `image`, `is_error` e `is_silent`. `422` com `bad_link` ou `no_image` |
+| `POST /api/shows` `{"show": "/caminho/tela.png"}` | mostra um arquivo ou `http://localhost:…`; aceita `text`, `tmux` e `pane`. `422` com `no_file`, `no_server`, `port_not_allowed` ou `bad_link` |
 | `POST /api/alerts/{id}/dismiss` e `/api/alerts/dismiss` | dispensa um aviso; dispensa todos |
 | `POST /api/asks` `{"text": "…", "options": []}` | responde `{"answer": "…"}` só quando você responder; `null` se negou |
 | `POST /api/jobs` `{"id": "build", "percent": 40}` | começa ou atualiza uma tarefa; aceita `title`, `text` e `is_start` |
@@ -404,7 +412,7 @@ Rotas do seu tmux (o servidor padrão):
 | `GET /api/health` | CPU, memória, disco, rede e processos, medidos na hora |
 | `GET /api/servers` | servidores web do seu usuário, e `ports`, as portas permitidas |
 | `POST /api/servers/stop` `{"port": 5173, "pid": 123}` | encerra o processo, se ainda for ele naquela porta |
-| `POST /api/previews` `{"port": 5173}` | devolve `url`, um link que abre o servidor uma vez, por 2 min; `422` com `no_server` ou `port_not_allowed` |
+| `POST /api/previews` `{"port": 5173}` | aceita `path`; devolve `url`, um link que abre o servidor uma vez, por 2 min; `422` com `no_server` ou `port_not_allowed` |
 | `GET` e `POST /api/preview-ports` `{"ports": "3000-3999"}` | mostra e muda as portas permitidas |
 | `POST /api/downloads` `{"path": "…"}` | devolve `url`, um link que baixa o arquivo, ou a pasta em zip, sem token por 5 min |
 | `GET /api/files?dir=&path=` | texto (até 512 KB) ou imagem de um arquivo do PC; se `path` não existe em `dir`, procura no repositório o único arquivo que termina assim |

@@ -17,7 +17,7 @@ import { dots, icon, playPet, symbol } from './graphics.js'
 import { followPrompts } from './usage.js'
 import { deniesByMessage, showRequests } from './requests.js'
 import { isSearching, matches, onSearch } from './search.js'
-import { showScripts } from './scripts.js'
+import { openShown, showScripts, showShown } from './scripts.js'
 import { openTerminal, showMap } from './terminal.js'
 
 const GROUPS = [
@@ -209,6 +209,12 @@ function whyHeld(session) {
 function showItem() {
   const id = location.hash.match(/^#\/n\/([\w-]+)$/)?.[1]
   for (const marked of document.querySelectorAll('.marked')) marked.classList.remove('marked')
+  const alert = state.alerts?.find(alert => alert.id === id && alert.show)
+  if (alert) {
+    // Over its conversation, where closing it leads. The viewer closes when the place changes, so only after that.
+    addEventListener('hashchange', () => openShown(alert.show), { once: true })
+    return location.replace(state.sessions.some(session => session.id === alert.session_id) ? `#/s/${alert.session_id}` : '#/')
+  }
   const item = id && document.querySelector(`:is(#requests, #home) [data-id="${id}"]`)
   if (!item) return
   // Beside the list a request is only in its conversation.
@@ -350,6 +356,7 @@ function renderSession(id) {
   const session = state.sessions.find(each => each.id === id)
   const agent = id && openAgent()
   showCards(id)
+  showShown(state, agent ? undefined : id)
   byId('waiting-note').hidden = Boolean(agent) || session?.status !== 'waiting' || mainView() === 'chat'
   byId('views').hidden = Boolean(agent)
   showParts(id && (agent ? 'chat' : mainView()), !agent)

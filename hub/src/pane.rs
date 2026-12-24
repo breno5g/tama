@@ -109,6 +109,11 @@ impl Pane {
         Some(Pane { socket: socket.into(), id: id.into() })
     }
 
+    /// From the `$TMUX` and `$TMUX_PANE` of what runs in it.
+    pub fn from_env(tmux: &str, pane: &str) -> Option<Self> {
+        Pane::new(tmux.rsplitn(3, ',').nth(2)?, pane)
+    }
+
     pub fn of_user(id: u32) -> Self {
         Pane { socket: user_socket(), id: format!("%{id}") }
     }

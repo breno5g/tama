@@ -167,6 +167,11 @@ button.app-bar-text { width: calc(100% + 8px); padding-block: 0; }
 .dock { position: relative; width: 100%; max-width: calc(var(--width-reading) + 32px); box-sizing: border-box; margin: 0 auto; padding: 0 var(--space-3) var(--space-3); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
 #dock-requests { display: grid; gap: var(--space-2); max-height: 70dvh; overflow: auto; }
 #dock-requests:empty { display: none; }
+#dock-shown { display: grid; grid-template-columns: minmax(0, 1fr); max-height: 148px; overflow: auto; margin: 0; padding: 0; list-style: none; }
+#dock-shown:empty { display: none; }
+#dock-shown li { display: flex; align-items: center; gap: var(--space-2); min-height: 48px; padding-left: var(--space-1); }
+#dock-shown span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#dock-shown .icon-btn { width: 44px; height: 44px; }
 #to-end { position: absolute; right: var(--space-4); bottom: calc(100% + 8px); z-index: 1; background: var(--color-surface-raised); box-shadow: var(--shadow); }
 #working { display: flex; align-items: center; gap: var(--space-3); padding-left: var(--space-1); font: var(--text-small); color: var(--color-text-muted); }
 #working canvas { flex: none; width: 32px; height: 32px; color: var(--color-text); }
@@ -386,7 +391,8 @@ body.zen:has(#home) { grid-template-columns: minmax(0, 1fr); }
 #saved-tmux p:last-child { margin: 0; }
 #scripts li { padding: var(--space-3) 0; border-bottom: 1px solid var(--color-divider); overflow-wrap: anywhere; }
 #scripts li p { white-space: pre-wrap; margin: var(--space-1) 0; }
-#scripts li button { display: block; margin-top: var(--space-2); }
+#scripts li button { margin: var(--space-2) var(--space-2) 0 0; }
+#scripts li small { display: block; }
 #scripts .failed strong { color: var(--color-danger-text); }
 .buttons, .row { display: flex; align-items: center; gap: var(--space-2); }
 .buttons { margin-top: var(--space-4); }
