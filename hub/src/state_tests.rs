@@ -349,3 +349,20 @@ fn after_clear_the_next_session_takes_the_place_of_the_old_one() {
     send_as(&mut state, "s2", "SessionEnd", json!({ "reason": "logout" }));
     assert!(state.snapshot().sessions.is_empty());
 }
+
+#[test]
+fn a_resumed_session_comes_back_to_the_list_before_its_next_prompt() {
+    let mut state = State::default();
+    send(&mut state, "UserPromptSubmit", json!({ "prompt": "go" }));
+    send(&mut state, "SessionEnd", json!({ "reason": "other" }));
+    for source in ["startup", "clear", "compact"] {
+        send(&mut state, "SessionStart", json!({ "source": source }));
+        assert!(state.snapshot().sessions.is_empty(), "{source}");
+    }
+    send(&mut state, "SessionStart", json!({ "source": "resume" }));
+    assert_eq!((state.snapshot().sessions[0].id, status(&state)), ("s1", Status::Done));
+
+    send(&mut state, "UserPromptSubmit", json!({ "prompt": "again" }));
+    send(&mut state, "SessionStart", json!({ "source": "compact" }));
+    assert_eq!(status(&state), Status::Working);
+}

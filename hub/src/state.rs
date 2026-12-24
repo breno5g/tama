@@ -141,6 +141,10 @@ impl State {
         request_id: String,
         now: u64,
     ) -> Option<oneshot::Receiver<Value>> {
+        // The other starts have nothing to show before the first prompt, or are of a session already here.
+        if matches!(event.kind, EventKind::SessionStart { .. }) && !event.is_resume() {
+            return None;
+        }
         let Event { session_id, cwd, transcript_path, agent_id, model, context_window, kind } = event;
         self.drop_stale_sessions(now);
         self.withdraw_settled(&session_id, &agent_id, &kind);
@@ -195,6 +199,13 @@ impl State {
             session.context_size = context_window.map(|window| window.tokens).or(session.context_size);
         }
         match kind {
+            EventKind::SessionStart { .. } => {
+                // The list folds the idle ones away, and this one was just opened.
+                session.status = Status::Done;
+                session.is_archived = false;
+                session.is_cleared = false;
+                session.writing = None;
+            }
             EventKind::UserPromptSubmit { prompt } => {
                 session.status = Status::Working;
                 session.is_archived = false;
@@ -495,7 +506,7 @@ impl State {
                 | EventKind::Stop { .. }
                 | EventKind::StopFailure { .. }
                 | EventKind::Interrupt => request.agent_id != *agent_id,
-                EventKind::PermissionRequest { .. } | EventKind::MessageDisplay { .. } | EventKind::Unknown => true,
+                EventKind::SessionStart { .. } | EventKind::PermissionRequest { .. } | EventKind::MessageDisplay { .. } | EventKind::Unknown => true,
             }
         });
     }

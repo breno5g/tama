@@ -225,7 +225,7 @@ async fn hook(State(hub): State<Arc<Hub>>, headers: HeaderMap, Json(event): Json
     if event.ends_turn() {
         tokio::spawn(live::watch_suggestion(hub.clone(), event.session_id.clone()));
     }
-    if event.agent_id.is_none() && event.context_window.is_some() {
+    if event.is_resume() || (event.agent_id.is_none() && event.context_window.is_some()) {
         tokio::spawn(live::read_transcript(hub.clone(), event.session_id.clone()));
     }
     let options = Options::load();

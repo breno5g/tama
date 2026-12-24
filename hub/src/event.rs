@@ -28,6 +28,7 @@ pub struct ContextWindow {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "hook_event_name")]
 pub enum EventKind {
+    SessionStart { source: String },
     UserPromptSubmit { prompt: String },
     PermissionRequest { tool_name: String, tool_input: Value },
     PostToolUse { tool_name: String, tool_input: Value },
@@ -52,6 +53,11 @@ impl Event {
     /// These come many per second, and only matter to who is reading the chat.
     pub fn is_display(&self) -> bool {
         matches!(self.kind, EventKind::MessageDisplay { .. })
+    }
+
+    /// A conversation opened again, by `claude --resume` or `/resume`.
+    pub fn is_resume(&self) -> bool {
+        matches!(&self.kind, EventKind::SessionStart { source } if source == "resume")
     }
 
     pub fn ends_turn(&self) -> bool {

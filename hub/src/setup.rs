@@ -10,7 +10,8 @@ use serde_json::{Map, Value, json};
 use crate::state::SESSION_TTL_SECS;
 use crate::statusline;
 
-const EVENTS: [&str; 11] = [
+const EVENTS: [&str; 12] = [
+    "SessionStart",
     "UserPromptSubmit",
     "PermissionRequest",
     "PostToolUse",
