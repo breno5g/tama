@@ -56,6 +56,10 @@ volta para o campo.
 - O Claude Code só grava a volta na mensagem seguinte. Se ele for encerrado antes,
   o que foi desfeito pode reaparecer.
 
+O que você manda com o Claude ocupado espera na fila. **Enviar agora** faz o Claude ler tudo o
+que está nela na hora, como o `Ctrl+X Ctrl+S` do Claude Code (2.1.275 ou mais novo): o que
+dá para deixar em segundo plano continua lá, e uma resposta pela metade é interrompida.
+
 **Em segundo plano** lista os comandos que o Claude deixou rodando, com a saída e o
 código de saída. **Parar** encerra os processos daquele comando.
 
@@ -356,6 +360,7 @@ Rotas de uma sessão, em `/api/sessions/{id}`:
 | `GET /agents` | subagentes da sessão, do mais recente ao mais antigo; `/agents/{id}/chat` e `/agents/{id}/image` são como os da sessão |
 | `POST /message` `{"text": "…"}` | envia uma mensagem |
 | `POST /stop` | para o turno |
+| `POST /send-now` | faz o Claude ler já o que está na fila |
 | `GET /screen?cols=50&rows=30` | SSE da tela do painel: só as linhas que mudaram, com os códigos de cor. Com `cols` e `rows`, a janela do tmux fica desse tamanho enquanto a conexão durar, e volta 5 s depois |
 | `GET /history?from=<linha>` | até 2.000 linhas que já saíram da tela |
 | `POST /archive` `{"is_archived": true}` | guarda a sessão até algo novo, e tira o aviso de turno terminado |

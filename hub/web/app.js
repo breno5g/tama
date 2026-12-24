@@ -367,7 +367,7 @@ function renderSession(id) {
   if (agent) byId('dock').hidden = true
   setBack(agent && `#/s/${id}`)
   byId('working').hidden = session?.status !== 'working'
-  byId('stop').hidden = !session?.has_terminal
+  byId('stop').hidden = byId('send-now').hidden = !session?.has_terminal
   byId('stop').disabled = isStopping
   byId('mute').disabled = !session
   setRow('mute', session?.is_muted ? 'Voltar a avisar' : 'Silenciar')

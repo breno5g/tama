@@ -37,6 +37,8 @@ pub enum Entry {
     Finished { duration_ms: u64 },
     Interrupted,
     Compacted,
+    /// A change in what waits for Claude to read it: "enqueue", "dequeue", "remove" or "popAll". A "dequeue" does not say of what.
+    Queue { operation: String, text: Option<String> },
     /// What a command of Claude Code itself answered, like /context.
     Output { text: String },
 }
@@ -281,6 +283,7 @@ fn entries_of(record: &Value) -> Vec<Entry> {
             Some("local_command") => record["content"].as_str().and_then(typed_by_user).into_iter().collect(),
             _ => vec![],
         },
+        Some("queue-operation") => queue_change(record).into_iter().collect(),
         // A message sent while Claude was working.
         Some("attachment") => {
             let queued = &record["attachment"];
@@ -364,6 +367,16 @@ fn assistant_entry(block: &Value) -> Option<Entry> {
         }
         _ => None,
     }
+}
+
+/// Nothing when it is about a notice of Claude Code's own.
+fn queue_change(record: &Value) -> Option<Entry> {
+    let operation = record["operation"].as_str()?.to_string();
+    let text = match record["content"].as_str() {
+        Some(content) => Some(typed_prompt(content)?),
+        None => None,
+    };
+    Some(Entry::Queue { operation, text })
 }
 
 /// What the user typed, or nothing when the prompt is a notice of Claude Code's own.

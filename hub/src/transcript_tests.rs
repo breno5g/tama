@@ -35,6 +35,15 @@ fn shows_what_the_user_wrote_and_hides_notices() {
 }
 
 #[test]
+fn tells_what_waits_in_the_queue_but_not_the_notices() {
+    let change = |operation: &str, content: Value| entries_of(&json!({ "type": "queue-operation", "operation": operation, "content": content }));
+    let queue = |operation: &str, text: Option<&str>| vec![Entry::Queue { operation: operation.into(), text: text.map(Into::into) }];
+    assert_eq!(change("enqueue", json!("also this")), queue("enqueue", Some("also this")));
+    assert_eq!(change("dequeue", Value::Null), queue("dequeue", None));
+    assert_eq!(change("enqueue", json!("<task-notification>done</task-notification>")), []);
+}
+
+#[test]
 fn shows_tools_with_their_results() {
     let call = assistant(json!({ "type": "tool_use", "id": "t1", "name": "Bash", "input": { "description": "List", "command": "ls" } }));
     assert_eq!(entries_of(&call), [Entry::Tool { id: "t1".into(), name: "Bash".into(), input: "ls".into(), can_show: false }]);

@@ -4,6 +4,7 @@ import { deniesByMessage, denyWith, diffLines } from './requests.js'
 import { attachmentsOf, dropAttachments, showAttachments } from './attach.js'
 import { byId, copyText, element, failureOf, follow, request, send } from './hub.js'
 import { isFile, markdown } from './markdown.js'
+import { queueAfter } from './queue.js'
 import { shownCard } from './shown.js'
 import { openFile, openImage, openVisual, showPictures } from './viewer.js'
 import { cancelDictation, listenButton } from './voice.js'
@@ -245,7 +246,27 @@ export function fillMessage(change) {
   message.focus()
 }
 
+/** What waits for Claude to read it, offered to go at once. */
+function showQueue({ queue }) {
+  byId('queued').hidden = !queue.length
+  byId('queued-text').textContent = `${queue.length > 1 ? `${queue.length} na fila` : 'Na fila'}: ${queue.at(-1) ?? ''}`
+}
+
+byId('send-now').onclick = async ({ currentTarget: button }) => {
+  const chat = current
+  button.disabled = true
+  const failure = await send(`${chat.path}/send-now`)
+  button.disabled = false
+  if (current === chat) byId('composer-status').textContent = failure ?? ''
+}
+
 function add(chat, entry) {
+  if (entry.kind === 'queue') {
+    chat.queue = queueAfter(chat.queue, entry)
+    return
+  }
+  // Nothing waits past the end of a turn: what is left was never read, as when Claude Code is closed.
+  if (entry.kind === 'finished') chat.queue = []
   markInterim(chat, entry)
   if (['user', 'interrupted', 'finished'].includes(entry.kind)) chat.doing = undefined
   if (entry.kind === 'image') return addImage(chat, entry)
@@ -283,6 +304,7 @@ function show(chat, { entries, is_partial, next, writing }) {
   if (chat.writing) log.append(chat.writing)
   byId('doing').textContent = chat.writing ? 'Escrevendo' : chat.doing?.text ?? 'Pensando'
   linkAgents(chat)
+  showQueue(chat)
   if (follows) goToEnd()
   showReading()
 }
@@ -348,7 +370,7 @@ export function openChat(id, agent, cwd) {
   agents = []
   byId('agents').hidden = true
   log.replaceChildren()
-  byId('to-end').hidden = true
+  byId('to-end').hidden = byId('queued').hidden = true
   byId('dock').classList.remove('is-reading')
   byId('composer-status').textContent = composer.dataset.held = ''
   message.value = drafts.get(id) ?? ''
@@ -358,7 +380,7 @@ export function openChat(id, agent, cwd) {
     return
   }
   const path = `/api/sessions/${id}${agent ? `/agents/${agent}` : ''}`
-  const chat = { id, agent, path, tools: new Map(), prompts: [] }
+  const chat = { id, agent, path, tools: new Map(), prompts: [], queue: [] }
   chat.close = follow(
     () => `${path}/chat${chat.next === undefined ? '' : `?after=${chat.next}`}`,
     update => show(chat, update),

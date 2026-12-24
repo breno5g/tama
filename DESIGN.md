@@ -116,6 +116,8 @@ cores e fontes próprias, claro e escuro. As peças móveis entraram lá em 2026
   com a escolhida acesa e ✓. Continua um `<select>`; num WebView antigo, aparece a do Android.
 - 2026-12-24 — O voltar do Android segue os níveis, não o histórico: fecha o que está por cima, vai para a conversa ou a lista, e
   só na lista sai do app.
+- 2026-12-24 — O que espera na fila do Claude aparece acima de "Pensando", numa linha, com "Enviar agora". Só existe enquanto há
+  algo na fila.
 
 ## Perguntas em aberto
 

@@ -154,6 +154,7 @@ pub fn api_routes(hub: Arc<Hub>) -> Router {
         .route("/api/sessions/{id}/agents/{agent}/image", get(live::agent_image))
         .route("/api/sessions/{id}/message", post(send_message))
         .route("/api/sessions/{id}/stop", post(stop))
+        .route("/api/sessions/{id}/send-now", post(send_now))
         .route("/api/sessions/{id}/mute", post(mute))
         .route("/api/sessions/{id}/archive", post(archive))
         .route("/api/sessions/{id}/screen", get(live::screen))
@@ -319,6 +320,27 @@ async fn stop(State(hub): State<Arc<Hub>>, Path(id): Path<String>) -> Result<Sta
         while is_working() && changes.changed().await.is_ok() {}
     };
     tokio::time::timeout(STOP_TIMEOUT, stopped).await.map_err(|_| Refusal::StillWorking)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Has Claude read what is queued without waiting for its turn, as Ctrl+X Ctrl+S does in the terminal.
+async fn send_now(State(hub): State<Arc<Hub>>, Path(id): Path<String>) -> Result<StatusCode, Refusal> {
+    // Finishes even if the phone disconnects: half of the shortcut would change what the next key means.
+    let sending = tokio::spawn(async move {
+        let _typing = hub.typing.lock().await;
+        let terminal = hub.free_terminal(&id)?;
+        if hub.read(|state| state.status(&id) != Some(Status::Working)) {
+            return Err(Refusal::NotWorking);
+        }
+        // The shortcut would send it too.
+        if !terminal.typed().await?.ok_or(TypeError::Dialog)?.is_empty() {
+            return Err(Refusal::Draft);
+        }
+        terminal.press("C-x").await?;
+        terminal.press("C-s").await?;
+        Ok(())
+    });
+    sending.await.unwrap_or(Err(Refusal::Typing(TypeError::Unconfirmed)))?;
     Ok(StatusCode::NO_CONTENT)
 }
 
