@@ -4,11 +4,12 @@
 //! that talks to it; it holds no secrets.
 
 use std::convert::Infallible;
+use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use axum::extract::{DefaultBodyLimit, Path, Request, State};
-use axum::http::{HeaderMap, StatusCode, header};
+use axum::extract::{ConnectInfo, DefaultBodyLimit, Path, Request, State};
+use axum::http::{HeaderMap, Method, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::sse::{self, KeepAlive, Sse};
 use axum::response::{IntoResponse, Response};
@@ -21,9 +22,12 @@ use tokio_stream::wrappers::WatchStream;
 use tokio_stream::{Stream, StreamExt};
 
 use crate::decision::{AnswerError, Decision};
+use crate::devices::{Caller, Devices};
+use crate::devices_api;
 use crate::live;
 use crate::page::page_file;
 use crate::panes_api;
+use crate::peer;
 use crate::presence;
 use crate::random_hex;
 use crate::refusal::Refusal;
@@ -43,14 +47,14 @@ const STOP_TIMEOUT: Duration = Duration::from_secs(4);
 pub struct Hub {
     state: Mutex<state::State>,
     changed: watch::Sender<()>,
-    token: String,
+    pub devices: Arc<Devices>,
     /// Two messages typed at once would mix.
     pub typing: tokio::sync::Mutex<()>,
 }
 
 impl Hub {
-    pub fn new(token: String) -> Arc<Self> {
-        Arc::new(Hub { state: Mutex::default(), changed: watch::Sender::new(()), token, typing: Default::default() })
+    pub fn new(devices: Arc<Devices>) -> Arc<Self> {
+        Arc::new(Hub { state: Mutex::default(), changed: watch::Sender::new(()), devices, typing: Default::default() })
     }
 
     pub fn read<T>(&self, look: impl FnOnce(&state::State) -> T) -> T {
@@ -118,6 +122,7 @@ pub fn api_routes(hub: Arc<Hub>) -> Router {
         .route("/api/sessions/{id}/keys", post(press_keys))
         .merge(panes_api::routes())
         .merge(review_api::routes())
+        .merge(devices_api::routes())
         .route_layer(middleware::from_fn_with_state(hub.clone(), require_token))
         .with_state(hub)
         .route("/", get(|| page_file(Path("index.html".into()))))
@@ -127,27 +132,35 @@ pub fn api_routes(hub: Arc<Hub>) -> Router {
 pub fn local_routes(hub: Arc<Hub>) -> Router {
     Router::new()
         .route("/hook", post(hook))
+        .route_layer(middleware::from_fn(require_this_user))
         .layer(DefaultBodyLimit::max(HOOK_BODY_LIMIT_BYTES))
         .with_state(hub.clone())
         .merge(api_routes(hub))
 }
 
-async fn require_token(State(hub): State<Arc<Hub>>, request: Request, next: Next) -> Response {
+async fn require_token(State(hub): State<Arc<Hub>>, mut request: Request, next: Next) -> Response {
     let sent = request
         .headers()
         .get(header::AUTHORIZATION)
         .and_then(|value| value.to_str().ok()?.strip_prefix("Bearer "))
         .unwrap_or_default();
-    if !is_same_secret(sent, &hub.token) {
+    let Some(caller) = hub.devices.identify(sent) else { return StatusCode::UNAUTHORIZED.into_response() };
+    let is_registering = request.method() == Method::POST && request.uri().path() == devices_api::DEVICES;
+    if matches!(caller, Caller::Code(_)) && !is_registering {
         return StatusCode::UNAUTHORIZED.into_response();
     }
-    next.run(request).await
+    let in_use = hub.devices.start_use(caller.clone());
+    request.extensions_mut().insert(caller);
+    next.run(request).await.map(|body| in_use.guard(body))
 }
 
-// Constant time, so the response does not reveal how much of a guess matched.
-fn is_same_secret(sent: &str, expected: &str) -> bool {
-    sent.len() == expected.len()
-        && sent.bytes().zip(expected.bytes()).fold(0, |diff, (a, b)| diff | (a ^ b)) == 0
+/// Other users of this computer could make up sessions and requests.
+async fn require_this_user(ConnectInfo(peer): ConnectInfo<SocketAddr>, request: Request, next: Next) -> Response {
+    if !peer::is_this_user(peer) {
+        eprintln!("hook: refused, from another user of this computer");
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    next.run(request).await
 }
 
 /// `{}` means "no decision": the terminal prompt stays in charge.
@@ -274,19 +287,6 @@ async fn press_keys(
     Ok(StatusCode::NO_CONTENT)
 }
 
-fn epoch_secs() -> u64 {
+pub fn epoch_secs() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |elapsed| elapsed.as_secs())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn compares_secrets() {
-        assert!(is_same_secret("abc", "abc"));
-        for wrong in ["", "ab", "abd", "abcd"] {
-            assert!(!is_same_secret(wrong, "abc"));
-        }
-    }
 }

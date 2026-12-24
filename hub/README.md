@@ -26,8 +26,23 @@ reinicia o hub. Sessões já abertas só enxergam os hooks novos depois de reini
 Para desfazer: `tama-hub uninstall` tira só os nossos hooks e
 `tama-hub service uninstall` para o serviço.
 
-O QR code contém o token. Quem o tiver, dentro do seu Tailscale, pode aprovar
-comandos **e digitar nas suas sessões**, o que equivale a usar este PC.
+O QR code vale uma vez, por 10 minutos. Quem o ler, dentro do seu Tailscale,
+pode aprovar comandos **e digitar nas suas sessões**, o que equivale a usar este PC.
+
+## Aparelhos
+
+Cada aparelho pareado tem o próprio acesso. Para ver e tirar, abra **Aparelhos com
+acesso** na página ou, no PC:
+
+```bash
+tama-hub devices        # lista
+tama-hub revoke <id>    # tira um; ele é desconectado na hora
+tama-hub revoke all     # tira todos e troca o acesso compartilhado
+```
+
+Perdeu o celular? Use `revoke all`: quem usou o terminal por ele pode ter lido o
+acesso compartilhado. Este é o de `tama-hub token`, para scripts; aparelhos
+pareados antes desta versão o usam até abrirem o hub de novo, quando ganham o seu.
 
 Requer `curl` (os hooks chamam o hub por ele), `tmux` para conversar com as
 sessões e, para o celular, o Tailscale. Digitar nas sessões só funciona no Linux.
@@ -49,7 +64,7 @@ A aba Terminal manda teclas direto, inclusive para diálogos: ali você vê a te
 
 | Endereço | Rotas | Acesso |
 |---|---|---|
-| `127.0.0.1:8263` | `/`, `/hook` e `/api` | só esta máquina |
+| `127.0.0.1:8263` | `/`, `/hook` e `/api` | só esta máquina; `/hook`, só o seu usuário |
 | `<ip do Tailscale>:8263` | `/` e `/api` | aparelhos do seu Tailscale |
 
 `/api` sempre exige `Authorization: Bearer <token>`: aprovar um comando equivale
@@ -114,6 +129,10 @@ Rotas do seu tmux (o servidor padrão):
 | `POST /api/panes` `{"cwd": "~/projeto", "program": "claude"}` | abre uma janela; `program` é `claude`, `continue` ou `shell` |
 | `/api/panes/{id}/` com `screen`, `history` ou `keys` | como nas sessões, em qualquer painel |
 | `POST /api/panes/{id}/close` | fecha o painel e encerra o que roda nele |
+| `GET /api/devices` | aparelhos com acesso |
+| `POST /api/devices` `{"name": "…"}` | troca um código, ou o acesso compartilhado, por um token próprio |
+| `POST /api/devices/{id}/revoke` | tira o acesso; `shared` troca o compartilhado |
+| `POST /api/pairings` | novo código de pareamento |
 | `GET /api/projects` | pastas onde você já usou o Claude |
 | `GET /api/git/changes?dir=<pasta>` | branch e arquivos alterados do repositório que contém a pasta |
 | `GET /api/git/diff?dir=&path=&area=` | diff de um arquivo; `area` é `staged`, `unstaged` ou `untracked` |

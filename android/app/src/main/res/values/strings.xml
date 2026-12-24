@@ -8,6 +8,15 @@
     <string name="cancel">Cancelar</string>
     <string name="bad_link">Este link não é de um tama-hub no Tailscale.</string>
 
+    <string name="connecting_first">Conectando ao PC…</string>
+    <string name="used_code">Este código já foi usado ou venceu. Gere outro e tente de novo.</string>
+    <string name="pair_failed">Sem resposta do PC. Confira o Tailscale e tente de novo.</string>
+    <string name="unlock_title">Desbloquear o tama</string>
+    <string name="unlock">Desbloquear</string>
+    <string name="lock_on">Ligado: o app vai pedir digital ou PIN ao abrir.</string>
+    <string name="lock_off">Desligado: o app abre direto.</string>
+    <string name="no_screen_lock">Configure antes um bloqueio de tela no Android.</string>
+
     <string name="channel_requests">Pedidos</string>
     <string name="channel_finished">Turnos terminados</string>
     <string name="channel_working">Turnos em andamento</string>

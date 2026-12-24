@@ -1,12 +1,44 @@
 // The token travels in the fragment, which browsers never send to a server.
 // The app adds where to go: #<token>/s/<session>.
-export const TOKEN_LINK = /^#([0-9a-f]{64})(\/s\/[\w-]+)?$/
-const link = location.hash.match(TOKEN_LINK)
-if (link) {
-  localStorage.token = link[1]
+const TOKEN_LINK = /^#([0-9a-f]{64})(\/s\/[\w-]+)?$/
+export const isApp = /tama-app/.test(navigator.userAgent)
+// The app keeps the token encrypted and hands it over each time, so there it is never stored.
+let token = localStorage.token ?? ''
+
+/** Takes the token out of the address: from a QR code, or from the app. Returns whether there was one. */
+export function takeToken() {
+  const link = location.hash.match(TOKEN_LINK)
+  if (!link) return false
+  token = link[1]
+  if (isApp) localStorage.removeItem('token')
+  else {
+    localStorage.token = token
+    localStorage.removeItem('isDevice')
+  }
   history.replaceState(null, '', `${location.pathname}#${link[2] ?? '/'}`)
+  return true
 }
-export const appLink = `tama://${location.host}/${localStorage.token}`
+takeToken()
+
+function browserName() {
+  // In this order: Android also says Linux, and iPhone also says Mac.
+  const system = ['Android', 'iPhone', 'iPad', 'Windows', 'Mac', 'Linux'].find(name => navigator.userAgent.includes(name))
+  return system ? `Navegador (${system})` : 'Navegador'
+}
+
+/** Changes a QR code, or the shared token, for a token of this browser's own. */
+export async function becomeDevice() {
+  if (isApp || !token || localStorage.isDevice) return
+  try {
+    const response = await request('/api/devices', { method: 'POST', body: JSON.stringify({ name: browserName() }) })
+    if (!response.ok) return
+    localStorage.token = token = (await response.json()).token
+    localStorage.isDevice = 'true'
+  } catch (error) {
+    // Tried again the next time the page opens.
+    console.warn('device', error)
+  }
+}
 
 const RETRY_MS = 1_000
 
@@ -25,6 +57,7 @@ const REASONS = {
   no_image: 'Não achei essa imagem.',
   binary: 'Este arquivo não é texto nem imagem.',
   too_big: 'Esta imagem é grande demais.',
+  used_code: 'Este código já foi usado. Rode "tama-hub pair" no PC de novo.',
   not_working: 'O turno já tinha terminado.',
 }
 
@@ -39,8 +72,19 @@ export function element(tag, props = {}, ...children) {
 }
 
 export function request(path, options = {}) {
-  const headers = { Authorization: `Bearer ${localStorage.token ?? ''}`, 'Content-Type': 'application/json' }
+  const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }
   return fetch(path, { ...options, headers })
+}
+
+/** Asks before something that cannot be undone. */
+export async function confirmed(question, action) {
+  const dialog = byId('confirm')
+  byId('confirm-question').textContent = question
+  byId('confirm-action').textContent = action
+  dialog.returnValue = ''
+  dialog.showModal()
+  await new Promise(resolve => dialog.addEventListener('close', resolve, { once: true }))
+  return dialog.returnValue === 'yes'
 }
 
 /** Returns undefined when it worked, or what went wrong. */

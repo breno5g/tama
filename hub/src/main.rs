@@ -1,5 +1,7 @@
 mod agents;
 mod decision;
+mod devices;
+mod devices_api;
 mod event;
 mod files;
 mod git;
@@ -8,6 +10,7 @@ mod live;
 mod page;
 mod pane;
 mod panes_api;
+mod peer;
 mod presence;
 mod refusal;
 mod review_api;
@@ -19,18 +22,22 @@ mod tmux;
 mod transcript;
 mod views;
 
-use std::fs::{self, OpenOptions};
-use std::io::{self, Read, Write};
+use std::fs;
+use std::io::{self, Read};
 use std::net::{Ipv4Addr, SocketAddr};
-use std::os::unix::fs::OpenOptionsExt;
+use std::path::PathBuf;
+use std::process::Stdio;
 use std::sync::Arc;
 use std::time::Duration;
 
 use qrcode::QrCode;
 use qrcode::render::unicode;
+use serde_json::Value;
+use tokio::io::AsyncWriteExt;
 use tokio::net::TcpListener;
 use tokio::process::Command;
 
+use devices::Devices;
 use http::Hub;
 
 const DEFAULT_PORT: u16 = 8263; // the TUI's HTTP server owns 8262
@@ -41,7 +48,9 @@ const USAGE: &str = "usage: tama-hub                     run the hub
        tama-hub service install     run it in the background, at every login
        tama-hub service uninstall   stop doing that
        tama-hub pair                show the QR code that opens it on the phone
-       tama-hub token               print the API token";
+       tama-hub devices             list the paired devices
+       tama-hub revoke <id>|all     cut one off, or all of them
+       tama-hub token               print the API token, for scripts";
 
 pub fn random_hex(bytes: usize) -> String {
     let mut random = vec![0; bytes];
@@ -51,26 +60,56 @@ pub fn random_hex(bytes: usize) -> String {
     random.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
-fn load_or_create_token() -> io::Result<String> {
-    let dir = std::env::home_dir().ok_or_else(|| io::Error::other("no home directory"))?.join(".local/share/tama");
-    fs::create_dir_all(&dir)?;
-    let path = dir.join("hub-token");
-    match OpenOptions::new().write(true).create_new(true).mode(0o600).open(&path) {
-        Ok(mut file) => {
-            let token = random_hex(32);
-            file.write_all(token.as_bytes())?;
-            Ok(token)
-        }
-        Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
-            let token = fs::read_to_string(&path)?.trim().to_string();
-            // An empty token would accept an empty "Bearer ".
-            if token.is_empty() {
-                return Err(io::Error::other(format!("{} is empty; delete it and try again", path.display())));
-            }
-            Ok(token)
-        }
-        Err(e) => Err(e),
+fn data_dir() -> io::Result<PathBuf> {
+    Ok(std::env::home_dir().ok_or_else(|| io::Error::other("no home directory"))?.join(".local/share/tama"))
+}
+
+/// Asks the hub that is running on this computer.
+async fn ask_hub(port: u16, method: &str, path: &str) -> io::Result<String> {
+    let token = devices::load_or_create_shared(&data_dir()?)?;
+    let url = format!("http://127.0.0.1:{port}{path}");
+    let mut curl = Command::new("curl")
+        .args(["--silent", "--show-error", "--fail", "--max-time", "5", "--request", method, "--config", "-", &url])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()?;
+    // Not as an argument, which every user of this computer could read.
+    let mut config = curl.stdin.take().expect("stdin is piped");
+    config.write_all(format!("header = \"Authorization: Bearer {token}\"\n").as_bytes()).await?;
+    drop(config);
+    let output = curl.wait_with_output().await?;
+    if !output.status.success() {
+        return Err(io::Error::other(format!("the hub did not accept it; is it running on port {port}?")));
     }
+    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
+async fn list_devices(port: u16) -> io::Result<Vec<Value>> {
+    Ok(serde_json::from_str(&ask_hub(port, "GET", devices_api::DEVICES).await?)?)
+}
+
+async fn show_devices(port: u16) -> io::Result<()> {
+    for device in list_devices(port).await? {
+        let id = device["id"].as_str().unwrap_or_default();
+        let name = if id == devices::SHARED { "token of `tama-hub token`" } else { device["name"].as_str().unwrap_or_default() };
+        let state = if device["is_connected"] == true { "  connected" } else { "" };
+        println!("{id:<10}{name}{state}");
+    }
+    Ok(())
+}
+
+async fn revoke(port: u16, id: &str) -> io::Result<()> {
+    let ids: Vec<String> = if id == "all" {
+        // The shared token goes last: this command uses it.
+        list_devices(port).await?.iter().filter_map(|device| device["id"].as_str().map(str::to_string)).collect()
+    } else {
+        vec![id.into()]
+    };
+    for id in ids {
+        ask_hub(port, "POST", &format!("{}/{id}/revoke", devices_api::DEVICES)).await?;
+        println!("revoked {id}");
+    }
+    Ok(())
 }
 
 async fn tailscale_ip() -> io::Result<Ipv4Addr> {
@@ -79,16 +118,17 @@ async fn tailscale_ip() -> io::Result<Ipv4Addr> {
     stdout.trim().parse().map_err(|_| io::Error::other("tailscale has no address"))
 }
 
-/// The QR code carries the token: whoever scans it can approve commands and type here.
+/// Whoever scans the QR code first can approve commands and type here.
 async fn pair(port: u16) -> io::Result<()> {
     let address = format!("http://{}:{port}/", tailscale_ip().await?);
-    let link = format!("{address}#{}", load_or_create_token()?);
+    let answer: Value = serde_json::from_str(&ask_hub(port, "POST", "/api/pairings").await?)?;
+    let link = format!("{address}#{}", answer["code"].as_str().ok_or_else(|| io::Error::other("the hub gave no code"))?);
     let code = QrCode::new(link).map_err(|e| io::Error::other(e.to_string()))?;
     // Forced black on white: cameras struggle with the inverse a dark terminal would show.
     for line in code.render::<unicode::Dense1x2>().build().lines() {
         println!("\x1b[30;107m{line}\x1b[0m");
     }
-    println!("scan it with the phone (Tailscale on) to open {address}");
+    println!("scan it with the phone (Tailscale on) to open {address}\nit works once, for 10 minutes");
     Ok(())
 }
 
@@ -119,14 +159,14 @@ async fn serve_phone(hub: Arc<Hub>, port: u16) {
 }
 
 async fn run(port: u16) -> io::Result<()> {
-    let hub = Hub::new(load_or_create_token()?);
+    let hub = Hub::new(Devices::load(data_dir()?)?);
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port)).await?;
     println!("hooks: http://127.0.0.1:{port}/hook");
     tokio::spawn(serve_phone(hub.clone(), port));
     tokio::spawn(http::drop_dead_sessions(hub.clone()));
     screen::restore_all();
     review_api::drop_old_uploads();
-    axum::serve(listener, http::local_routes(hub)).await
+    axum::serve(listener, http::local_routes(hub).into_make_service_with_connect_info::<SocketAddr>()).await
 }
 
 #[tokio::main]
@@ -143,7 +183,9 @@ async fn main() -> io::Result<()> {
         ["service", "install"] => service::install(port),
         ["service", "uninstall"] => service::uninstall(),
         ["pair"] => pair(port).await,
-        ["token"] => load_or_create_token().map(|token| println!("{token}")),
+        ["devices"] => show_devices(port).await,
+        ["revoke", id] => revoke(port, id).await,
+        ["token"] => devices::load_or_create_shared(&data_dir()?).map(|token| println!("{token}")),
         _ => {
             eprintln!("{USAGE}");
             std::process::exit(2);

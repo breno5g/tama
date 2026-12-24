@@ -1,6 +1,7 @@
-import { TOKEN_LINK, appLink, byId, element, projectName, send, stream } from './hub.js'
+import { becomeDevice, byId, element, isApp, projectName, send, stream, takeToken } from './hub.js'
 import { holdComposer, openChat, showAgents, suggest } from './chat.js'
 import { openCode } from './code.js'
+import './devices.js'
 import { closePane, followPanes, paneById, paneOf } from './panes.js'
 import { showRequests } from './requests.js'
 import { openTerminal } from './terminal.js'
@@ -163,7 +164,7 @@ byId('stop').onclick = async () => {
 }
 addEventListener('hashchange', () => {
   // A QR code read again, or a notification tapped, while the page is open.
-  if (TOKEN_LINK.test(location.hash)) location.reload()
+  if (takeToken() && !isApp) location.reload()
   else render()
 })
 
@@ -174,12 +175,11 @@ function setConnection(problem) {
 
 function update(latest) {
   setConnection('')
-  byId('open-app').hidden = !/Android/.test(navigator.userAgent) || /tama-app/.test(navigator.userAgent)
-  byId('open-app').firstElementChild.href = appLink
   state = latest
   render()
 }
 
+await becomeDevice()
 followPanes(render)
 while ((await stream('/api/events', update))?.status !== 401) {
   setConnection('Sem conexão com o hub. Tentando de novo…')

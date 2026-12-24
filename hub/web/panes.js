@@ -1,4 +1,4 @@
-import { byId, element, failureOf, follow, projectName, request, send } from './hub.js'
+import { byId, confirmed, element, failureOf, follow, projectName, request, send } from './hub.js'
 
 let panes = []
 let close
@@ -73,12 +73,8 @@ form.onsubmit = async event => {
 /** Returns what went wrong, if anything did. */
 export async function closePane(pane) {
   const what = pane.claude ? 'o Claude e o terminal dele' : `este terminal (${pane.command})`
-  const dialog = byId('confirm-close')
-  byId('closing').textContent = `Fechar ${what} em ${projectName(pane.cwd)}? O que estiver rodando nele é encerrado.`
-  dialog.returnValue = ''
-  dialog.showModal()
-  await new Promise(resolve => dialog.addEventListener('close', resolve, { once: true }))
-  if (dialog.returnValue !== 'close') return undefined
+  const question = `Fechar ${what} em ${projectName(pane.cwd)}? O que estiver rodando nele é encerrado.`
+  if (!await confirmed(question, 'Fechar')) return undefined
   const failure = await send(`/api/panes/${pane.id}/close`)
   if (!failure) location.hash = '#/'
   return failure

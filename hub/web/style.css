@@ -26,7 +26,11 @@ legend { font-weight: 600; padding: 0; }
 label { display: block; padding: .6rem 0; }
 .plan { max-height: 45vh; overflow: auto; }
 
-#open-app a { display: block; padding: .75rem 0; }
+#devices { margin-top: 1.5rem; }
+#devices > summary { padding: .75rem 0; font-weight: 600; }
+#devices li { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .5rem 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+#devices button { flex: none; }
+#app-lock a { display: block; padding: .75rem 0; }
 .in-session #open-app { display: none; }
 
 nav { display: flex; gap: .5rem; }

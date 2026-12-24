@@ -4,6 +4,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class LogicTest {
@@ -48,5 +50,13 @@ class LogicTest {
         fun ask(vararg questions: JSONObject) = Ask.parse("AskUserQuestion", JSONObject().put("questions", JSONArray(questions)))
         assertEquals(Ask.Question("Cor?", listOf("Azul")), ask(question))
         assertEquals(Ask.OpenToRead, ask(question, question))
+    }
+
+    @Test
+    fun asksToUnlockAfterAWhileAway() {
+        assertTrue(AppLock.mustAsk(isUnlocked = false, leftAt = null, now = 0))
+        assertFalse(AppLock.mustAsk(isUnlocked = true, leftAt = null, now = 9_999_999))
+        assertFalse(AppLock.mustAsk(isUnlocked = true, leftAt = 1_000, now = 1_000 + AppLock.GRACE_MS))
+        assertTrue(AppLock.mustAsk(isUnlocked = true, leftAt = 1_000, now = 1_001 + AppLock.GRACE_MS))
     }
 }

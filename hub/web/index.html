@@ -85,12 +85,12 @@
   <div id="viewer-content" tabindex="0"></div>
 </dialog>
 
-<dialog id="confirm-close" aria-labelledby="closing">
+<dialog id="confirm" aria-labelledby="confirm-question">
   <form method="dialog">
-    <p id="closing"></p>
+    <p id="confirm-question"></p>
     <div class="buttons">
       <button value="">Cancelar</button>
-      <button value="close">Fechar</button>
+      <button value="yes" id="confirm-action"></button>
     </div>
   </form>
 </dialog>
@@ -119,7 +119,14 @@
   </details>
   <h2>Terminais do tmux</h2>
   <div id="panes"></div>
+  <details id="devices">
+    <summary>Aparelhos com acesso</summary>
+    <ul></ul>
+    <p id="devices-status" role="status"></p>
+    <p>Quem tem acesso pode aprovar comandos e usar o terminal deste PC. Para dar acesso a outro, rode <code>tama-hub pair</code> no PC.</p>
+    <p id="app-lock" hidden><a href="tama-app:lock">Pedir digital ou PIN ao abrir o app (ligar ou desligar)</a></p>
+  </details>
 </main>
-<p id="open-app" hidden><a>Usar no app tama, com notificações</a></p>
+<p id="open-app" hidden><button>Usar no app tama, com notificações</button></p>
 </body>
 </html>

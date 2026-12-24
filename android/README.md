@@ -36,6 +36,13 @@ não cabe inteiro no aviso nunca mostra **Permitir**.
 Cada tipo tem um canal: para silenciar os turnos terminados, por exemplo,
 desligue-o nas configurações de notificação do Android.
 
+## Segurança
+
+O app tem um acesso só dele, que você tira em **Aparelhos com acesso** ou com
+`tama-hub revoke` no PC. O token fica cifrado com uma chave do Android Keystore.
+Na mesma lista, dá para pedir digital ou PIN ao abrir o app; ele pergunta de novo
+depois de um minuto fora da tela. As notificações continuam aparecendo.
+
 ## Como fica conectado
 
 Um serviço mantém uma conexão aberta com `/api/notices`, que só fala quando há

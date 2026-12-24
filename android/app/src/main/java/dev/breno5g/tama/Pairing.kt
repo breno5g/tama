@@ -1,6 +1,8 @@
 package dev.breno5g.tama
 
 import android.content.Context
+import android.util.Log
+import java.security.GeneralSecurityException
 
 /** The hub this phone talks to. The token lets it run commands on that computer. */
 data class Pairing(val address: String, val token: String) {
@@ -19,11 +21,28 @@ data class Pairing(val address: String, val token: String) {
 
         fun load(context: Context): Pairing? {
             val saved = preferences(context)
-            return Pairing(saved.getString("address", null) ?: return null, saved.getString("token", null) ?: return null)
+            val address = saved.getString("address", null) ?: return null
+            // Versions before 0.2 kept it as it is.
+            saved.getString("token", null)?.let { return Pairing(address, it) }
+            val encrypted = saved.getString("encrypted_token", null) ?: return null
+            return try {
+                Pairing(address, Vault.decrypt(encrypted))
+            } catch (e: GeneralSecurityException) {
+                Log.e("tama", "the saved token cannot be read; pair again", e)
+                null
+            }
         }
 
-        fun save(context: Context, pairing: Pairing) {
-            preferences(context).edit().putString("address", pairing.address).putString("token", pairing.token).apply()
+        /** Whether the token is this phone's own, and not one shared with others. */
+        fun isDevice(context: Context) = preferences(context).contains("encrypted_token")
+
+        fun saveDevice(context: Context, pairing: Pairing) {
+            val encrypted = Vault.encrypt(pairing.token)
+            preferences(context).edit()
+                .putString("address", pairing.address)
+                .putString("encrypted_token", encrypted)
+                .remove("token")
+                .apply()
         }
     }
 }

@@ -1,0 +1,54 @@
+//! Pairing, listing and cutting off devices.
+
+use std::sync::Arc;
+
+use axum::extract::{Path, State};
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
+use axum::routing::{get, post};
+use axum::{Extension, Json, Router};
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+use crate::devices::{Caller, DeviceView};
+use crate::http::Hub;
+
+pub const DEVICES: &str = "/api/devices";
+
+pub fn routes() -> Router<Arc<Hub>> {
+    Router::new()
+        .route(DEVICES, get(list).post(register))
+        .route("/api/devices/{id}/revoke", post(revoke))
+        .route("/api/pairings", post(new_code))
+}
+
+#[derive(Deserialize)]
+struct Registration {
+    name: String,
+}
+
+fn failed(error: &std::io::Error) -> Response {
+    (StatusCode::UNPROCESSABLE_ENTITY, Json(json!({ "error": error.to_string() }))).into_response()
+}
+
+async fn list(State(hub): State<Arc<Hub>>, Extension(caller): Extension<Caller>) -> Json<Vec<DeviceView>> {
+    Json(hub.devices.list(&caller))
+}
+
+async fn register(
+    State(hub): State<Arc<Hub>>,
+    Extension(caller): Extension<Caller>,
+    Json(registration): Json<Registration>,
+) -> Result<Json<Value>, Response> {
+    let token = hub.devices.register(&caller, &registration.name).map_err(|e| failed(&e))?;
+    Ok(Json(json!({ "token": token })))
+}
+
+async fn revoke(State(hub): State<Arc<Hub>>, Path(id): Path<String>) -> Result<StatusCode, Response> {
+    let is_known = hub.devices.revoke(&id).map_err(|e| failed(&e))?;
+    Ok(if is_known { StatusCode::NO_CONTENT } else { StatusCode::NOT_FOUND })
+}
+
+async fn new_code(State(hub): State<Arc<Hub>>) -> Json<Value> {
+    Json(json!({ "code": hub.devices.new_code() }))
+}

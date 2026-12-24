@@ -29,10 +29,10 @@ mude só o estado. "Hub" é o `hub/`; "V1" é o app de terminal, que continua co
 | 12. Chief | 0 | 1 | 8 | 9 |
 | 13. Outros agentes | 2 | 0 | 3 | 5 |
 | 14. Hub no PC | 3 | 0 | 9 | 12 |
-| 15. Segurança | 2 | 2 | 4 | 8 |
+| 15. Segurança | 6 | 0 | 2 | 8 |
 | 16. App e aparência | 0 | 3 | 7 | 10 |
 | 17. Recursos do iPhone | 0 | 0 | 5 | 5 |
-| **Total** | **55** | **23** | **116** | **194** |
+| **Total** | **59** | **21** | **114** | **194** |
 
 ## 1. Conexão e rede
 
@@ -315,11 +315,11 @@ Fontes: [segurança](https://getmoshi.app/docs/security-sync), [criptografia](ht
 |---|---|---|---|---|
 | SEC-01 | Conteúdo ilegível para terceiros | Nenhum servidor no meio lê ou aprova nada | ✅ direto pelo Tailscale | 1 |
 | SEC-02 | API autenticada | Tudo exige token; o hub não aceita outros sites | ✅ | 1 |
-| SEC-03 | Aparelhos pareados | Um token por aparelho; listar e revogar um só | 🟡 token único para todos | 3 |
-| SEC-04 | Biometria | Pedir ao abrir e ao usar chaves | ⬜ | 3 |
-| SEC-05 | Segredos no cofre do sistema | Token e chaves no Android Keystore | ⬜ | 3 |
+| SEC-03 | Aparelhos pareados | Um token por aparelho; listar e revogar um só | ✅ | 3 |
+| SEC-04 | Biometria | Pedir ao abrir e ao usar chaves | ✅ ao abrir; ainda não há chaves | 3 |
+| SEC-05 | Segredos no cofre do sistema | Token e chaves no Android Keystore | ✅ o token; ainda não há chaves | 3 |
 | SEC-06 | Chaves SSH | Gerar Ed25519, importar, nomear, copiar a pública | ⬜ | 6 |
-| SEC-07 | Outros usuários do PC | Contas da mesma máquina não acessam o hub | 🟡 `/api` exige token; `/hook` não | 3 |
+| SEC-07 | Outros usuários do PC | Contas da mesma máquina não acessam o hub | ✅ no Linux | 3 |
 | SEC-08 | Sincronizar ajustes | Entre seus aparelhos; credenciais à parte e desligadas | ⬜ | 6 |
 
 ## 16. App e aparência

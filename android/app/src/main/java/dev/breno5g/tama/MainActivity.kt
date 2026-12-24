@@ -14,6 +14,8 @@ import android.os.PowerManager
 import android.provider.Settings
 import android.util.Log
 import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.webkit.ValueCallback
@@ -21,14 +23,24 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.TextView
 import android.widget.Toast
+import org.json.JSONException
+import java.io.IOException
+import java.security.GeneralSecurityException
 
 /** Pairs the phone and shows the hub's page until the native screens exist. */
 class MainActivity : Activity() {
     private lateinit var frame: FrameLayout
     private var page: WebView? = null
+    private lateinit var unlock: Button
+    private var isAsking = false
+    private var isRegistering = false
+
+    /** What to open once unlocked and registered. */
+    private var pending: Intent? = null
     private var chosenFiles: ValueCallback<Array<Uri>>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -39,16 +51,80 @@ class MainActivity : Activity() {
             view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             WindowInsets.CONSUMED
         }
-        setContentView(frame)
+        unlock = Button(this).apply {
+            setText(R.string.unlock)
+            setOnClickListener { enter() }
+        }
+        val root = FrameLayout(this)
+        root.addView(frame)
+        root.addView(unlock, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER))
+        setContentView(root)
         window.setDecorFitsSystemWindows(false)
         val darkIcons = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
         window.insetsController?.setSystemBarsAppearance(if (resources.configuration.isNightModeActive) 0 else darkIcons, darkIcons)
-        show(intent)
+        pending = intent
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        show(intent)
+        // onStart follows if the app was not on screen.
+        pending = intent
+        if (!AppLock.isLocked(this)) showPending()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        enter()
+    }
+
+    override fun onStop() {
+        AppLock.left()
+        super.onStop()
+    }
+
+    private fun enter() {
+        val isLocked = AppLock.isLocked(this)
+        // Invisible, not covered: screen readers would still read what is behind.
+        frame.visibility = if (isLocked) View.INVISIBLE else View.VISIBLE
+        unlock.visibility = if (isLocked) View.VISIBLE else View.GONE
+        hideFromRecents()
+        if (!isLocked) {
+            AppLock.entered()
+            return showPending()
+        }
+        if (isAsking) return
+        isAsking = true
+        AppLock.ask(this) { isUnlocked ->
+            isAsking = false
+            if (isUnlocked) {
+                AppLock.entered()
+                enter()
+            }
+        }
+    }
+
+    private fun hideFromRecents() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(!AppLock.isOn(this))
+    }
+
+    /** Asked in both directions: turning it on proves that it works on this phone. */
+    private fun toggleLock() {
+        if (!AppLock.isPossible(this)) return Toast.makeText(this, R.string.no_screen_lock, Toast.LENGTH_LONG).show()
+        AppLock.ask(this) { isUnlocked ->
+            if (!isUnlocked) return@ask
+            val isOn = !AppLock.isOn(this)
+            AppLock.set(this, isOn)
+            AppLock.entered()
+            hideFromRecents()
+            Toast.makeText(this, if (isOn) R.string.lock_on else R.string.lock_off, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun showPending() {
+        if (isRegistering) return
+        val next = pending ?: return
+        pending = null
+        show(next)
     }
 
     // The manifest opts out of predictive back, which would need to know beforehand whether the page can go back.
@@ -77,7 +153,18 @@ class MainActivity : Activity() {
         // Handled once: turning the screen or coming back must not ask again.
         setIntent(Intent())
         if (link != null) return confirmPairing(link.toString())
-        val pairing = Pairing.load(this) ?: return showHowToPair()
+        val pairing = Pairing.load(this) ?: return showText(R.string.how_to_pair)
+        if (!Pairing.isDevice(this)) {
+            return register(pairing) { failure ->
+                // The shared token still works, and is changed the next time.
+                if (failure != null) Log.w("tama", "still using the shared token", failure)
+                start(Pairing.load(this) ?: pairing, intent)
+            }
+        }
+        start(pairing, intent)
+    }
+
+    private fun start(pairing: Pairing, intent: Intent) {
         HubService.start(this)
         open(pairing, intent.getStringExtra(SESSION))
         askPermissions()
@@ -96,17 +183,44 @@ class MainActivity : Activity() {
             .setMessage(getString(R.string.pair_message, pairing.address))
             .setNegativeButton(R.string.cancel) { _, _ -> show(Intent()) }
             .setPositiveButton(R.string.pair) { _, _ ->
-                Pairing.save(this, pairing)
-                page = null
-                show(Intent())
+                register(pairing) { failure ->
+                    if (failure == null) page = null
+                    else Toast.makeText(this, if (failure is Unauthorized) R.string.used_code else R.string.pair_failed, Toast.LENGTH_LONG).show()
+                    show(Intent())
+                }
             }
             .setCancelable(false)
             .show()
     }
 
-    private fun showHowToPair() {
+    /** Gets this phone a token of its own, which can be revoked without cutting off the others. */
+    private fun register(pairing: Pairing, onDone: (Exception?) -> Unit) {
+        isRegistering = true
+        if (page == null) showText(R.string.connecting_first)
+        val name = Settings.Global.getString(contentResolver, Settings.Global.DEVICE_NAME) ?: Build.MODEL
+        Thread {
+            val failure = try {
+                Pairing.saveDevice(this, HubClient(pairing).register(name))
+                null
+            } catch (e: IOException) {
+                e
+            } catch (e: JSONException) {
+                e
+            } catch (e: GeneralSecurityException) {
+                e
+            }
+            runOnUiThread {
+                isRegistering = false
+                if (isDestroyed) return@runOnUiThread
+                onDone(failure)
+                showPending()
+            }
+        }.start()
+    }
+
+    private fun showText(message: Int) {
         val text = TextView(this).apply {
-            setText(R.string.how_to_pair)
+            setText(message)
             textSize = 18f
             gravity = Gravity.CENTER
             val margin = (24 * resources.displayMetrics.density).toInt()
@@ -133,7 +247,7 @@ class MainActivity : Activity() {
         settings.domStorageEnabled = true
         settings.allowFileAccess = false
         settings.allowContentAccess = false
-        settings.userAgentString += " tama-app"
+        settings.userAgentString += " tama-app/2"
         webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(view: WebView, answer: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
                 chosenFiles?.onReceiveValue(null)
@@ -147,7 +261,7 @@ class MainActivity : Activity() {
         webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 if (request.url.scheme == "http" && request.url.authority == pairing.address) return false
-                openOutside(request.url)
+                if (request.url.toString() == LOCK_LINK) toggleLock() else openOutside(request.url)
                 return true
             }
         }
@@ -181,5 +295,6 @@ class MainActivity : Activity() {
     companion object {
         const val SESSION = "session"
         private const val CHOOSE_FILES = 1
+        private const val LOCK_LINK = "tama-app:lock"
     }
 }
