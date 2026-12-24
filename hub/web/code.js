@@ -1,9 +1,11 @@
 import { showBranches } from './branches.js'
 import { addToDraft } from './chat.js'
 import { parseDiff, quoteLine } from './diff.js'
-import { showFolder, sizeText } from './folders.js'
+import { badge, showFolder, sizeText } from './folders.js'
 import { icon } from './graphics.js'
-import { ago, byId, confirmed, element, failureOf, request, send } from './hub.js'
+import { ago, byId, confirmed, element, failureOf, projectName, request, send } from './hub.js'
+import { highlightDiff } from './highlight.js'
+import { colouredLine } from './markdown.js'
 import { openOldFile } from './viewer.js'
 
 const OPEN_FILES = 30
@@ -11,6 +13,9 @@ const OPEN_FILES = 30
 const COMMITS_PAGE = 50
 const AREAS = [['staged', 'No stage'], ['unstaged', 'Fora do stage'], ['untracked', 'Novos']]
 const STATUS = { M: 'modificado', A: 'novo', D: 'excluído', U: 'em conflito', T: 'tipo mudou', '?': 'novo' }
+
+/** A hunk starts anew: what comes before it is not on screen. */
+const SIGN = { added: '+', removed: '-', same: ' ', hunk: '@' }
 
 const source = byId('source')
 const list = byId('changes')
@@ -51,10 +56,11 @@ function commentForm(line, path, node) {
 
 function diffLines({ path, lines }) {
   const canComment = Boolean(current.sessionId)
-  return element('div', { className: 'lines' }, ...lines.map(line => {
+  const coloured = highlightDiff(lines.map(({ kind, text }) => ({ sign: SIGN[kind], text })), path)
+  return element('div', { className: 'lines' }, ...lines.map((line, index) => {
     const number = element('span', { className: 'number' }, `${line.number ?? ''}`)
     if (line.kind === 'hunk') return element('div', { className: 'hunk' }, line.text)
-    const node = element(canComment ? 'button' : 'div', { className: line.kind }, number, line.text || ' ')
+    const node = element(canComment ? 'button' : 'div', { className: line.kind }, number, ...(line.text ? colouredLine(coloured[index]) : [' ']))
     if (canComment) node.onclick = () => commentForm(line, path, node)
     return node
   }))
@@ -151,11 +157,11 @@ async function showTree({ hash, path }) {
   const inside = name => path ? `${path}/${name}` : name
   const above = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : ''
   list.replaceChildren(
-    element('p', { className: 'path' }, `${hash.slice(0, 8)}: /${path}`),
+    element('p', { className: 'path' }, `${hash.slice(0, 8)} · ${path ? path.slice(path.lastIndexOf('/') + 1) : 'raiz'}`),
     element('button', { type: 'button', onclick: () => path ? open('tree', { hash, path: above }) : open('commit', hash) }, path ? '↑ Pasta acima' : '‹ O que o commit mudou'),
     element('ul', { className: 'entries' }, ...entries.map(({ name, is_folder: isFolder, size }) => element('li', {},
       element('button', { type: 'button', className: 'entry', onclick: () => isFolder ? open('tree', { hash, path: inside(name) }) : openOldFile(view.dir, hash, inside(name)) },
-        icon(isFolder ? 'folder' : 'file'), element('strong', {}, name), ...(isFolder ? [] : [element('small', {}, sizeText(size))]))))))
+        badge({ name, is_folder: isFolder }), element('strong', {}, name), ...(isFolder ? [] : [element('small', {}, sizeText(size))]))))))
 }
 
 function commitItem({ hash, subject, author, at }) {
@@ -205,7 +211,10 @@ const VIEWS = {
   changes: showChanges,
   files: () => {
     const view = current
-    return showFolder(list, view.at ?? view.dir, { sessionId: view.sessionId, isCurrent: () => current === view, open: path => open('files', path), say, title: text => { byId('branch').textContent = text } })
+    return showFolder(list, view.at ?? view.dir, { sessionId: view.sessionId, isCurrent: () => current === view, open: path => open('files', path), say, title: path => {
+      byId('branch').textContent = projectName(path)
+      byId('branch').title = path
+    } })
   },
   commits: showCommits,
   commit: () => showCommit(current.at),
@@ -224,7 +233,8 @@ async function open(name, at) {
   const chosen = isOld ? 'commits' : name
   for (const button of source.children) button.setAttribute('aria-pressed', button.value === chosen)
   setNews(false)
-  byId('sync').hidden = !['changes', 'branches'].includes(name)
+  byId('sync').hidden = name !== 'branches'
+  byId('branch').title = ''
   if (name !== 'changes' && name !== 'branches') byId('branch').textContent = current.branch ?? ''
   byId('to-commits').hidden = !isOld
   say('')
@@ -238,7 +248,10 @@ async function open(name, at) {
 }
 const refresh = () => open(current.name, current.at)
 
-source.onclick = event => { if (event.target.value) open(event.target.value) }
+source.onclick = event => {
+  const chosen = event.target.closest('button')?.value
+  if (chosen) open(chosen)
+}
 byId('to-commits').onclick = () => open('commits')
 byId('refresh').onclick = refresh
 

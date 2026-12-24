@@ -76,7 +76,7 @@ pub struct Previews {
     ports_path: PathBuf,
     ports: RwLock<Ports>,
     /// The hub's own port, which is never shown: through here `/hook` would take anyone for this user.
-    hub_port: u16,
+    pub hub_port: u16,
     /// Where each server is shown.
     shown: tokio::sync::Mutex<HashMap<u16, SocketAddr>>,
     /// Good for one opening.

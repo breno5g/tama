@@ -116,7 +116,7 @@ export async function openPlaces() {
   }
 }
 
-for (const id of ['switch', 'open-places']) byId(id).onclick = openPlaces
+byId('switch').onclick = openPlaces
 byId('places-close').onclick = () => dialog.close()
 byId('places-clear').onclick = () => {
   opened = []

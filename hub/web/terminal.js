@@ -2,7 +2,7 @@ import { parseLines, withCursor } from './ansi.js'
 import { watchGestures } from './gestures.js'
 import { appVersion, byId, copyText, element, follow, request, send } from './hub.js'
 import { editButtons, face, followButtons } from './keys.js'
-import { followPad, labelPad, showPad, togglePad } from './pad.js'
+import { followPad, showPad, togglePad } from './pad.js'
 import { openPanel } from './panel.js'
 import { goToNeighbour, hrefOf, paneAt, windowOf } from './panes.js'
 import { paste } from './paste.js'
@@ -22,7 +22,7 @@ const screen = byId('screen')
 const live = byId('live')
 const past = byId('past')
 const tools = byId('tools')
-let isFit = localStorage.getItem('fit') === 'true'
+let isFit = localStorage.getItem('keepsWidth') !== 'true'
 let current
 /** The width of the screen when the computer was last asked to fit it. */
 let fittedWidth
@@ -203,6 +203,7 @@ const ACTIONS = {
   panel: () => openPanel(current, press),
   zen: () => setZen(true),
   places: openPlaces,
+  pad: togglePad,
 }
 
 /** Only the terminal and what is typed. */
@@ -228,7 +229,6 @@ byId('open-typing').onclick = () => {
 // A key of the bar must not take the focus, which would close the phone's keyboard.
 byId('keyboard').onmousedown = event => { if (event.target.closest('button')) event.preventDefault() }
 followPad(press)
-onPrefs(labelPad)
 
 /** What a sideways gesture does, by the user's choice. */
 function swipeTo(what, step) {
@@ -356,13 +356,12 @@ function connect() {
 }
 
 function showFit() {
-  byId('fit').setAttribute('aria-pressed', isFit)
   byId('fit-row').setAttribute('aria-checked', isFit)
 }
 showFit()
-byId('fit').onclick = byId('fit-row').onclick = () => {
+byId('fit-row').onclick = () => {
   isFit = !isFit
-  localStorage.setItem('fit', isFit)
+  localStorage.setItem('keepsWidth', !isFit)
   showFit()
   connect()
 }

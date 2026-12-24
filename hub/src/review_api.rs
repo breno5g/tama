@@ -1,21 +1,23 @@
 //! Reviewing the work over HTTP: git changes, and files to and from the phone.
 
+use std::collections::{HashMap, HashSet};
 use std::io;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
 use axum::body::Bytes;
-use axum::extract::{DefaultBodyLimit, Query};
+use axum::extract::{DefaultBodyLimit, Query, State};
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::{Value, json};
+use tokio::task::JoinSet;
 
 use crate::files::{self, Content};
-use crate::git::{Area, Branch, Changes, Commit, Diff, OldEntry, PullRequest, Repository, Sync};
+use crate::git::{self, Area, Branch, Changes, Commit, Diff, Head, OldEntry, PullRequest, Repository, Sync};
 use crate::http::Hub;
 use crate::random_hex;
 
@@ -26,6 +28,7 @@ const NAME_CHARS: usize = 80;
 pub fn routes() -> Router<Arc<Hub>> {
     Router::new()
         .route("/api/git/changes", get(changes))
+        .route("/api/git/heads", get(heads))
         .route("/api/git/diff", get(diff))
         .route("/api/git/stage", post(stage))
         .route("/api/git/commits", get(commits))
@@ -92,6 +95,16 @@ struct OneCommit {
 
 async fn changes(Query(folder): Query<Folder>) -> Result<Json<Changes>, Failure> {
     Ok(Json(Repository::containing(&folder.dir).await?.changes().await?))
+}
+
+/// The folders of the sessions that are repositories, each with its branch.
+async fn heads(State(hub): State<Arc<Hub>>) -> Json<HashMap<PathBuf, Head>> {
+    let folders: HashSet<PathBuf> = hub.read(|state| state.snapshot().sessions.iter().map(|session| session.cwd.into()).collect());
+    let mut asking = JoinSet::new();
+    for folder in folders {
+        asking.spawn(async move { Some((folder.clone(), git::head(&folder).await.ok()?)) });
+    }
+    Json(asking.join_all().await.into_iter().flatten().collect())
 }
 
 async fn diff(Query(file): Query<ChangedFile>) -> Result<Json<Diff>, Failure> {

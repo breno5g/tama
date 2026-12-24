@@ -351,6 +351,14 @@ fn assistant_entry(block: &Value) -> Option<Entry> {
     }
 }
 
+/// What the user typed, or nothing when the prompt is a notice of Claude Code's own.
+pub fn typed_prompt(prompt: &str) -> Option<String> {
+    match typed_by_user(prompt)? {
+        Entry::User { text, .. } => Some(text),
+        _ => None,
+    }
+}
+
 /// Claude Code also records commands, their output and notices as user text, wrapped in tags.
 fn typed_by_user(text: &str) -> Option<Entry> {
     const NOTICES: [&str; 6] = [

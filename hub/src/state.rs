@@ -18,7 +18,7 @@ use crate::pane::Pane;
 use crate::scripts::Scripts;
 use crate::scripts_api::Question;
 use crate::tmux::Terminal;
-use crate::transcript::Latest;
+use crate::transcript::{Latest, typed_prompt};
 use crate::views::{FinishedView, Notices, RequestView, SessionView, Snapshot, WorkingView};
 
 /// A session killed without `SessionEnd` leaves the list after this long.
@@ -153,7 +153,8 @@ impl State {
             EventKind::UserPromptSubmit { prompt } => {
                 session.status = Status::Working;
                 session.is_archived = false;
-                session.last_prompt = Some(prompt);
+                // A background task that ends also starts a turn, still about what was last asked.
+                session.last_prompt = typed_prompt(&prompt).or(session.last_prompt.take());
                 session.last_message = None;
                 session.started_at = Some(now);
                 session.writing = None;

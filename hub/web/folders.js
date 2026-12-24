@@ -1,5 +1,6 @@
 import { addToDraft } from './chat.js'
 import { appVersion, byId, confirmed, copyText, element, failureOf, isApp, request, send } from './hub.js'
+import { kindOf } from './file-kind.js'
 import { icon } from './graphics.js'
 import { openFile } from './viewer.js'
 
@@ -7,6 +8,14 @@ const UNITS = ['B', 'KB', 'MB', 'GB']
 const dialog = byId('file-actions')
 const status = byId('file-actions-status')
 let chosen
+
+/** The letters of its extension in a square, or a drawing. The name next to it says the same. */
+export function badge({ name, is_folder: isFolder }) {
+  const { letters, kind } = isFolder ? { kind: 'other' } : kindOf(name)
+  const node = element('span', { className: `badge is-${kind}` }, letters || icon(isFolder ? 'folder' : 'file'))
+  node.setAttribute('aria-hidden', true)
+  return node
+}
 
 export function sizeText(bytes) {
   const unit = Math.min(UNITS.length - 1, bytes && Math.floor(Math.log2(bytes) / 10))
@@ -103,7 +112,7 @@ export async function showFolder(box, path, { sessionId, isCurrent, open, say, t
     const about = entry.is_folder ? '' : `${sizeText(entry.size)} · ${new Date(entry.modified_at * 1000).toLocaleDateString('pt-BR')}`
     const enter = () => entry.is_folder ? open(inFolder(entry.name)) : openFile(folder.path, inFolder(entry.name), true)
     return element('li', {},
-      element('button', { type: 'button', className: 'entry', onclick: enter }, icon(entry.is_folder ? 'folder' : 'file'), element('strong', {}, entry.name), ...(about ? [element('small', {}, about)] : [])),
+      element('button', { type: 'button', className: 'entry', onclick: enter }, badge(entry), element('strong', {}, entry.name), ...(about ? [element('small', {}, about)] : [])),
       element('button', { type: 'button', className: 'icon-btn touch bare', ariaLabel: `Ações de ${entry.name}`, onclick: () => showActions(entry, inFolder(entry.name), sessionId, refresh) }, icon('more')))
   }
   title(folder.path)

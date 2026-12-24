@@ -5,15 +5,13 @@ import { parseKeys } from './shortcut.js'
 
 /** What a button does: presses `keys`, types `text` (and Enter, if `enter`), or runs one of the page's own actions. */
 const DEFAULTS = [
-  ['Esc', 'Esc'], ['Tab', 'Tab'], ['↑', 'Up', 'Seta para cima'], ['↓', 'Down', 'Seta para baixo'],
-  ['←', 'Left', 'Seta para a esquerda'], ['→', 'Right', 'Seta para a direita'], ['⏎', 'Enter', 'Enter'], ['⌫', 'Backspace', 'Apagar'],
-].map(([label, keys, name]) => ({ label, keys, name })).concat(
-  { label: 'Colar', action: 'paste' },
-  [['PgUp', 'PgUp', 'Página acima'], ['PgDn', 'PgDn', 'Página abaixo'], ['Home', 'Home'], ['End', 'End'], ['Del', 'Del', 'Apagar à frente']]
+  { label: 'Esc', keys: 'Esc' }, { label: 'Tab', keys: 'Tab' }, { label: 'Setas', action: 'pad' }, { label: 'Colar', action: 'paste' },
+].concat(
+  [['⏎', 'Enter', 'Enter'], ['⌫', 'Backspace', 'Apagar'], ['PgUp', 'PgUp', 'Página acima'], ['PgDn', 'PgDn', 'Página abaixo'], ['Home', 'Home'], ['End', 'End'], ['Del', 'Del', 'Apagar à frente']]
     .map(([label, keys, name]) => ({ label, keys, name })),
 )
 /** These labels are drawn, so that they match whatever the font has. */
-const DRAWN = { '↑': 'up', '↓': 'down', '←': 'back', '→': 'next', '⏎': 'enter', '⌫': 'erase', Colar: 'paste' }
+const DRAWN = { '↑': 'up', '↓': 'down', '←': 'back', '→': 'next', '⏎': 'enter', '⌫': 'erase', Colar: 'paste', Setas: 'pad' }
 export const face = label => DRAWN[label] ? icon(DRAWN[label]) : label
 const STORED = 'terminalButtons'
 
@@ -43,9 +41,9 @@ function without(index) {
   return buttons.filter((_, each) => each !== index)
 }
 
-function describe({ keys, text, enter, name }) {
+function describe({ keys, text, enter, name, action }) {
   if (text) return `escreve “${text}”${enter ? ' e Enter' : ''}`
-  return name ?? keys ?? 'Colar'
+  return name ?? keys ?? { pad: 'abre as setas flutuantes', paste: 'cola' }[action]
 }
 
 function showList() {
@@ -82,6 +80,7 @@ byId('keys-default').onclick = () => {
   change(DEFAULTS)
   forgetPrefs(dialog)
 }
+byId('settings-keys').onclick = editButtons
 byId('edit-keys-close').onclick = () => dialog.close()
 
 export function editButtons() {

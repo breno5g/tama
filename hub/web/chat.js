@@ -2,7 +2,7 @@ import { did, doing, isEdit, shortPath, sumUp } from './describe.js'
 import { icon } from './graphics.js'
 import { deniesByMessage, denyWith, diffLines } from './requests.js'
 import { attachmentsOf, dropAttachments, showAttachments } from './attach.js'
-import { byId, element, failureOf, follow, request, send } from './hub.js'
+import { byId, copyText, element, failureOf, follow, request, send } from './hub.js'
 import { isFile, markdown } from './markdown.js'
 import { openFile, openImage, openVisual, showPictures } from './viewer.js'
 import { cancelDictation, listenButton } from './voice.js'
@@ -61,7 +61,7 @@ function addTool(chat, entry) {
   if (isAlone) {
     chat.group = undefined
     log.append(card)
-    chat.tools.set(entry.id, { card })
+    chat.tools.set(entry.id, { card, path: entry.input })
     return
   }
   const { group } = chat
@@ -82,7 +82,7 @@ function addResult(chat, entry) {
   const tool = chat.tools.get(entry.id)
   if (chat.doing?.id === entry.id) chat.doing = undefined
   if (!tool) return
-  if (entry.diff) showDiff(tool.card, entry.diff)
+  if (entry.diff) showDiff(tool.card, entry.diff, tool.path)
   else tool.card.append(element('pre', { className: 'wrap', tabIndex: 0 }, entry.text || '(sem saída)'))
   if (!entry.is_error) return
   tool.card.classList.add('failed')
@@ -109,11 +109,11 @@ function numbered(text) {
   })
 }
 
-function showDiff(card, { added, removed, text }) {
+function showDiff(card, { added, removed, text }, path) {
   const delta = element('span', { className: 'delta', role: 'img', ariaLabel: `${added} linhas a mais, ${removed} a menos` }, element('b', {}, `+${added}`), ' ', element('s', {}, `−${removed}`))
   card.firstChild.lastChild.before(delta)
   // The summary already says which file it is.
-  card.lastChild.replaceWith(diffLines(numbered(text)))
+  card.lastChild.replaceWith(diffLines(numbered(text), path))
 }
 
 const TASK_STATUS = { completed: ['✓', 'feita'], in_progress: ['▸', 'em andamento'], pending: ['○', 'pendente'] }
@@ -183,7 +183,8 @@ function dropFrom(chat, to) {
 
 const rewindDialog = byId('rewind')
 
-async function goBack(chat, prompt) {
+export async function goBack(prompt) {
+  const chat = current
   byId('rewind-prompt').textContent = prompt.text
   rewindDialog.returnValue = ''
   rewindDialog.showModal()
@@ -205,15 +206,27 @@ function addPrompt(chat, { text, at }) {
   const node = element('div', { className: 'user' }, text)
   log.append(node)
   if (at === null) return
-  const prompt = { text, at, node }
-  chat.prompts.push(prompt)
-  // The menu of Claude Code goes back to prompts, not to commands.
-  if (!chat.agent && !/^[/!]/.test(text)) {
-    node.append(element('button', { type: 'button', className: 'back', onclick: () => goBack(chat, prompt) }, 'Voltar aqui'))
+  chat.prompts.push({ text, at, node })
+}
+
+const COPIED_MS = 1_600
+function copyButton(text) {
+  const button = element('button', { type: 'button', className: 'icon-btn touch bare', ariaLabel: 'Copiar a resposta', title: 'Copiar a resposta' }, icon('copy'))
+  button.onclick = () => {
+    if (!copyText(text)) return
+    button.replaceChildren(icon('check'))
+    button.ariaLabel = 'Copiada'
+    setTimeout(() => {
+      button.replaceChildren(icon('copy'))
+      button.ariaLabel = 'Copiar a resposta'
+    }, COPIED_MS)
   }
+  return button
 }
 
 export const promptsOnScreen = () => current?.prompts ?? []
+/** The menu of Claude Code goes back to prompts, not to commands. */
+export const pastPrompts = () => promptsOnScreen().filter(({ text }) => !/^[/!]/.test(text)).toReversed()
 export const openFolder = () => folder ?? ''
 
 /** Changes the message being written, given what is already typed. */
@@ -241,7 +254,7 @@ function add(chat, entry) {
     case 'rewound': return dropFrom(chat, entry.to)
     case 'assistant':
       chat.answer = element('div', { className: 'assistant' }, ...markdown(entry.text))
-      chat.answer.append(...listenButton(chat.answer))
+      chat.answer.append(element('div', { className: 'answer-actions' }, copyButton(entry.text), ...listenButton(chat.answer)))
       if (folder) showPictures(chat.answer, folder)
       return log.append(chat.answer)
     case 'finished': return log.append(marker(`Trabalhou por ${duration(entry.duration_ms)}`))
@@ -261,7 +274,7 @@ function show(chat, { entries, is_partial, next, writing }) {
   byId('doing').textContent = chat.writing ? 'Escrevendo' : chat.doing?.text ?? 'Pensando'
   linkAgents(chat)
   if (follows) goToEnd()
-  byId('to-end').hidden = isAtEnd()
+  showReading()
 }
 
 let agents = []
@@ -318,6 +331,7 @@ export function openChat(id, agent, cwd) {
   byId('agents').hidden = true
   log.replaceChildren()
   byId('to-end').hidden = true
+  byId('dock').classList.remove('is-reading')
   byId('composer-status').textContent = composer.dataset.held = ''
   message.value = drafts.get(id) ?? ''
   showAttachments(id)
@@ -369,6 +383,7 @@ export function holdComposer(reason) {
   message.placeholder = isDenying ? 'Ou negue e diga o que mudar' : 'Mensagem para o Claude'
   sendButton.ariaLabel = sendButton.title = isDenying ? 'Negar o pedido e enviar' : 'Enviar'
   sendButton.disabled = Boolean(reason) || composer.dataset.sending === 'true'
+  if (isDenying || reason) byId('dock').classList.remove('is-reading')
   if (reason === composer.dataset.held) return
   byId('composer-status').textContent = reason
   composer.dataset.held = reason
@@ -438,5 +453,19 @@ quote.onclick = event => {
   }
 }
 
-log.onscroll = () => { byId('to-end').hidden = log.hidden || isAtEnd() }
+/** Further than what the composer gives back, or it would come and go at the same place. */
+const READING_PX = 260
+/** While reading back, with nothing written, the composer is only its buttons. */
+function showReading() {
+  const { classList } = byId('dock')
+  const isFar = log.scrollHeight - log.scrollTop - log.clientHeight > (classList.contains('is-reading') ? NEAR_END_PX : READING_PX)
+  const isBusy = message.value || message === document.activeElement || byId('attachments').children.length || composer.dataset.held || byId('dock-requests').children.length || byId('dictate').ariaPressed === 'true'
+  classList.toggle('is-reading', isFar && !isBusy)
+  byId('to-end').hidden = log.hidden || isAtEnd()
+}
+log.onscroll = showReading
+byId('write').onclick = () => {
+  byId('dock').classList.remove('is-reading')
+  message.focus()
+}
 byId('to-end').onclick = goToEnd

@@ -46,8 +46,8 @@ pareados antes desta versão o usam até abrirem o hub de novo, quando ganham o 
 
 ## Chat
 
-**Voltar aqui**, em cada mensagem sua, desfaz dela em diante: só a conversa, ou também
-o código. O hub usa o `/rewind` do Claude Code e confere a tela a cada passo. O texto
+Tocar no título abre as opções da conversa. **Voltar para antes de uma mensagem** desfaz
+dela em diante: só a conversa, ou também o código. O hub usa o `/rewind` do Claude Code e confere a tela a cada passo. O texto
 volta para o campo.
 
 - No código só voltam as edições feitas pelas ferramentas do Claude, não o que
@@ -86,13 +86,13 @@ o link do app e fecha.
 Em **⋮** ficam:
 
 - **o mapa dos painéis** da janela: um toque leva ao painel;
-- **Ajustar o PC a esta tela:** as linhas cabem aqui, e a janela do PC muda de tamanho
-  enquanto o terminal estiver aberto; em telas largas, também na barra;
+- **Ajustar o PC a esta tela:** já vem ligado. As linhas cabem aqui, e a janela do PC muda
+  de tamanho enquanto o terminal estiver aberto; ela volta uns 5 segundos depois;
 - **Atalhos:** comandos prontos do Claude e do tmux, como dividir e dar zoom;
-- **Setas flutuantes:** um direcional flutuante, que se arrasta, recolhe e trava;
+- **Setas flutuantes:** também na tecla de setas da barra; dá para arrastar, recolher e travar;
 - **Tela cheia:** só o terminal.
 
-Os gestos e os cantos das setas se escolhem em **Teclas e gestos**.
+Os gestos se escolhem em **Teclas e gestos**, também em Ajustes.
 
 O hub guarda o desenho do tmux a cada 30 segundos. Se ele fechar, como ao reiniciar o PC,
 a lista oferece **Reabrir**: voltam sessões, janelas, painéis e pastas, e cada Claude
@@ -105,14 +105,17 @@ e Código; `Ctrl+Shift+K` mostra os abertos.
 
 ## Navegação
 
-**Abertos** mostra as conversas e os terminais que você abriu neste aparelho, com uma
+A lista tem duas abas: **Conversas** e **Terminais**. O que espera por você aparece acima, nas
+duas.
+
+**Abertos aqui**, no título da conversa, mostra as conversas e os terminais que você abriu neste aparelho, com uma
 prévia ao vivo. Dá para reordenar, fixar no topo da lista e tirar; nada fecha no PC. Ao
 abrir de novo, a página volta para onde você estava. Em telas largas, a lista fica ao lado
 e, a partir de 1000 px, o código também, junto da conversa ou do terminal. As divisórias se
 arrastam, cada aparelho guarda as suas larguras e um toque duplo volta ao original.
 
-**Aparência e lista** guarda, neste aparelho, tema, tamanho do texto, fontes, o que vem
-primeiro e a ordem. Ali também se liga a cópia: o que você copiar no tmux do PC, com um
+**Ajustes** guarda, neste aparelho, tema, tamanho do texto, fontes e como agrupar a lista, e
+mostra os atalhos do teclado físico. Em **Terminal** se liga a cópia: o que você copiar no tmux do PC, com um
 terminal aberto aqui, vem para a área de transferência do aparelho.
 
 Na lista, **Arquivar** guarda a sessão até o próximo prompt ou pedido. Sessões
@@ -149,7 +152,10 @@ enquanto ele está aberto. Em telas largas sem conversa aberta, ele também ocup
 
 ## Uso, custo e saúde do PC
 
-**Uso e custo**, em **Computador**, soma o que as sessões do Claude deste PC gastaram,
+**Computador** tem quatro partes: uso, saúde, servidores e conexão. **Conexão** faz pelo app
+o mesmo diagnóstico do `tama-hub doctor` e diz como corrigir.
+
+**Uso** soma o que as sessões do Claude deste PC gastaram,
 por dia, modelo e sessão, em 7 ou 30 dias. Sai das conversas em `~/.claude/projects`,
 então conversas apagadas não contam. O valor é o que custaria pela API, com os preços
 gravados em `src/usage.rs`; um modelo que não está lá aparece só em tokens.

@@ -1,5 +1,4 @@
 import { byId } from './hub.js'
-import { pref } from './prefs.js'
 import { parseKeys } from './shortcut.js'
 
 const HOLD_MS = 400
@@ -70,8 +69,7 @@ export function followPad(press) {
   for (const button of keys.querySelectorAll('button')) {
     let timer
     const send = () => {
-      const typed = button.dataset.key ?? pref(button.dataset.corner)
-      parseKeys(typed)?.forEach(press)
+      parseKeys(button.dataset.key ?? button.dataset.once)?.forEach(press)
     }
     const stop = () => clearTimeout(timer)
     const repeat = () => {
@@ -83,9 +81,4 @@ export function followPad(press) {
     button.onclick = send
     button.oncontextmenu = event => event.preventDefault()
   }
-}
-
-export function labelPad() {
-  for (const button of keys.querySelectorAll('[data-corner]')) button.textContent = pref(button.dataset.corner)
-  place()
 }

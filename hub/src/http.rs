@@ -27,6 +27,7 @@ use tokio_stream::{Stream, StreamExt};
 use crate::decision::{AnswerError, Decision};
 use crate::devices::{Caller, Devices};
 use crate::devices_api;
+use crate::doctor;
 use crate::live;
 use crate::options::Options;
 use crate::options_api;
@@ -165,6 +166,7 @@ pub fn api_routes(hub: Arc<Hub>) -> Router {
         .merge(usage_api::routes())
         .merge(session_api::routes())
         .merge(options_api::routes())
+        .merge(doctor::routes())
         .merge(saved::routes())
         .merge(devices_api::routes())
         .merge(scripts_api::routes())

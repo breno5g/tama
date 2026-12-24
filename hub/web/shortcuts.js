@@ -1,4 +1,4 @@
-import { fillMessage, openFolder, promptsOnScreen } from './chat.js'
+import { fillMessage, goBack, openFolder, pastPrompts, promptsOnScreen } from './chat.js'
 import { byId, element, failureOf, request } from './hub.js'
 import { dictations, forgetDictations } from './voice.js'
 
@@ -72,6 +72,10 @@ byId('prompt-map').onclick = () => pick('Suas mensagens nesta conversa', async w
     },
   })))
 
+byId('open-rewind').onclick = () => pick('Voltar para antes de…', async wanted => pastPrompts()
+  .filter(({ text }) => has(text, wanted))
+  .map(prompt => ({ title: prompt.text, onPick: () => goBack(prompt) })))
+
 for (const button of menu.querySelectorAll('[data-source]')) {
   button.onclick = () => {
     menu.close()
@@ -82,9 +86,5 @@ for (const button of menu.querySelectorAll('[data-source]')) {
 
 byId('to-servers').onclick = () => {
   menu.close()
-  location.hash = '#/pc'
-  const servers = byId('servers')
-  servers.open = true
-  // After the list is on screen, which other listeners do.
-  setTimeout(() => servers.scrollIntoView(), 100)
+  location.hash = '#/pc/servers'
 }

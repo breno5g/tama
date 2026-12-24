@@ -37,7 +37,7 @@ function showLimits(limits) {
   byId('limits').replaceChildren(...known.map(([name, title, length]) => {
     const { used_percentage: used, resets_at: resetsAt } = limits[name]
     const end = runsOutAt(limits[name], length, now)
-    return element('li', {}, element('strong', {}, `${title}: ${percent(used)} usado`), meter(used, 100, title),
+    return element('li', {}, element('span', {}, title), element('strong', {}, percent(used)), meter(used, 100, `${title}: ${percent(used)} usado`),
       element('small', {}, `Renova ${moment(resetsAt)}.${end ? ` Neste ritmo, acaba ${moment(end)}.` : ''}`))
   }))
   byId('limits-status').textContent = known.length ? ''
@@ -61,14 +61,37 @@ function rows(entries, name) {
     element('span', {}, name(key)), element('span', {}, write(spent)), meter(valueOf(spent), max, `${name(key)}: ${write(spent)}`)))
 }
 
+/** A column for each day, today at the right. A tap says how much one was. */
+function showDays(spent) {
+  const count = Number(period.value)
+  const max = Math.max(...[...spent.values()].map(valueOf), 0) || 1
+  const none = { cost: 0, tokens: 0, is_priced: true }
+  const note = byId('usage-day')
+  const box = byId('usage-days')
+  box.replaceChildren(...Array.from({ length: count }, (_, index) => {
+    const daysAgo = count - 1 - index
+    const day = spent.get(daysAgo) ?? none
+    const text = `${dayName(daysAgo)}: ${write(day)}`
+    const bar = element('i')
+    bar.style.height = `${100 * valueOf(day) / max}%`
+    const button = element('button', { type: 'button', ariaLabel: text, title: text, onclick: () => {
+      note.textContent = text
+      for (const other of box.children) other.setAttribute('aria-pressed', other === button)
+    } }, bar)
+    button.setAttribute('aria-pressed', false)
+    return button
+  }))
+  box.lastChild.click()
+}
+
 const bySize = ([, a], [, b]) => valueOf(b) - valueOf(a)
 
 function render() {
   if (!latest) return
   const { days, sessions } = latest
   const total = totals(days.map(row => ({ ...row, all: true })), 'all').get(true)
-  byId('usage-total').textContent = total ? `Total: ${write(total)}` : 'Nenhum uso no período.'
-  byId('usage-days').replaceChildren(...rows([...totals(days, 'days_ago')], dayName))
+  byId('usage-total').textContent = total ? write(total) : 'Nenhum uso no período.'
+  showDays(totals(days, 'days_ago'))
   byId('usage-models').replaceChildren(...rows([...totals(days, 'model')].sort(bySize), model => model.replace(/^claude-/, '')))
   byId('usage-sessions').replaceChildren(...rows(sessions.map(session => [session, session]).sort(bySize), session => {
     const prompt = prompts.get(session.id)
@@ -105,9 +128,8 @@ const size = bytes => {
   return `${value.toLocaleString('pt-BR', { maximumFractionDigits: value < 10 && power ? 1 : 0 })} ${units[power]}`
 }
 
-function spaceItem(name, { used, total }) {
-  return element('li', {}, element('span', {}, name), element('span', {}, `${size(used)} de ${size(total)}`), meter(used, total, `${name} em uso`))
-}
+const figure = (name, value, ...rest) => element('li', {}, element('span', {}, name), element('strong', {}, value), ...rest)
+const spaceItem = (name, { used, total }) => figure(name, percent(100 * used / total), meter(used, total, `${name} em uso`), element('small', {}, `${size(used)} de ${size(total)}`))
 
 function processItem({ pid, name, cpu_percent: cpu, memory }) {
   return element('li', {}, element('span', {}, name, ' ', element('small', {}, String(pid))), element('span', {}, `${percent(cpu)} · ${size(memory)}`))
@@ -127,12 +149,11 @@ async function followHealth() {
     try {
       const now = await load('/api/health')
       byId('health-now').replaceChildren(
-        element('li', {}, element('span', {}, 'CPU'), element('span', {}, percent(now.cpu_percent)), meter(now.cpu_percent, 100, 'CPU em uso')),
+        figure('CPU', percent(now.cpu_percent), meter(now.cpu_percent, 100, 'CPU em uso'), element('small', {}, `ligado há ${uptime(now.uptime_secs)}`)),
         spaceItem('Memória', now.memory),
         ...now.swap.total ? [spaceItem('Swap', now.swap)] : [],
         ...now.disks.map(disk => spaceItem(`Disco ${disk.mount}`, disk)),
-        element('li', {}, element('span', {}, 'Rede'), element('span', {}, `↓ ${size(now.received)}/s · ↑ ${size(now.sent)}/s`)),
-        element('li', {}, element('span', {}, 'Ligado há'), element('span', {}, uptime(now.uptime_secs))))
+        figure('Rede', `${size(now.received)}/s`, element('small', {}, `recebendo; enviando ${size(now.sent)}/s`)))
       byId('health-busiest').replaceChildren(...now.busiest.map(processItem))
       byId('health-largest').replaceChildren(...now.largest.map(processItem))
       byId('health-status').textContent = ''

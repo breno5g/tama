@@ -1,6 +1,7 @@
 import { proposal } from './describe.js'
+import { highlightDiff } from './highlight.js'
 import { byId, element, projectName, send } from './hub.js'
-import { markdown } from './markdown.js'
+import { colouredLine, markdown } from './markdown.js'
 
 const isQuestion = request => request.tool_name === 'AskUserQuestion'
 let open = []
@@ -23,7 +24,7 @@ function questionFields(question, index) {
     element('span', {}, option.label, ...(option.description ? [element('small', {}, option.description)] : []))))
   const other = element('input', { type: 'text', name: `other${index}`, className: 'input', placeholder: 'Outra resposta' })
   other.setAttribute('aria-label', `Outra resposta: ${question.question}`)
-  return element('fieldset', { className: 'choices' }, element('legend', { className: 'request-title' }, question.question), ...options, other)
+  return element('fieldset', { className: 'choices' }, element('legend', { className: 'request-title' }, question.question, ...(question.multiSelect ? [element('small', {}, 'Pode marcar mais de uma.')] : [])), ...options, other)
 }
 
 function readAnswers(form, questions) {
@@ -54,10 +55,11 @@ function questionForm(request, card) {
 
 const LINE = { '+': 'code-diff-line add', '-': 'code-diff-line del', ' ': 'code-diff-line' }
 
-/** The lines of a change, each wrapping under its own indentation. */
-export function diffLines(lines) {
-  return element('div', { className: 'code-diff' }, ...lines.map(({ sign, text, number = '' }) => {
-    const code = element('code', {}, text)
+/** The lines of a change to the file at `path`, each wrapping under its own indentation. */
+export function diffLines(lines, path = '') {
+  const coloured = highlightDiff(lines, path)
+  return element('div', { className: 'code-diff' }, ...lines.map(({ sign, text, number = '' }, index) => {
+    const code = element('code', {}, ...colouredLine(coloured[index]))
     code.style.setProperty('--indent', Math.max(text.search(/\S/), 0))
     return element('div', { className: LINE[sign] ?? 'code-diff-line' }, element('span', {}, `${number}`), element('i', {}, sign.trim()), code)
   }))
@@ -86,7 +88,7 @@ function permission(request, card) {
   }
   const { title, why, lines, text, rest, allow } = proposal(request)
   const parts = [
-    ...(lines ? [diffLines(lines)] : []),
+    ...(lines ? [diffLines(lines, request.tool_input.file_path)] : []),
     ...(text ? [element('pre', { className: 'request-command' }, text)] : []),
     ...(rest.length ? [element('dl', { className: 'request-rest' }, ...rest.flatMap(([name, value]) => [element('dt', {}, name), element('dd', {}, value)]))] : []),
   ]

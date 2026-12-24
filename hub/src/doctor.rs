@@ -2,14 +2,19 @@
 
 use std::io;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::sync::Arc;
 use std::time::Duration;
 
+use axum::extract::State;
+use axum::routing::get;
+use axum::{Json, Router};
+use serde::Serialize;
 use tokio::net::TcpStream;
 use tokio::process::Command;
 
 use crate::cli::{Hub, list_devices};
 use crate::devices::SHARED;
-use crate::{presence, service, setup, tailscale_ip};
+use crate::{http, presence, service, setup, tailscale_ip};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(2);
 
@@ -26,21 +31,46 @@ fn broken(problem: impl Into<String>, fix: &'static str) -> Outcome {
     Broken { problem: problem.into(), fix }
 }
 
+/// Each check, with the name the page knows it by.
+async fn checks(hub: Hub) -> [(&'static str, Outcome); 9] {
+    [
+        ("curl", program("curl", "the hooks call the hub with it; install curl").await),
+        ("tmux", program("tmux", "needed to write to sessions; install tmux").await),
+        ("git", program("git", "needed to review code; install git").await),
+        ("service", service_check(hub.port)),
+        ("hooks", hooks(hub.port)),
+        ("hub", answers(hub).await),
+        ("tailscale", tailscale(hub.port).await),
+        ("devices", paired(hub).await),
+        ("presence", idle().await),
+    ]
+}
+
+pub fn routes() -> Router<Arc<http::Hub>> {
+    Router::new().route("/api/doctor", get(show))
+}
+
+#[derive(Serialize)]
+struct Check {
+    name: &'static str,
+    status: &'static str,
+}
+
+/// Only how each went: the page says it in its own language.
+async fn show(State(hub): State<Arc<http::Hub>>) -> Json<Vec<Check>> {
+    let checks = checks(Hub { port: hub.previews.hub_port }).await;
+    let status = |outcome: &Outcome| match outcome {
+        Works(_) => "works",
+        Optional(_) => "optional",
+        Broken { .. } => "broken",
+    };
+    Json(checks.iter().map(|(name, outcome)| Check { name, status: status(outcome) }).collect())
+}
+
 /// Fails when something is broken.
 pub async fn run(hub: Hub) -> io::Result<()> {
-    let checks = [
-        program("curl", "the hooks call the hub with it; install curl").await,
-        program("tmux", "needed to write to sessions; install tmux").await,
-        program("git", "needed to review code; install git").await,
-        service_check(hub.port),
-        hooks(hub.port),
-        answers(hub).await,
-        tailscale(hub.port).await,
-        paired(hub).await,
-        idle().await,
-    ];
     let mut problems = 0;
-    for check in checks {
+    for (_, check) in checks(hub).await {
         match check {
             Works(what) => println!("ok       {what}"),
             Optional(what) => println!("note     {what}"),

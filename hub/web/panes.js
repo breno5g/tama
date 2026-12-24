@@ -2,7 +2,6 @@ import { icon } from './graphics.js'
 import { ago, byId, confirmed, element, failureOf, follow, projectName, request, send } from './hub.js'
 
 import { updateOrganizer, organize } from './organize.js'
-import { pref } from './prefs.js'
 import { checkSaved } from './saved.js'
 import { matches } from './search.js'
 
@@ -32,7 +31,7 @@ export const hrefOf = pane => pane.claude ? `#/s/${pane.claude}` : `#/p/${pane.i
 function paneLink(pane) {
   const row = element('a', { className: 'list-row', href: hrefOf(pane) }, icon('terminal'),
     element('span', { className: 'list-row-title' }, `${projectName(pane.cwd)} · ${pane.claude ? 'Claude' : pane.command}`),
-    element('span', { className: 'list-row-meta' }, `${pref('panes') === 'flat' ? `${pane.session}, ` : ''}janela ${pane.window}: ${pane.window_name}`),
+    element('span', { className: 'list-row-meta' }, `janela ${pane.window}: ${pane.window_name}`),
     element('span', { className: 'list-row-end' }, ago(pane.active_at)))
   row.firstChild.classList.add('lead')
   if (location.hash === `#/p/${pane.id}`) {
@@ -42,18 +41,14 @@ function paneLink(pane) {
   return row
 }
 
-const rows = panes => element('div', { className: 'list' }, ...panes.map(paneLink))
-
 export function showPanes() {
   const found = panes.filter(pane => matches(pane.session, pane.window_name, pane.command, pane.cwd, pane.claude && 'claude'))
-  const parts = pref('panes') === 'flat' && found.length
-    ? [rows(found.toSorted((a, b) => b.active_at - a.active_at))]
-    : [...Map.groupBy(found, pane => pane.session)].flatMap(([session, inSession]) => [
-      element('div', { className: 'heading' },
-        element('h3', {}, `${session}${inSession[0].is_attached ? ' · aberta no PC' : ''}`),
-        element('button', { type: 'button', className: 'icon-btn touch bare', title: 'Organizar', ariaLabel: `Organizar a sessão ${session}`, onclick: () => organize(session) }, icon('more'))),
-      rows(inSession),
-    ])
+  const parts = [...Map.groupBy(found, pane => pane.session)].flatMap(([session, inSession]) => [
+    element('div', { className: 'heading' },
+      element('h3', {}, `${session}${inSession[0].is_attached ? ' · aberta no PC' : ''}`),
+      element('button', { type: 'button', className: 'icon-btn touch bare', title: 'Organizar', ariaLabel: `Organizar a sessão ${session}`, onclick: () => organize(session) }, icon('more'))),
+    element('div', { className: 'list' }, ...inSession.map(paneLink)),
+  ])
   byId('panes').replaceChildren(...(parts.length ? parts : [element('p', {}, panes.length ? 'Nenhum terminal com esse texto.' : 'O tmux não está aberto no PC.')]))
 }
 

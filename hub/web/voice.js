@@ -152,7 +152,7 @@ function showReading(button, isOn) {
 
 export function listenButton(answer) {
   if (!hasVoice || !spokenText(answer)) return []
-  const button = element('button', { type: 'button', className: 'listen icon-btn touch bare' })
+  const button = element('button', { type: 'button', className: 'icon-btn touch bare' })
   showReading(button, false)
   button.onclick = () => {
     if (reading === button) return stopReading()

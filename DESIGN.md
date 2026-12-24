@@ -77,8 +77,29 @@ cores e fontes próprias, claro e escuro. As peças móveis entraram lá em 2026
 - 2026-12-24 — Um arquivo alterado cabe numa linha: nome, linhas, visto e stage. "Modificado" saiu: as linhas já dizem.
 - 2026-12-24 — O anel de foco nunca é cortado: o que rola deixa 4 px antes do primeiro item, ou o anel fica por dentro.
 - 2026-12-24 — Em tela larga sem conversa aberta, o lado direito mostra o Quadro, em colunas que quebram em vez de rolar.
+- 2026-12-24 — Comparação com o Moshi, tela a tela, decidida pelo autor em 50 pontos. **Fica:** pedido com o diff na lista,
+  mascote, ações numa linha, "Pensando" com Parar, negar escrevendo, quebra de linha no diff, ⋮ do terminal, ‹ › de janela,
+  "Abertos aqui" pelo título, três colunas e Quadro. **Fora:** botão flutuante, menu de filtro, balão verde, faixa de
+  aprovação sem o diff, fundo em cada tecla, prévia da barra, árvore de arquivos, gaveta sobre a conversa.
+- 2026-12-24 — Lista em duas abas, Conversas e Terminais. O que espera por você fica acima, nas duas; a busca olha as duas.
+  Na linha entram a branch e um * para mudanças sem commit; saíram modelo e contexto. Pronta há mais de 30 min vira parada,
+  e as paradas são só um número até alguém abrir.
+- 2026-12-24 — Copiar e Ouvir ficam sob a resposta final. Ao ler para trás no celular, a caixa de mensagem vira só os botões.
+- 2026-12-24 — Uma opção escolhida acende o cartão inteiro, com ✓; a bolinha saiu.
+- 2026-12-24 — O terminal se ajusta à tela por padrão; dá para desligar no ⋮. As quatro setas viraram uma tecla.
+- 2026-12-24 — Código: abas em ícones embaixo, com nomes por extenso opcionais em Ajustes; sintaxe colorida no diff; Buscar,
+  Receber e Enviar só em Branches; a pasta aparece só pelo nome.
+- 2026-12-24 — Ajustes numa página só, em cartões com ícone neutro: cor continua reservada para estado. Da arrumação da lista
+  ficou só agrupar. Computador em quatro partes (Uso, Saúde, Servidores, Conexão), cada uma com o seu desenho.
+- 2026-12-24 — Arquivos com etiqueta: a extensão num quadrado, com a cor do tipo de arquivo, longe de verde, âmbar e vermelho.
+  As cores do código e o balão neutro continuam como estavam.
+- 2026-12-24 — Nas três colunas, a do meio é um cartão arredondado.
 
 ## Perguntas em aberto
+
+- Temas de cor do app: adiados pelo autor. As opções estão em `design/v2/cores.html`.
+- Gestos: toque simples, triplo e deslizar para baixo entram, mas falta fechar como.
+- O cartão com linhas, os números grandes e as colunas por dia nasceram aqui (`hub/web/style.css`); levar ao Graticule?
 
 - Mascote: o protótipo usa a coruja da família. A V1 tem 11 bichos, à escolha; eles entram na V2?
 - Os três quadrados do medidor contam passos na família. Uma conversa do Claude não tem total de passos: o que contar?

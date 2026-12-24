@@ -52,3 +52,24 @@ export function highlight(code, language = '') {
   add(undefined, code.slice(end))
   return lines
 }
+
+/** The same for the lines of a diff, `{ sign, text }`: the old and the new code are each coloured as a whole. */
+export function highlightDiff(lines, path) {
+  const language = path.slice(path.lastIndexOf('/') + 1).split('.').pop()
+  const coloured = lines.map(({ text }) => [text])
+  const colour = indexes => highlight(indexes.map(index => lines[index].text).join('\n'), language)
+    .forEach((line, index) => { if (indexes.length) coloured[indexes[index]] = line })
+  let [before, after] = [[], []]
+  const end = () => {
+    colour(before)
+    colour(after)
+    ;[before, after] = [[], []]
+  }
+  lines.forEach(({ sign }, index) => {
+    if (sign === '@') return end()
+    if (sign !== '+') before.push(index)
+    if (sign !== '-') after.push(index)
+  })
+  end()
+  return coloured
+}

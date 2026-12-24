@@ -106,6 +106,21 @@ pub struct OldEntry {
     size: u64,
 }
 
+/// Where a folder stands, in one line of the list.
+#[derive(Debug, PartialEq, Serialize)]
+pub struct Head {
+    /// None when no branch is checked out.
+    branch: Option<String>,
+    /// Something is not committed, new files included.
+    is_dirty: bool,
+}
+
+pub async fn head(dir: &Path) -> io::Result<Head> {
+    let status = text(git(dir, &["status", "--porcelain=v2", "--branch"]).await?)?;
+    let branch = status.lines().find_map(|line| line.strip_prefix("# branch.head ")).filter(|name| *name != "(detached)");
+    Ok(Head { branch: branch.map(Into::into), is_dirty: status.lines().any(|line| !line.starts_with('#')) })
+}
+
 pub struct Repository {
     root: PathBuf,
 }
@@ -412,6 +427,9 @@ mod tests {
         std::fs::remove_file(dir.join("gone.txt")).unwrap();
         repository.stage("gone.txt", true).await.unwrap();
 
+        let work = |is_dirty| Head { branch: Some("work".into()), is_dirty };
+        assert_eq!(head(&dir.join("sub")).await.unwrap(), work(true));
+
         let changes = repository.changes().await.unwrap();
         assert_eq!((changes.branch.as_str(), changes.ahead), ("work", None));
         let change = |path: &str, area, status: &str, counts: Option<(u32, u32)>| {
@@ -437,6 +455,11 @@ mod tests {
         assert_eq!((branches.len(), branches[0].name.as_str(), branches[0].is_current), (1, "work", true));
         assert_eq!(repository.add_worktree("-b").await.unwrap_err().to_string(), "bad_name");
         assert!(repository.commit_diff("--output=/tmp/x").await.is_err());
+        run(&["add", "."]).await;
+        run(&["commit", "--quiet", "-m", "rest"]).await;
+        assert_eq!(head(&dir).await.unwrap(), work(false));
+        run(&["checkout", "--quiet", "--detach"]).await;
+        assert_eq!(head(&dir).await.unwrap(), Head { branch: None, is_dirty: false });
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

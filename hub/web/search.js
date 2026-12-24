@@ -9,6 +9,8 @@ export function matches(...texts) {
   return plain(field.value).split(/\s+/).every(word => content.includes(word))
 }
 
+export const isSearching = () => Boolean(field.value.trim())
+
 export function onSearch(changed) {
   field.oninput = changed
 }

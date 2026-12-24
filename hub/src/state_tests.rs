@@ -241,6 +241,19 @@ fn joins_the_message_being_written() {
 }
 
 #[test]
+fn a_notice_starts_a_turn_but_is_not_what_was_asked() {
+    let mut state = State::default();
+    let notice = json!({ "prompt": "<task-notification>\n<task-id>b1</task-id>\n</task-notification>" });
+    send(&mut state, "UserPromptSubmit", notice.clone());
+    assert_eq!(state.sessions["s1"].last_prompt, None);
+    send(&mut state, "UserPromptSubmit", json!({ "prompt": "fix it" }));
+    send(&mut state, "Stop", json!({ "last_assistant_message": "ok" }));
+    send(&mut state, "UserPromptSubmit", notice);
+    let session = &state.sessions["s1"];
+    assert_eq!((session.last_prompt.as_deref(), session.status), (Some("fix it"), Status::Working));
+}
+
+#[test]
 fn keeps_the_suggestion_until_the_next_prompt() {
     let suggestion = |state: &State| state.snapshot().sessions[0].suggestion.map(str::to_string);
     let mut state = State::default();

@@ -11,6 +11,17 @@
 <svg hidden>
   <symbol id="i-back" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M10.4 2.6 11.8 4 7.8 8l4 4-1.4 1.4L5 8z"/></symbol>
   <symbol id="i-next" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M5.6 13.4 4.2 12l4-4-4-4 1.4-1.4L11 8z"/></symbol>
+  <symbol id="i-write" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M11.2 1.4 14.6 4.800 5.400 14H2v-3.400zM11.2 3.900 3.800 11.300v.9h.9L12.100 4.800z"/></symbol>
+  <symbol id="i-pad" viewBox="0 0 16 16"><path d="M8 .8 10.700 4.600H5.300zM8 15.200 5.300 11.400h5.400zM.8 8l3.800-2.700v5.400zM15.200 8l-3.800 2.700V5.300z"/></symbol>
+  <symbol id="i-history" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M8 1.500a6.500 6.500 0 1 1 0 13 6.500 6.500 0 0 1 0-13zm0 1.800a4.700 4.700 0 1 0 0 9.400 4.700 4.700 0 0 0 0-9.400zM7.100 4.500h1.800v3l2.300 1.400-.9 1.500-3.200-1.900z"/></symbol>
+  <symbol id="i-branch" viewBox="0 0 16 16"><path d="M4 1.200a2.100 2.100 0 0 1 .9 4v5.600a2.100 2.100 0 1 1-1.800 0V5.200a2.100 2.100 0 0 1 .9-4zM12 1.200a2.100 2.100 0 0 1 .9 4V6a3.200 3.200 0 0 1-3.200 3.200H4.900V7.400h4.800A1.400 1.400 0 0 0 11.100 6v-.8a2.100 2.100 0 0 1 .9-4z"/></symbol>
+  <symbol id="i-theme" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M8 1.500a6.500 6.500 0 1 1 0 13 6.500 6.500 0 0 1 0-13zm0 1.800v9.400a4.700 4.700 0 0 0 0-9.400z"/></symbol>
+  <symbol id="i-text" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M4.200 3h2l3.700 10H7.900l-.8-2.300H3.300L2.500 13H.5zm1 2.300L3.900 9h2.600zM11 7.500h4.500v1.600h-1.400V13h-1.800V9.100H11z"/></symbol>
+  <symbol id="i-open" viewBox="0 0 16 16"><path d="M2 2h6v1.800H3.800v8.400h8.400V8H14v6H2zM9.500 2H14v4.500h-1.800V5.100L8.200 9.100 6.900 7.800l4-4H9.500z"/></symbol>
+  <symbol id="i-group" viewBox="0 0 16 16"><path d="M1.500 2h13v1.800h-13zM4.500 5.400h10v1.800h-10zM1.500 8.800h13v1.800h-13zM4.500 12.200h10V14h-10z"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M8 1.200a4.600 4.600 0 0 1 4.600 4.600v3.400l1.400 2v1H2v-1l1.400-2V5.800A4.600 4.600 0 0 1 8 1.200zM8 3a2.800 2.800 0 0 0-2.800 2.800v3.900l-.5.7h6.600l-.5-.7V5.800A2.800 2.800 0 0 0 8 3zM6.200 13.200h3.600a1.800 1.800 0 0 1-3.600 0z"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M4 1h8v14H4zm1.700 1.700v8.600h4.600V2.700zM7 12.300h2v1.300H7z"/></symbol>
+  <symbol id="i-label" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M1.500 2h13v5h-13zm1.700 1.600v1.800h9.600V3.600zM3 9.500h10v1.700H3zM5 12.600h6v1.600H5z"/></symbol>
   <symbol id="i-search" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M7 1.5a5.5 5.5 0 0 1 4.4 8.8l3.2 3.2-1.4 1.4-3.2-3.2A5.5 5.5 0 1 1 7 1.5zm0 2a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/></symbol>
   <symbol id="i-options" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M1.5 4h7.1a2.2 2.2 0 0 1 4.2 0h1.7v1.6h-1.7a2.2 2.2 0 0 1-4.2 0H1.5zM1.5 10.4h1.7a2.2 2.2 0 0 1 4.2 0h7.1V12H7.4a2.2 2.2 0 0 1-4.2 0H1.5z"/></symbol>
   <symbol id="i-terminal" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M2.4 3 7.4 8l-5 5L1 11.6 4.6 8 1 4.4zM8 11.2h7V13H8z"/></symbol>
@@ -57,20 +68,14 @@
       <span id="live-number" aria-hidden="true"></span>
       <div role="status"><strong id="live-title"></strong><span id="live-note"></span></div>
     </div>
+    <div id="home-tabs" class="segmented" role="radiogroup" aria-label="O que listar">
+      <label><input type="radio" name="home-tab" value="chats">Conversas</label>
+      <label><input type="radio" name="home-tab" value="terminals">Terminais</label>
+    </div>
     <section id="waiting" class="group" aria-labelledby="waiting-title" hidden>
       <h2 id="waiting-title" class="nav-section">Espera você</h2>
       <div id="requests" aria-live="polite"></div>
     </section>
-    <section id="pinned" class="group" aria-labelledby="pinned-title" hidden><h2 id="pinned-title" class="nav-section">Fixadas</h2><div class="list"></div></section>
-    <div id="sessions"></div>
-    <section id="scripts" class="group" aria-labelledby="scripts-title" hidden>
-      <h2 id="scripts-title" class="nav-section">Avisos e tarefas</h2>
-      <ul></ul>
-      <button id="dismiss-all">Dispensar todos os avisos</button>
-    </section>
-    <p id="scripts-status" role="status"></p>
-    <section id="terminals" class="group" aria-labelledby="terminals-title">
-    <h2 id="terminals-title" class="nav-section">Terminais do tmux</h2>
     <div id="saved-tmux" hidden>
       <p></p>
       <div class="row">
@@ -79,14 +84,21 @@
       </div>
       <p id="saved-status" role="status"></p>
     </div>
+    <section id="pinned" class="group" aria-labelledby="pinned-title" hidden><h2 id="pinned-title" class="nav-section">Fixadas</h2><div class="list"></div></section>
+    <div id="sessions"></div>
+    <section id="scripts" class="group" aria-labelledby="scripts-title" hidden>
+      <h2 id="scripts-title" class="nav-section">Avisos e tarefas</h2>
+      <ul></ul>
+      <button id="dismiss-all">Dispensar todos os avisos</button>
+    </section>
+    <p id="scripts-status" role="status"></p>
+    <section id="terminals" class="group" aria-label="Terminais do tmux">
     <div id="panes"></div>
   </section>
     <details id="archived" class="group" hidden><summary></summary><div class="list"></div></details>
-    <section class="group" aria-labelledby="more-title">
-      <h2 id="more-title" class="nav-section">Mais</h2>
+    <section id="more" class="group" aria-label="Mais">
       <div class="list">
         <button type="button" id="open-board" class="list-row plain"><span class="list-row-title">Quadro</span><span class="list-row-meta">uma coluna por estado</span><span class="list-row-end"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-next"/></svg></span></button>
-        <button type="button" id="open-places" class="list-row plain"><span class="list-row-title">Abertos aqui</span><span class="list-row-meta">conversas e terminais deste aparelho</span><span class="list-row-end"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-next"/></svg></span></button>
       </div>
     </section>
     <p id="open-app" hidden><button>Usar no app tama, com notificações</button></p>
@@ -111,12 +123,7 @@
   <div id="screen" role="region" aria-label="Terminal" tabindex="0" hidden><div id="past"></div><div id="live"></div></div>
 <div id="code-divider" class="divider" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Largura do código" title="Largura do código. Toque duplo volta ao original"></div>
 <section id="code" aria-label="Código" hidden>
-  <div id="source" class="segmented" role="group" aria-label="O que mostrar">
-    <button type="button" value="changes">Alterações</button>
-    <button type="button" value="files">Arquivos</button>
-    <button type="button" value="commits">Commits</button>
-    <button type="button" value="branches">Branches</button>
-  </div>
+  <div id="code-body" tabindex="-1">
   <div class="code-head">
     <p id="branch"></p>
     <div id="sync" role="group" aria-label="Remoto">
@@ -129,6 +136,13 @@
   <button id="to-commits" hidden>‹ Commits</button>
   <p id="code-status" role="status"></p>
   <div id="changes"></div>
+  </div>
+  <div id="source" class="segmented" role="group" aria-label="O que mostrar">
+    <button type="button" value="changes" aria-label="Alterações" title="Alterações"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-code"/></svg></button>
+    <button type="button" value="files" aria-label="Arquivos" title="Arquivos"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-folder"/></svg></button>
+    <button type="button" value="commits" aria-label="Commits" title="Commits"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-history"/></svg></button>
+    <button type="button" value="branches" aria-label="Branches" title="Branches"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-branch"/></svg></button>
+  </div>
 </section>
 
 <div id="quote" role="toolbar" aria-label="Comentar o trecho" hidden>
@@ -149,6 +163,7 @@
       <ul id="attachments"></ul>
       <div class="composer">
         <button type="button" id="attach" class="icon-btn touch" aria-label="Anexar e atalhos" title="Anexar e atalhos"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-plus"/></svg></button>
+        <button type="button" id="write" class="icon-btn touch" aria-label="Escrever" title="Escrever"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-write"/></svg></button>
         <textarea id="message" rows="1" aria-label="Mensagem para o Claude" placeholder="Mensagem para o Claude"></textarea>
         <button type="button" id="dictate" class="icon-btn touch" aria-label="Ditar" title="Ditar" aria-pressed="false" hidden><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-mic"/></svg></button>
         <button id="send" class="icon-btn touch send" aria-label="Enviar" title="Enviar"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-send"/></svg></button>
@@ -159,7 +174,6 @@
   <p id="keyboard-status" role="alert"></p>
   <div class="key-strip">
     <div id="keys" role="toolbar" aria-label="Teclas"></div>
-    <button type="button" id="fit" class="icon-btn touch" aria-label="Ajustar o PC a esta tela" title="Ajustar o PC a esta tela" aria-pressed="false"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-fit"/></svg></button>
     <button type="button" id="open-tools" class="icon-btn touch" aria-label="Mais do terminal" title="Mais do terminal"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-more"/></svg></button>
     <button type="button" id="open-typing" class="icon-btn touch" aria-label="Abrir o teclado" title="Abrir o teclado"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-keyboard"/></svg></button>
   </div>
@@ -174,13 +188,19 @@
 
 <section id="computer" class="pane page" aria-labelledby="computer-title" hidden>
   <header class="app-bar"><a href="#/" class="icon-btn touch" aria-label="Voltar para a lista" title="Voltar para a lista"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-back"/></svg></a><h1 id="computer-title" class="app-bar-text"><span class="app-bar-title">Computador</span></h1></header>
+  <div id="pc-parts" class="segmented" role="radiogroup" aria-label="Parte">
+    <label><input type="radio" name="pc-part" value="usage">Uso</label>
+    <label><input type="radio" name="pc-part" value="health">Saúde</label>
+    <label><input type="radio" name="pc-part" value="servers">Servidores</label>
+    <label><input type="radio" name="pc-part" value="connection-part">Conexão</label>
+  </div>
   <div class="pane-body">
   <details id="usage">
     <summary>Uso e custo</summary>
-    <h3>Limites do plano</h3>
-    <ul id="limits"></ul>
+    <h2 class="nav-section">Limites do plano</h2>
+    <ul id="limits" class="figures"></ul>
     <p id="limits-status"></p>
-    <h3>Gasto estimado</h3>
+    <h2 class="nav-section">Gasto estimado</h2>
     <div class="row">
       <select id="usage-period" aria-label="Período">
         <option value="7">7 dias</option>
@@ -193,27 +213,29 @@
       <button type="button" id="usage-refresh" class="icon-btn touch" aria-label="Atualizar" title="Atualizar"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-refresh"/></svg></button>
     </div>
     <p id="usage-status" role="status"></p>
-    <p><strong id="usage-total"></strong></p>
-    <p><small>Quanto custaria pela API. Com assinatura, não é a sua fatura.</small></p>
-    <h4>Por dia</h4>
-    <ul id="usage-days" class="amounts"></ul>
-    <h4>Por modelo</h4>
-    <ul id="usage-models" class="amounts"></ul>
-    <h4>Sessões mais caras</h4>
-    <ul id="usage-sessions" class="amounts"></ul>
+    <div class="card spent">
+      <p><strong id="usage-total"></strong><small id="usage-day"></small></p>
+      <div id="usage-days" class="days" role="group" aria-label="Por dia"></div>
+      <p><small>Quanto custaria pela API. Com assinatura, não é a sua fatura.</small></p>
+    </div>
+    <h2 class="nav-section">Por modelo</h2>
+    <ul id="usage-models" class="amounts card"></ul>
+    <h2 class="nav-section">Sessões mais caras</h2>
+    <ul id="usage-sessions" class="amounts card"></ul>
   </details>
   <details id="health">
     <summary>Saúde do PC</summary>
     <p id="health-status" role="status"></p>
-    <ul id="health-now" class="amounts"></ul>
-    <h4>Mais CPU</h4>
-    <ul id="health-busiest" class="amounts"></ul>
-    <h4>Mais memória</h4>
-    <ul id="health-largest" class="amounts"></ul>
+    <ul id="health-now" class="figures"></ul>
+    <h2 class="nav-section">Mais CPU</h2>
+    <ul id="health-busiest" class="amounts card"></ul>
+    <h2 class="nav-section">Mais memória</h2>
+    <ul id="health-largest" class="amounts card"></ul>
   </details>
   <details id="servers">
     <summary>Servidores locais do PC</summary>
-    <ul></ul>
+    <h2 class="nav-section">Sites rodando no PC</h2>
+    <ul class="card"></ul>
     <p id="servers-status" role="status"></p>
     <button id="servers-refresh">Procurar de novo</button>
     <form id="other-port" class="row">
@@ -221,10 +243,17 @@
       <button>Abrir</button>
     </form>
   </details>
+  <details id="connection-part">
+    <summary>Conexão</summary>
+    <h2 class="nav-section">Diagnóstico</h2>
+    <p id="doctor-status" role="status"></p>
+    <ul id="doctor-checks" class="card"></ul>
+    <button type="button" id="doctor-again">Conferir de novo</button>
     <h2 class="nav-section">Avisos deste PC</h2>
     <p id="quiet-note">Este PC está silenciado: só os pedidos chegam como notificação.</p>
     <button id="quiet">Silenciar este PC</button>
     <p id="quiet-status" role="status"></p>
+  </details>
   </div>
 </section>
 
@@ -232,108 +261,65 @@
   <header class="app-bar"><a href="#/" class="icon-btn touch" aria-label="Voltar para a lista" title="Voltar para a lista"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-back"/></svg></a><h1 id="settings-title" class="app-bar-text"><span class="app-bar-title">Ajustes</span></h1></header>
   <div class="pane-body">
   <details id="look">
-    <summary>Aparência e lista</summary>
-    <label>Tema
-      <select data-pref="theme">
-        <option value="">Como o sistema</option>
-        <option value="light">Claro</option>
-        <option value="dark">Escuro</option>
-      </select>
-    </label>
-    <label>Tamanho do texto
-      <select data-pref="textSize">
-        <option value="87.5%">Pequeno</option>
-        <option value="100%">Normal</option>
-        <option value="118.75%">Grande</option>
-        <option value="137.5%">Muito grande</option>
-      </select>
-    </label>
-    <label>Fonte do chat
-      <select data-pref="chatFont">
-        <option value="">Hanken Grotesk</option>
-        <option value="serif">Com serifa</option>
-        <option value="monospace">Monoespaçada</option>
-        <option value="Importada">Importada</option>
-      </select>
-    </label>
-    <label>Fonte do terminal
-      <select data-pref="terminalFontName">
-        <option value="">JetBrains Mono</option>
-        <option value="monospace">Do sistema</option>
-        <option value="Importada">Importada</option>
-      </select>
-    </label>
-    <label class="button upload"><input type="file" id="import-font" accept=".ttf,.otf,.woff,.woff2">Importar uma fonte</label>
-    <label>Ao abrir o app
-      <select data-pref="opening">
-        <option value="last">Voltar para onde eu estava</option>
-        <option value="list">Mostrar a lista</option>
-      </select>
-    </label>
-    <label>Primeiro na lista
-      <select data-pref="first">
-        <option value="sessions">Sessões do Claude</option>
-        <option value="terminals">Terminais do tmux</option>
-      </select>
-    </label>
-    <label>Agrupar as sessões
-      <select id="grouping">
-        <option value="status">Por estado</option>
-        <option value="project">Por projeto</option>
-      </select>
-    </label>
-    <label>Ordem das sessões
-      <select data-pref="sort">
-        <option value="recent">Mais recentes primeiro</option>
-        <option value="name">Pelo nome do projeto</option>
-      </select>
-    </label>
-    <label>Terminais do tmux
-      <select data-pref="panes">
-        <option value="tree">Por sessão e janela</option>
-        <option value="flat">Numa lista só, os ativos primeiro</option>
-      </select>
-    </label>
-    <label><input type="checkbox" data-pref="details"> Mostrar modelo e contexto na lista</label>
-    <label><input type="checkbox" data-pref="clipboard"> O que eu copiar no tmux do PC vem para cá, com um terminal aberto</label>
+    <summary>Aparência</summary>
+    <div class="card">
+      <label><span class="tile"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-theme"/></svg></span><span>Tema</span><select data-pref="theme"><option value="">Como o sistema</option><option value="light">Claro</option><option value="dark">Escuro</option></select></label>
+      <label><span class="tile"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-text"/></svg></span><span>Tamanho do texto</span><select data-pref="textSize"><option value="87.5%">Pequeno</option><option value="100%">Normal</option><option value="118.75%">Grande</option><option value="137.5%">Muito grande</option></select></label>
+      <label><span class="tile"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-chat"/></svg></span><span>Fonte do chat</span><select data-pref="chatFont"><option value="">Hanken Grotesk</option><option value="serif">Com serifa</option><option value="monospace">Monoespaçada</option><option value="Importada">Importada</option></select></label>
+      <label><span class="tile"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-terminal"/></svg></span><span>Fonte do terminal</span><select data-pref="terminalFontName"><option value="">JetBrains Mono</option><option value="monospace">Do sistema</option><option value="Importada">Importada</option></select></label>
+      <label class="upload"><input type="file" id="import-font" accept=".ttf,.otf,.woff,.woff2"><span class="tile"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-file"/></svg></span><span>Importar uma fonte<small>TTF, OTF ou WOFF, só neste aparelho</small></span><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-next"/></svg></label>
+      <label><span class="tile"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-label"/></svg></span><span>Nomes nas abas do código</span><input type="checkbox" data-pref="tabNames"></label>
+    </div>
     <p id="look-status" role="status"></p>
   </details>
+  <details>
+    <summary>Lista</summary>
+    <div class="card">
+      <label><span class="tile"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-open"/></svg></span><span>Ao abrir o app</span><select data-pref="opening"><option value="last">Voltar para onde eu estava</option><option value="list">Mostrar a lista</option></select></label>
+      <label><span class="tile"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-group"/></svg></span><span>Agrupar as conversas</span><select id="grouping"><option value="status">Por estado</option><option value="project">Por projeto</option></select></label>
+    </div>
+  </details>
+  <details>
+    <summary>Terminal</summary>
+    <div class="card">
+      <button type="button" id="settings-keys"><span class="tile"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-keyboard"/></svg></span><span>Teclas e gestos<small>o que fica na barra e o que cada toque faz</small></span><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-next"/></svg></button>
+      <label><span class="tile"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-paste"/></svg></span><span>Trazer o que eu copiar no PC<small>do tmux, com um terminal aberto aqui</small></span><input type="checkbox" data-pref="clipboard"></label>
+    </div>
+  </details>
   <details id="options">
-    <summary>Opções do hub</summary>
-    <label><input type="checkbox" name="quiet_when_here"> Não avisar fim de turno enquanto uso o PC</label>
-    <label><input type="checkbox" name="nested_agents"> Avisar também de agentes abertos por outro agente</label>
-    <label>Buscar novidades nos remotos do git
-      <select name="fetch_minutes">
-        <option value="0">Nunca</option>
-        <option value="5">A cada 5 min</option>
-        <option value="15">A cada 15 min</option>
-        <option value="60">A cada hora</option>
-      </select>
-    </label>
+    <summary>Hub</summary>
+    <div class="card">
+      <label><span class="tile"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-bell"/></svg></span><span>Silêncio enquanto uso o PC<small>fim de turno não avisa; pedidos, sim</small></span><input type="checkbox" name="quiet_when_here"></label>
+      <label><span class="tile"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-chat"/></svg></span><span>Agentes abertos por outro agente<small>avisar deles também</small></span><input type="checkbox" name="nested_agents"></label>
+      <label><span class="tile"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-refresh"/></svg></span><span>Buscar novidades do git</span><select name="fetch_minutes"><option value="0">Nunca</option><option value="5">A cada 5 min</option><option value="15">A cada 15 min</option><option value="60">A cada hora</option></select></label>
+    </div>
     <p id="options-status" role="status"></p>
   </details>
   <details id="devices">
     <summary>Aparelhos com acesso</summary>
-    <ul></ul>
+    <ul class="card"></ul>
     <p id="devices-status" role="status"></p>
     <p>Quem tem acesso pode aprovar comandos e usar o terminal deste PC. Para dar acesso a outro, rode <code>tama-hub pair</code> no PC.</p>
     <div id="app-notices" hidden>
-      <h3>Notificações neste aparelho</h3>
-      <label>Com o app aberto na tela
-        <select id="in-app">
-          <option value="alert">Avisar como sempre</option>
-          <option value="quiet">Mostrar sem som</option>
-          <option value="off">Não mostrar</option>
-        </select>
-      </label>
-      <label>Tocar numa notificação abre
-        <select id="tap">
-          <option value="chat">A conversa</option>
-          <option value="item">O item na lista inicial</option>
-        </select>
-      </label>
+      <h2 class="nav-section">Notificações neste aparelho</h2>
+      <div class="card">
+      <label><span class="tile"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-bell"/></svg></span><span>Com o app aberto</span><select id="in-app"><option value="alert">Avisar como sempre</option><option value="quiet">Mostrar sem som</option><option value="off">Não mostrar</option></select></label>
+      <label><span class="tile"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-open"/></svg></span><span>Tocar no aviso abre</span><select id="tap"><option value="chat">A conversa</option><option value="item">O item na lista</option></select></label>
+      </div>
     </div>
-    <p id="app-lock" hidden><a href="tama-app:lock">Pedir digital ou PIN ao abrir o app (ligar ou desligar)</a></p>
+    <div id="app-lock" class="card" hidden><a href="tama-app:lock"><span class="tile"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-lock"/></svg></span><span>Digital ou PIN ao abrir<small>ligar ou desligar</small></span><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-next"/></svg></a></div>
+  </details>
+  <details>
+    <summary>Atalhos do teclado físico</summary>
+    <div class="card">
+      <div class="shortcut"><span>Ver a conversa</span><span><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>1</kbd></span></div>
+      <div class="shortcut"><span>Ver o terminal</span><span><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>2</kbd></span></div>
+      <div class="shortcut"><span>Ver ou esconder o código</span><span><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>3</kbd></span></div>
+      <div class="shortcut"><span>Abertos aqui</span><span><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>K</kbd></span></div>
+      <div class="shortcut"><span>Fechar a folha ou a busca</span><span><kbd>Esc</kbd></span></div>
+      <div class="shortcut"><span>Mudar a largura das colunas</span><span><kbd>←</kbd><kbd>→</kbd></span></div>
+    </div>
+    <p>No terminal, as outras teclas vão direto para o programa. As setas mudam a largura com a divisória em foco.</p>
   </details>
   </div>
 </section>
@@ -346,15 +332,15 @@
     <button id="pad-close" aria-label="Fechar as setas"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-close"/></svg></button>
   </div>
   <div id="pad-keys">
-    <button data-corner="padTopLeft"></button>
+    <button data-once="Esc" aria-label="Esc">Esc</button>
     <button data-key="Up" aria-label="Seta para cima"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-up"/></svg></button>
-    <button data-corner="padTopRight"></button>
+    <button data-once="Backspace" aria-label="Apagar"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-erase"/></svg></button>
     <button data-key="Left" aria-label="Seta para a esquerda"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-back"/></svg></button>
-    <button data-corner="padCenter"></button>
+    <button data-once="Enter" aria-label="Enter"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-enter"/></svg></button>
     <button data-key="Right" aria-label="Seta para a direita"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-next"/></svg></button>
-    <button data-corner="padBottomLeft"></button>
+    <button data-once="Ctrl+C" aria-label="Ctrl+C">Ctrl C</button>
     <button data-key="Down" aria-label="Seta para baixo"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-down"/></svg></button>
-    <button data-corner="padBottomRight"></button>
+    <button data-once="Tab" aria-label="Tab">Tab</button>
   </div>
 </div>
 
@@ -390,6 +376,7 @@
     <details id="agents" open hidden><summary></summary><ul></ul></details>
     <details id="shells" open hidden><summary></summary><ul></ul></details>
     <div class="list">
+      <button type="button" id="open-rewind" class="list-row plain"><span class="list-row-title">Voltar para antes de uma mensagem</span><span class="list-row-meta">só a conversa, ou o código também</span><span class="list-row-end"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-next"/></svg></span></button>
       <button type="button" id="switch" class="list-row plain"><span class="list-row-title">Abertos aqui</span><span class="list-row-meta">conversas e terminais deste aparelho</span><span class="list-row-end"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-next"/></svg></span></button>
       <button type="button" id="mute" class="list-row plain"><span class="list-row-title">Silenciar</span><span class="list-row-meta">os pedidos continuam avisando</span><span class="list-row-end"></span></button>
       <button type="button" id="archive" class="list-row plain"><span class="list-row-title">Arquivar</span><span class="list-row-meta">volta sozinha quando tiver novidade</span><span class="list-row-end"></span></button>
@@ -416,9 +403,12 @@
           <option value="shell">Só o terminal</option>
         </select>
       </label>
-      <label>Sessão do tmux
-        <input name="session" list="tmux-sessions" maxlength="60" autocapitalize="off" placeholder="a última usada">
-      </label>
+      <details>
+        <summary>Mais opções</summary>
+        <label>Sessão do tmux
+          <input name="session" list="tmux-sessions" maxlength="60" autocapitalize="off" placeholder="a última usada">
+        </label>
+      </details>
       <datalist id="tmux-sessions"></datalist>
       <button class="btn btn-primary block">Abrir no computador</button>
       <p id="new-pane-status" role="status"></p>
@@ -642,12 +632,6 @@
         <option value="none">Nada</option>
       </select>
     </label>
-    <h3>Setas flutuantes</h3>
-    <label>Canto de cima, à esquerda <input data-pref="padTopLeft" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
-    <label>Canto de cima, à direita <input data-pref="padTopRight" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
-    <label>Centro <input data-pref="padCenter" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
-    <label>Canto de baixo, à esquerda <input data-pref="padBottomLeft" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
-    <label>Canto de baixo, à direita <input data-pref="padBottomRight" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
   </section>
   <button id="keys-default">Voltar tudo ao original</button>
   </div>
