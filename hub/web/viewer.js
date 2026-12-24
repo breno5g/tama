@@ -41,10 +41,11 @@ function visualFrame(html) {
   return frame
 }
 
-/** Opens a file as Claude mentioned it: "src/a.rs:12", from the folder `dir`. An exact path has no line. */
-export function openFile(dir, mentioned, isExact = false, isReady = false) {
+/** Opens a file as Claude mentioned it: "src/a.rs:12", from the folder `dir`. An exact path has no line.
+ * With a `title`, it shows that instead of the path, and the file ready instead of its text. */
+export function openFile(dir, mentioned, isExact = false, title = undefined) {
   const [, path, line] = isExact ? [mentioned, mentioned] : mentioned.match(/^(.*?)(?::(\d+))?(?::\d+|-\d+)?$/)
-  return openFrom('/api/files', { dir, path }, Number(line), isReady)
+  return openFrom('/api/files', { dir, path }, Number(line), title)
 }
 
 /** A file as it was in a commit. `path` starts at the root of the repository. */
@@ -56,18 +57,18 @@ async function load(source, params) {
   return response.headers.get('Content-Type').startsWith('image/') ? URL.createObjectURL(await response.blob()) : response.json()
 }
 
-async function openFrom(source, params, line, isReady) {
+async function openFrom(source, params, line, title) {
   const { path } = params
   const opening = latest = Symbol(path)
   const isCurrent = () => latest === opening && viewer.open
-  open(path, element('p', {}, 'Abrindo…'))
+  open(title ?? path, element('p', {}, 'Abrindo…'))
   try {
     const file = await load(source, params)
     if (!isCurrent()) return
-    if (typeof file === 'string') openImage(file, path)
+    if (typeof file === 'string') openImage(file, title ?? path)
     else if (file.media) await openMedia(file, isCurrent)
     else if (file.pages) openPdf(file)
-    else showText(file, line, isReady)
+    else showText(file, line, title)
   } catch (error) {
     if (latest === opening) content.replaceChildren(element('p', {}, error.message))
   }
@@ -119,21 +120,33 @@ const READY = {
   html: visualFrame,
 }
 
-function showText({ path, text, is_clipped }, target, isReady) {
+/** The start of a file as it looks when it is ready, for one whose kind has more than text. */
+export async function readyFile(path) {
+  const file = await load('/api/files', { dir: '/', path })
+  if (typeof file === 'string') return element('img', { src: file, alt: '' })
+  if (file.pages) return element('img', { src: await load('/api/files/pdf', { path, page: 1 }), alt: '' })
+  const ready = READY[path.split('.').pop().toLowerCase()]
+  if (!ready || file.is_clipped) throw new Error('Toque para abrir.')
+  return ready(file.text)
+}
+
+function showText({ path, text, is_clipped }, target, title) {
   const extension = path.split('.').pop().toLowerCase()
-  const lines = highlight(text.replace(/\n$/, ''), extension).map((line, index) =>
-    element('div', { className: index + 1 === target ? 'target' : '' }, element('span', { className: 'number' }, `${index + 1}`), ...(line.length ? colouredLine(line) : [' '])))
-  const source = element('div', { className: 'lines' }, ...lines)
+  // Made only when it is seen: a page with its images inside is a very long text.
+  const source = () => element('div', { className: 'lines' }, ...highlight(text.replace(/\n$/, ''), extension).map((line, index) =>
+    element('div', { className: index + 1 === target ? 'target' : '' }, element('span', { className: 'number' }, `${index + 1}`), ...(line.length ? colouredLine(line) : [' ']))))
   const ready = !is_clipped && READY[extension]
-  let shown = source
+  let isReady = Boolean(ready && title)
+  let shown = isReady ? ready(text) : source()
+  const label = () => isReady ? 'Ver o código' : 'Ver pronto'
   const toggle = element('button', { type: 'button', onclick: () => {
-    const next = shown === source ? ready(text) : source
+    isReady = !isReady
+    const next = isReady ? ready(text) : source()
     shown.replaceWith(next)
     shown = next
-    toggle.textContent = shown === source ? 'Ver pronto' : 'Ver o código'
-  } }, 'Ver pronto')
-  open(path, ...(ready ? [toggle] : []), source)
-  if (ready && isReady) toggle.click()
+    toggle.textContent = label()
+  } }, label())
+  open(title ?? path, ...(ready ? [toggle] : []), shown)
   if (is_clipped) content.append(element('p', {}, 'O resto não aparece aqui: o arquivo é grande demais.'))
-  lines[target - 1]?.scrollIntoView({ block: 'center' })
+  content.querySelector('.target')?.scrollIntoView({ block: 'center' })
 }

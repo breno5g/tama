@@ -35,6 +35,25 @@ pub struct NewAlert {
     pub session_id: Option<String>,
 }
 
+/// What `tama-hub show` prints, which is how it stays in the conversation.
+#[derive(Debug, PartialEq, Deserialize, Serialize)]
+pub struct Shown {
+    pub show: String,
+    pub text: String,
+}
+
+impl Shown {
+    const MARK: &str = "shown: ";
+
+    pub fn line(&self) -> String {
+        format!("{}{}", Self::MARK, serde_json::json!(self))
+    }
+
+    pub fn from_line(line: &str) -> Option<Self> {
+        serde_json::from_str(line.strip_prefix(Self::MARK)?).ok()
+    }
+}
+
 #[derive(Debug, Serialize)]
 pub struct Alert {
     id: String,

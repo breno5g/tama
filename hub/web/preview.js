@@ -9,6 +9,8 @@ const box = byId('servers')
 let sessions = []
 /** The server being shown: its port and page, frame, and what was pointed at. */
 let shown
+/** What to call a page, by its place, when it has a better name than its address. */
+export const nameOfPage = new Map()
 /** Where closing goes back to. */
 let cameFrom = '#/pc/servers'
 
@@ -99,7 +101,7 @@ function render() {
     return
   }
   shown = { port, path }
-  byId('preview-title').textContent = `localhost:${port}`
+  byId('preview-title').textContent = nameOfPage.get(location.hash) ?? `localhost:${port}`
   byId('preview-pick').setAttribute('aria-pressed', false)
   if (!dialog.open) dialog.showModal()
   load()

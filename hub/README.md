@@ -210,7 +210,7 @@ Qualquer script deste PC fala com os seus aparelhos:
 
 ```bash
 tama-hub notify "backup pronto"                      # --title, --from, --link, --image, --error, --silent
-tama-hub show tela.png "Tela nova"                   # botão "Abrir" na conversa; ver abaixo
+tama-hub show tela.png "Tela nova"                   # prévia na conversa; ver abaixo
 tama-hub ask "subir pra produção?" --options sim,nao # espera e imprime a resposta
 tama-hub job start build "Compilando"                # tarefa longa: uma linha ao vivo
 tama-hub job update build "linkando" --percent 40
@@ -218,8 +218,8 @@ tama-hub job end build "3 avisos"                    # vira um aviso; --error se
 ```
 
 `show` aceita um arquivo, uma porta ou um endereço (`http://localhost:8000/pagina.html`).
-Rodado pelo Claude, ou no mesmo painel do tmux, aparece acima da mensagem daquela
-conversa; fora disso, só em **Avisos e tarefas**. O aviso abre direto no que foi
+Rodado pelo Claude, fica na conversa, com uma prévia, no ponto em que foi mostrado;
+fora disso, em **Avisos e tarefas**. O aviso abre direto no que foi
 mostrado, e chega sem som se você está usando o PC. Um HTML que carrega outros
 arquivos precisa de um servidor local.
 
@@ -365,7 +365,7 @@ Rotas dos scripts:
 | Rota | Faz |
 |---|---|
 | `POST /api/alerts` `{"text": "…"}` | avisa; aceita `title`, `origin`, `url`, `image`, `is_error` e `is_silent`. `422` com `bad_link` ou `no_image` |
-| `POST /api/shows` `{"show": "/caminho/tela.png"}` | mostra um arquivo ou `http://localhost:…`; aceita `text`, `tmux` e `pane`. `422` com `no_file`, `no_server`, `port_not_allowed` ou `bad_link` |
+| `POST /api/shows` `{"show": "/caminho/tela.png", "text": "Tela nova"}` | avisa e mostra um arquivo ou `http://localhost:…`; aceita `tmux` e `pane`. `422` com `no_file`, `no_server`, `port_not_allowed` ou `bad_link` |
 | `POST /api/alerts/{id}/dismiss` e `/api/alerts/dismiss` | dispensa um aviso; dispensa todos |
 | `POST /api/asks` `{"text": "…", "options": []}` | responde `{"answer": "…"}` só quando você responder; `null` se negou |
 | `POST /api/jobs` `{"id": "build", "percent": 40}` | começa ou atualiza uma tarefa; aceita `title`, `text` e `is_start` |

@@ -10,7 +10,7 @@ of them print nothing and exit 0 when they work, unless noted.
 
 ```bash
 tama-hub notify "backup done" --title Backup       # also --from, --link URL, --image FILE, --error, --silent
-tama-hub show out/screen.png "New home screen"     # a button in this conversation that opens it; also a port or http://localhost:8000/page.html
+tama-hub show out/screen.png "New home screen"     # a preview in this conversation, opened with a tap; also a port or http://localhost:8000/page.html
 tama-hub ask "Deploy now?" --options yes,no --timeout 10m   # waits, prints the answer; fails without one
 tama-hub job start build "Building"                # a live line on the phone
 tama-hub job update build "linking" --percent 40
@@ -21,7 +21,8 @@ tama-hub job end build "3 warnings"                # becomes a notice; --error i
   repeat them with `ask`. It is for scripts.
 - When you would open a file or a page for the user to look at, `show` it as
   well. An HTML file that loads other files needs a local server: `show` its
-  address, and keep the server running while they look.
+  address, and keep the server running while they look. What it prints is what
+  puts it in the conversation: run it directly, and do not hide its output.
 - One notice per outcome, not per step; use `job` for progress.
 - No secrets in notices: they show on the lock screen once unlocked.
 - If a command fails, run `tama-hub doctor` and tell the user what it says. Do

@@ -8,6 +8,8 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::scripts::Shown;
+
 /// How much of a long conversation is shown when it is opened.
 const OPENING_ENTRIES: usize = 300;
 const TOOL_TEXT_CHARS: usize = 4_000;
@@ -22,8 +24,10 @@ pub enum Entry {
     /// The prompt at `to`, and all that came after it, were undone with /rewind.
     Rewound { to: u64 },
     Assistant { text: String },
-    Tool { id: String, name: String, input: String },
-    Result { id: String, text: String, is_error: bool, diff: Option<Diff> },
+    /// `can_show` when it runs `tama-hub show`.
+    Tool { id: String, name: String, input: String, can_show: bool },
+    /// `shown` counts only for a tool that `can_show`: any other could print the same.
+    Result { id: String, text: String, is_error: bool, diff: Option<Diff>, shown: Vec<Shown> },
     /// A change in Claude's task list; `subject` comes only when it is created.
     Task { id: String, subject: Option<String>, status: String },
     Thinking { text: String },
@@ -263,7 +267,7 @@ fn entries_of(record: &Value) -> Vec<Entry> {
         Some("user") => {
             let outcome = &record["toolUseResult"];
             let entries = blocks(content).into_iter().filter_map(|block| user_entry(&block)).map(|entry| match entry {
-                Entry::Result { id, text, is_error, .. } => Entry::Result { id, text, is_error, diff: diff_of(outcome) },
+                Entry::Result { id, text, is_error, shown, .. } => Entry::Result { id, text, is_error, diff: diff_of(outcome), shown },
                 other => other,
             });
             entries.chain(task_change(outcome)).collect()
@@ -298,12 +302,16 @@ fn blocks(content: &Value) -> Vec<Value> {
 fn user_entry(block: &Value) -> Option<Entry> {
     match block["type"].as_str()? {
         "text" => typed_by_user(block["text"].as_str()?),
-        "tool_result" => Some(Entry::Result {
-            id: block["tool_use_id"].as_str()?.into(),
-            text: clip(&plain_text(&block["content"])),
-            is_error: block["is_error"] == true,
-            diff: None,
-        }),
+        "tool_result" => {
+            let text = plain_text(&block["content"]);
+            Some(Entry::Result {
+                id: block["tool_use_id"].as_str()?.into(),
+                text: clip(&text),
+                is_error: block["is_error"] == true,
+                diff: None,
+                shown: text.lines().filter_map(Shown::from_line).collect(),
+            })
+        }
         _ => None,
     }
 }
@@ -345,11 +353,15 @@ fn assistant_entry(block: &Value) -> Option<Entry> {
             let text = block["text"].as_str()?.trim();
             (!text.is_empty()).then(|| Entry::Assistant { text: text.into() })
         }
-        "tool_use" => Some(Entry::Tool {
-            id: block["id"].as_str()?.into(),
-            name: block["name"].as_str()?.into(),
-            input: clip(&main_input(&block["input"])),
-        }),
+        "tool_use" => {
+            let input = main_input(&block["input"]);
+            Some(Entry::Tool {
+                id: block["id"].as_str()?.into(),
+                name: block["name"].as_str()?.into(),
+                can_show: block["name"] == "Bash" && input.contains("tama-hub show"),
+                input: clip(&input),
+            })
+        }
         _ => None,
     }
 }

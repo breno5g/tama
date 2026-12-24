@@ -15,7 +15,7 @@ use crate::devices;
 use crate::devices_api;
 use crate::options::Options;
 use crate::preview_api::{Limit, PORTS};
-use crate::scripts::{JobEnd, JobUpdate, NewAlert};
+use crate::scripts::{JobEnd, JobUpdate, NewAlert, Shown};
 use crate::scripts_api::{ALERTS, ASKS, JOB_ENDS, JOBS, Question, SHOWS, Show};
 
 const ANSWER_SECS: u64 = 5;
@@ -132,11 +132,15 @@ pub async fn show(hub: Hub, wanted: &str, args: &[String]) -> io::Result<()> {
         None => full_path(wanted.into())?,
     };
     let from = |name: &str| std::env::var(name).unwrap_or_default();
-    let body = Show { show, text: Args::parse(args, &[], &[]).and_then(|args| args.text("")).ok(), tmux: from("TMUX"), pane: from("TMUX_PANE") };
+    let name = show.strip_prefix("http://").unwrap_or_else(|| show.rsplit('/').next().unwrap_or_default());
+    let text = Args::parse(args, &[], &[]).map_err(io::Error::other)?.text("").unwrap_or_else(|_| name.into());
+    let body = Show { show, text, tmux: from("TMUX"), pane: from("TMUX_PANE") };
     hub.post(SHOWS, &body).await.map(drop).map_err(|e| match is_server {
         true => io::Error::other(format!("{e}: does a server answer at {}, and does `tama-hub preview` allow its port?", body.show)),
         false => e,
-    })
+    })?;
+    println!("{}", Shown { show: body.show, text: body.text }.line());
+    Ok(())
 }
 
 /// Prints the answer. Fails when none comes, so that a script can tell.

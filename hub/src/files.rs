@@ -12,6 +12,8 @@ use tokio::process::Command;
 use crate::git::Repository;
 
 const TEXT_LIMIT_BYTES: u64 = 512 * 1024;
+/// It is looked at more than read, often has its images inside, and half of one shows nothing.
+const HTML_LIMIT_BYTES: u64 = 8 * 1024 * 1024;
 const IMAGE_LIMIT_BYTES: u64 = 20 * 1024 * 1024;
 const PDF_TIMEOUT: Duration = Duration::from_secs(20);
 const PDF_DPI: &str = "130";
@@ -32,7 +34,8 @@ pub async fn read(dir: &Path, mentioned: &str) -> io::Result<Content> {
     let file = File::open(&path).await?;
     let size = file.metadata().await?.len();
     let mut bytes = Vec::new();
-    let mut reader = file.take(TEXT_LIMIT_BYTES);
+    let limit = if path.extension().is_some_and(|kind| kind.eq_ignore_ascii_case("html")) { HTML_LIMIT_BYTES } else { TEXT_LIMIT_BYTES };
+    let mut reader = file.take(limit);
     reader.read_to_end(&mut bytes).await?;
     if let Some(kind) = image_kind(&bytes) {
         if size > IMAGE_LIMIT_BYTES {
@@ -48,14 +51,14 @@ pub async fn read(dir: &Path, mentioned: &str) -> io::Result<Content> {
     if bytes.starts_with(b"%PDF-") {
         return Ok(Content::Pdf { pages: pdf_pages(&path).await?, path });
     }
-    text(path, &bytes, size)
+    text(path, &bytes, size > limit)
 }
 
-fn text(path: PathBuf, bytes: &[u8], size: u64) -> io::Result<Content> {
+fn text(path: PathBuf, bytes: &[u8], is_clipped: bool) -> io::Result<Content> {
     if bytes.contains(&0) {
         return Err(io::Error::other("binary"));
     }
-    Ok(Content::Text { path, text: String::from_utf8_lossy(bytes).into_owned(), is_clipped: size > TEXT_LIMIT_BYTES })
+    Ok(Content::Text { path, text: String::from_utf8_lossy(bytes).into_owned(), is_clipped })
 }
 
 /// `path`, from the root of the repository, as it was in a commit.
@@ -65,7 +68,7 @@ pub async fn read_old(dir: &Path, hash: &str, path: &str) -> io::Result<Content>
         return Ok(Content::Image { kind, bytes });
     }
     let shown = &bytes[..bytes.len().min(TEXT_LIMIT_BYTES as usize)];
-    text(path.into(), shown, bytes.len() as u64)
+    text(path.into(), shown, shown.len() < bytes.len())
 }
 
 /// Runs a program of poppler, which not every computer has.

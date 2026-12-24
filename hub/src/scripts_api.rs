@@ -64,7 +64,7 @@ async fn alert(State(hub): State<Arc<Hub>>, Json(mut alert): Json<NewAlert>) -> 
 #[derive(Debug, Deserialize, Serialize)]
 pub struct Show {
     pub show: String,
-    pub text: Option<String>,
+    pub text: String,
     #[serde(default)]
     pub tmux: String,
     #[serde(default)]
@@ -91,12 +91,11 @@ async fn show(State(hub): State<Arc<Hub>>, Json(wanted): Json<Show>) -> Result<S
     }
     let is_user_here = Options::load().quiet_when_here && presence::is_in_use().await;
     let image = if is_image(&show).await { Some(show.clone()) } else { None };
-    let name = show.strip_prefix("http://").unwrap_or_else(|| show.rsplit('/').next().unwrap_or_default());
     let session_id = Pane::from_env(&tmux, &pane).and_then(|pane| hub.read(|state| state.session_in(&pane)));
     hub.update(|state| {
         let session = session_id.as_deref().and_then(|id| state.heading(id));
         let content = NewAlert {
-            text: text.unwrap_or_else(|| name.into()),
+            text,
             title: session.as_ref().map(|session| session.title.clone()),
             origin: session.as_ref().map(|session| session.project.clone()),
             is_silent: is_user_here || session.is_some_and(|session| session.is_muted),

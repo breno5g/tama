@@ -37,10 +37,10 @@ fn shows_what_the_user_wrote_and_hides_notices() {
 #[test]
 fn shows_tools_with_their_results() {
     let call = assistant(json!({ "type": "tool_use", "id": "t1", "name": "Bash", "input": { "description": "List", "command": "ls" } }));
-    assert_eq!(entries_of(&call), [Entry::Tool { id: "t1".into(), name: "Bash".into(), input: "ls".into() }]);
+    assert_eq!(entries_of(&call), [Entry::Tool { id: "t1".into(), name: "Bash".into(), input: "ls".into(), can_show: false }]);
     let output = "é".repeat(TOOL_TEXT_CHARS + 1);
     let result = user(json!([{ "type": "tool_result", "tool_use_id": "t1", "is_error": true, "content": [{ "type": "text", "text": output }] }]));
-    let [Entry::Result { id, text, is_error: true, diff: None }] = &entries_of(&result)[..] else { panic!("not a failed result") };
+    let [Entry::Result { id, text, is_error: true, diff: None, .. }] = &entries_of(&result)[..] else { panic!("not a failed result") };
     assert_eq!((id.as_str(), text.chars().count()), ("t1", TOOL_TEXT_CHARS + 1));
 }
 
@@ -177,4 +177,13 @@ fn shows_what_a_command_of_claude_code_answers() {
     assert_eq!(entries_of(&record("<local-command-stdout></local-command-stdout>")), vec![]);
     let command = "<command-name>/rename</command-name>\n<command-args>Teste</command-args>";
     assert_eq!(entries_of(&record(command)), vec![Entry::User { text: "/rename Teste".into(), at: None }]);
+}
+
+#[test]
+fn finds_what_was_shown_even_after_a_long_output() {
+    let shown = Shown { show: "/a/b.png".into(), text: "Tela \"nova\"".into() };
+    let text = format!("{}\n{}\nshown: not it", "x".repeat(9_000), shown.line());
+    let entries = entries_of(&user(json!([{ "type": "tool_result", "tool_use_id": "t1", "content": text }])));
+    let [Entry::Result { shown: found, .. }] = &entries[..] else { panic!("not a result") };
+    assert_eq!(found, &[shown]);
 }

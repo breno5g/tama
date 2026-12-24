@@ -4,6 +4,7 @@ import { deniesByMessage, denyWith, diffLines } from './requests.js'
 import { attachmentsOf, dropAttachments, showAttachments } from './attach.js'
 import { byId, copyText, element, failureOf, follow, request, send } from './hub.js'
 import { isFile, markdown } from './markdown.js'
+import { shownCard } from './shown.js'
 import { openFile, openImage, openVisual, showPictures } from './viewer.js'
 import { cancelDictation, listenButton } from './voice.js'
 
@@ -69,7 +70,7 @@ function addTool(chat, entry) {
   group.used.push(entry.name)
   group.label = group.used.length === 1 ? did(entry.name, about) : sumUp(group.used)
   group.node.append(card)
-  chat.tools.set(entry.id, { card, group })
+  chat.tools.set(entry.id, { card, group, canShow: entry.can_show })
   labelGroup(group)
 }
 
@@ -82,6 +83,14 @@ function addResult(chat, entry) {
   const tool = chat.tools.get(entry.id)
   if (chat.doing?.id === entry.id) chat.doing = undefined
   if (!tool) return
+  if (tool.canShow) {
+    for (const shown of entry.shown) {
+      const card = shownCard(shown)
+      chat.group = undefined
+      log.append(card)
+      pictures.observe(card)
+    }
+  }
   if (entry.diff) showDiff(tool.card, entry.diff, tool.path)
   else tool.card.append(element('pre', { className: 'wrap', tabIndex: 0 }, entry.text || '(sem saída)'))
   if (!entry.is_error) return
